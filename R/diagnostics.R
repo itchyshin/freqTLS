@@ -212,7 +212,21 @@ check_tls <- function(fit) {
       i = "Refit with the current version of {.fn fit_tls}."
     ))
   }
-  ctmax <- fit$estimates$estimate[startsWith(fit$estimates$parameter, "CTmax")]
+  # A coefficient in a contrast-coded CTmax formula is not itself a cell
+  # estimate. Apply the fitted coefficients to the exact design rows so this
+  # range check uses the direct CTmax values implied by the model matrix.
+  ct_rows <- startsWith(fit$estimates$parameter, "CTmax")
+  ct_coef <- stats::setNames(
+    fit$estimates$estimate[ct_rows],
+    sub("^CTmax:", "", fit$estimates$parameter[ct_rows])
+  )
+  X_CT <- fit$tmb_inputs$data$X_CT
+  ctmax <- if (!is.null(X_CT) && all(colnames(X_CT) %in% names(ct_coef))) {
+    as.numeric(X_CT[, colnames(X_CT), drop = FALSE] %*%
+                 ct_coef[colnames(X_CT)])
+  } else {
+    unname(ct_coef)
+  }
   phi <- if (fit$family$family_code >= 1L) {
     fit$estimates$estimate[fit$estimates$parameter == "phi"]
   } else {

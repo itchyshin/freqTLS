@@ -111,6 +111,8 @@ test_that("canonical case formulas fit and report only CTmax and z", {
   }
   expect_error(tls(aphid_all_fit, lethal = FALSE, method = "wald"),
                "cell-mean designs")
+  expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(aphid_all_fit)))
+  expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(aphid_all_fit$fit)))
   expect_true("sigma_CTmax" %in% leaf_fit$fit$estimates$parameter)
   expect_s3_class(plot_tdt_curve(aphid_fit$fit), "ggplot")
   aphid_cells <- expand.grid(
