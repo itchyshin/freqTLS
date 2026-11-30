@@ -38,6 +38,32 @@ test_that("check_tls and tls surface a non-positive-definite Hessian", {
   expect_identical(profiled$meta$method, "bootstrap")
 })
 
+test_that("check_tls uses fitted CTmax values for one-column numeric designs", {
+  fit_at <- function(CTmax) {
+    d <- simulate_tls(family = "binomial", CTmax = CTmax, z = 4, seed = 81)
+    d$x <- 2
+    s <- standardize_data(d, temp = "temp", duration = "duration",
+      n_total = "total", n_surv = "survived", duration_unit = "minutes")
+    suppressWarnings(fit_4pl(s, ctmax = ~ 0 + x, z = ~ 0 + x,
+      family = "binomial", t_ref = 1, quiet = TRUE))
+  }
+
+  in_range <- fit_at(36)
+  expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(in_range)))
+
+  outside <- fit_at(45)
+  warning_text <- character()
+  codes <- withCallingHandlers(check_tls(outside), warning = function(w) {
+    warning_text <<- c(warning_text, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_true("ctmax_extrapolated" %in% codes)
+  range_warning <- warning_text[grepl("fitted CTmax prediction", warning_text)]
+  expect_length(range_warning, 1L)
+  expect_lt(nchar(range_warning), 300L)
+  expect_match(range_warning, "outside range:")
+})
+
 test_that("tls() groups by the moderator with clean factor-level labels", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(34, 38), z = c(3, 5), seed = 3)

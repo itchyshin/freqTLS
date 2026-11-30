@@ -136,8 +136,9 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
     tr <- range(temp)
     out <- ctmax[ctmax < tr[1] | ctmax > tr[2]]
     if (length(out) > 0L) {
+      out_range <- range(out)
       warn("ctmax_extrapolated", c(
-        "A fitted CTmax ({paste(round(out, 2), collapse = ', ')}) lies outside the assayed temperature range [{round(tr[1], 2)}, {round(tr[2], 2)}].",
+        "{length(out)} fitted CTmax prediction{?s} lie outside the assayed temperature range [{round(tr[1], 2)}, {round(tr[2], 2)}] (outside range: {round(out_range[1], 2)} to {round(out_range[2], 2)}).",
         i = "Expand the assay range to bracket CTmax and refit; if that is impossible, report CTmax explicitly as an extrapolation and do not treat its interval as design-supported."
       ))
     }
@@ -213,19 +214,16 @@ check_tls <- function(fit) {
     ))
   }
   # A coefficient in a contrast-coded CTmax formula is not itself a cell
-  # estimate. Apply the fitted coefficients to the exact design rows so this
-  # range check uses the direct CTmax values implied by the model matrix.
-  ct_rows <- startsWith(fit$estimates$parameter, "CTmax")
-  ct_coef <- stats::setNames(
-    fit$estimates$estimate[ct_rows],
-    sub("^CTmax:", "", fit$estimates$parameter[ct_rows])
-  )
+  # estimate. Apply the fitted coefficients in design-matrix order so this
+  # check uses the direct CTmax values implied by each fitted row. The names
+  # in the display table can collapse a one-column design to `CTmax`, so the
+  # optimizer parameter names and a dimension check are the reliable mapping.
   X_CT <- fit$tmb_inputs$data$X_CT
-  ctmax <- if (!is.null(X_CT) && all(colnames(X_CT) %in% names(ct_coef))) {
-    as.numeric(X_CT[, colnames(X_CT), drop = FALSE] %*%
-                 ct_coef[colnames(X_CT)])
+  beta_CT <- fit$par[names(fit$par) == "beta_CT"]
+  ctmax <- if (!is.null(X_CT) && length(beta_CT) == ncol(X_CT)) {
+    as.numeric(X_CT %*% beta_CT)
   } else {
-    unname(ct_coef)
+    fit$estimates$estimate[startsWith(fit$estimates$parameter, "CTmax")]
   }
   phi <- if (fit$family$family_code >= 1L) {
     fit$estimates$estimate[fit$estimates$parameter == "phi"]
