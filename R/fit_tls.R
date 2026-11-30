@@ -152,6 +152,8 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
       levels = spec$levels, grouped = spec$grouped,
       fixed_terms = spec$fixed_terms,
       shape_terms = spec$shape_terms,
+      fixed_model_terms = spec$fixed_model_terms,
+      shape_model_terms = spec$shape_model_terms,
       re = spec$re,
       re_logz = spec$re_logz,
       re_low = spec$re_low,
@@ -349,6 +351,9 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     X_low = X_low,
     X_up = X_up,
     X_logk = X_logk,
+    low_shared = as.integer(tls_is_constant_design(X_low)),
+    up_shared = as.integer(tls_is_constant_design(X_up)),
+    logk_shared = as.integer(tls_is_constant_design(X_logk)),
     family_code = fam$family_code,
     log10_tref = log10_tref,
     low_min = b4$low_min, low_w = b4$low_w,
@@ -466,6 +471,8 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     # predict() (NULL for the column interface, whose shapes are intercept-only).
     fixed_terms = design$fixed_terms,
     shape_terms = design$shape_terms,
+    fixed_model_terms = design$fixed_model_terms,
+    shape_model_terms = design$shape_model_terms,
     prediction_meta = list(temp_center = temp_center),
     re = re_spec,
     re_logz = re_logz_spec,
@@ -580,7 +587,7 @@ tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk) {
   #                              design columns, SE from the sdreport FIXED block.
   shape_rows <- function(natural, beta_name, X, rep_vals, beta_vals) {
     nc <- ncol(X)
-    if (nc == 1L) {
+    if (tls_is_constant_design(X)) {
       data.frame(parameter = natural, group = NA_character_,
                  estimate = as.numeric(rep_vals[1L]), .se_block = "report",
                  .se_name = natural, .idx = 1L, stringsAsFactors = FALSE)

@@ -16,8 +16,10 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 [![pkgdown](https://github.com/itchyshin/freqTLS/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/itchyshin/freqTLS/actions/workflows/pkgdown.yaml)
 [![License: GPL (\>=
 3)](https://img.shields.io/badge/license-GPL%20(%3E%3D%203)-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
-[![Questions welcome](https://img.shields.io/badge/questions-welcome-0b9f8c.svg)](https://github.com/itchyshin/freqTLS/issues)
-[![Open source](https://img.shields.io/badge/open%20source-%E2%99%A5-e85285.svg)](https://github.com/itchyshin/freqTLS)
+[![Questions
+welcome](https://img.shields.io/badge/questions-welcome-0b9f8c.svg)](https://github.com/itchyshin/freqTLS/issues)
+[![Open
+source](https://img.shields.io/badge/open%20source-%E2%99%A5-e85285.svg)](https://github.com/itchyshin/freqTLS)
 <!-- badges: end -->
 
 > **⚠️ `freqTLS` is experimental and provided without assurance. Use at
@@ -75,14 +77,17 @@ the visual deliberately avoids posterior-density iconography.
   fixed effects. At most one intercept term is supported per coordinate,
   and multiple terms remain independent variance blocks; correlated,
   crossed, nested, and random-slope structures are not implemented.
-  Phylogenetic covariance terms such as `gr(species, cov = tree)` are also
-  unsupported; use `bayesTLS` for that model.
+  Phylogenetic covariance terms such as `gr(species, cov = tree)` are
+  also unsupported; use `bayesTLS` for that model.
 - Derives critical temperatures — `derive_ctmax()` (absolute threshold)
   and `derive_tcrit()` (rate-multiplier) — and predicts **heat injury**
   under a temperature trace (`predict_heat_injury()`) with a prior-free
   bootstrap confidence band (`heat_injury_envelope()`,
-  `plot_heat_injury()`). See `vignette("frequentist-and-bayesian")` for
-  how the likelihood and Bayesian paths compare.
+  `plot_heat_injury()`). Point predictions evaluate fitted shape
+  formulas at each trace temperature; the bootstrap envelope currently
+  requires constant or cell-mean shapes. See
+  `vignette("frequentist-and-bayesian")` for how the likelihood and
+  Bayesian paths compare.
 
 ## Why not the two-stage workflow
 
@@ -125,9 +130,9 @@ not competitors.
 
 ## Installation
 
-`freqTLS` 0.1.0 is an experimental release candidate and has not been
-submitted to CRAN. Install it from
-[GitHub](https://github.com/itchyshin/freqTLS):
+The current development version is `freqTLS` 0.2.0, which remains under
+validation and has not been submitted to CRAN. Install the released
+version from [GitHub](https://github.com/itchyshin/freqTLS):
 
 ``` r
 # install.packages("pak")
@@ -143,12 +148,12 @@ random-intercept structures described below; more general Bayesian
 models remain in `bayesTLS`. The engine is maximum likelihood (no Stan,
 no MCMC, no internet); uncertainty is a frequentist trio (Wald, profile,
 bootstrap) instead of a posterior. The deliberate differences are
-documented in `vignette("comparing-to-bayesTLS")`: fitting always targets
-the relative midpoint; `extract_tdt()` can then derive an absolute
-(p-survival) threshold, whereas a fit-time absolute-threshold mode and
-non-default asymptote `bounds` are not supported. Uncertainty comes as
-bootstrap replicates rather than posterior draws; and the temperature
-effect defaults to the constant-shape configuration.
+documented in `vignette("comparing-to-bayesTLS")`: fitting always
+targets the relative midpoint; `extract_tdt()` can then derive an
+absolute (p-survival) threshold, whereas a fit-time absolute-threshold
+mode and non-default asymptote `bounds` are not supported. Uncertainty
+comes as bootstrap replicates rather than posterior draws; and the
+temperature effect defaults to the constant-shape configuration.
 
 ``` r
 library(freqTLS)
@@ -165,14 +170,20 @@ std <- standardize_data(dat, temp = "temp", duration = "duration",
 fit <- fit_4pl(std)
 
 # 3. Headline thermal-death-time quantities with profile-likelihood intervals
-tls(fit)
-#> <tls> relative threshold; quantities: z, CTmax (profile intervals)
-#> # A tibble: 2 × 4
-#>   quantity median lower upper
-#>   <chr>     <dbl> <dbl> <dbl>
-#> 1 CTmax     29.1  28.3  29.8
-#> 2 z          3.90  3.43  4.38
+knitr::kable(tls(fit)$summary, digits = 2)
 ```
+
+| quantity | median | lower | upper |
+|:---------|-------:|------:|------:|
+| CTmax    |  29.07 | 28.33 | 29.80 |
+| z        |   3.90 |  3.43 |  4.38 |
+
+`fit_4pl()` prints its effective `low`, `up`, and `k` formulas. The
+defaults are constant (`~ 1`) to match the benchmark configuration. For
+an explicit matched comparison, pass the same shape formulas to each
+package; for example, keep `low = ~ 1`, `up = ~ 1`, and `k = ~ 1` in
+freqTLS when the comparator uses constant asymptotes and steepness. See
+the comparison vignette for complete specifications.
 
 For per-group `CTmax` and `z`, standardize a dataset that contains the
 grouping column, then pass matching formulas exactly as in `bayesTLS`:
@@ -184,7 +195,7 @@ grouped_dat <- simulate_tls(
 )
 grouped_std <- standardize_data(
   grouped_dat, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 grouped_fit <- fit_4pl(
   grouped_std, ctmax = ~ 0 + group, z = ~ 0 + group, t_ref = 60
@@ -281,7 +292,7 @@ data.frame(
   )
 )
 #>       target   survival
-#> 1 population 0.22405371
+#> 1 population 0.22405370
 #> 2     colony 0.08768286
 ```
 
@@ -373,18 +384,18 @@ honest non-closing fallback.
 ## Credit and origins
 
 The thermal-load-sensitivity modelling framework implemented here was
-introduced by **Daniel W. A. Noble, Pieter A. Arnold, Shinichi
-Nakagawa, and Patrice Pottier** in the
-[`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package. The model and the mapping from the 4PL midpoint slope to `z`
-and `CTmax` are theirs. `freqTLS` is a likelihood implementation of that
-framework. Please cite their paper — Noble et al. (2026, *bioRxiv*,
-[doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378)) —
-when you use `freqTLS`; run `citation("freqTLS")` for all entries.
-`freqTLS` contributes a TMB maximum-likelihood likelihood, the
-direct `CTmax`/`z` reparameterisation that makes both quantities
-directly profile-able, and profile-likelihood confidence intervals — a
-likelihood complement to the Bayesian path (no priors, no MCMC, no
-Stan).
+introduced by **Daniel W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa,
+and Patrice Pottier** in the
+[`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package. The
+model and the mapping from the 4PL midpoint slope to `z` and `CTmax` are
+theirs. `freqTLS` is a likelihood implementation of that framework.
+Please cite the paper — Noble et al. (2026, *bioRxiv*,
+[doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378))
+— when you use `freqTLS`; run `citation("freqTLS")` for all entries.
+`freqTLS` contributes a TMB maximum-likelihood likelihood, the direct
+`CTmax`/`z` reparameterisation that makes both quantities directly
+profile-able, and profile-likelihood confidence intervals — a likelihood
+complement to the Bayesian path (no priors, no MCMC, no Stan).
 
 ## Data credits
 

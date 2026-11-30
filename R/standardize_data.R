@@ -55,7 +55,7 @@
 #'                       (`"seconds"`, `"minutes"`, `"hours"`, or `"days"`,
 #'                       with common abbreviations) is required. Durations are
 #'                       converted to minutes, so `tref` / `t_ref` is always in
-#'                       minutes and the one-hour default is `60`. Default `"minutes"`.
+#'                       minutes and the one-hour default is `60`. This argument is required.
 #' @param temp_mean      Value to subtract from `temp` to form `temp_c`.
 #'                       `NULL` (default) uses `mean(temp)`. Supply a fixed
 #'                       value to align multiple datasets to a common centre.
@@ -103,7 +103,7 @@ standardize_data <- function(data,
                              proportion     = NULL,
                              proportion_eps = 0.001,
                              random_effects = NULL,
-                             duration_unit  = "minutes",
+                             duration_unit  = NULL,
                              temp_mean      = NULL) {
 
   response_args <- list(n_surv = n_surv, n_dead = n_dead, survival = survival,
@@ -116,6 +116,9 @@ standardize_data <- function(data,
   if (!is_proportion && is.null(n_total)) {
     stop("Count responses (n_surv/n_dead/survival/mortality) require `n_total`.",
          call. = FALSE)
+  }
+  if (missing(duration_unit) || is.null(duration_unit)) {
+    cli::cli_abort("Supply {.arg duration_unit} so durations can be converted to minutes explicitly.")
   }
 
   needed <- c(temp, duration, n_total, n_surv, n_dead, survival, mortality,

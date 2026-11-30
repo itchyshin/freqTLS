@@ -14,7 +14,8 @@ test_that("standardize_data records the proportion clamp and warns on overwrite"
     expect_warning(
       out <- standardize_data(
         x, temp = "temp_raw", duration = "duration_raw",
-        proportion = "response", proportion_eps = 0.01
+        proportion = "response", proportion_eps = 0.01,
+        duration_unit = "minutes"
       ),
       "clamped 2 of 2 finite proportion values"
     ),

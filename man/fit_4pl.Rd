@@ -25,7 +25,10 @@ fit_4pl(
 )
 }
 \arguments{
-\item{data}{Output of \code{\link[=standardize_data]{standardize_data()}}.}
+\item{data}{Output of \code{\link[=standardize_data]{standardize_data()}}. The current function records
+input units there; for data created by an older release with a non-minute
+standardized-unit marker, \code{fit_4pl()} converts durations to minutes and
+reports the conversion.}
 
 \item{ctmax, z, up, low, k, by}{Direct-mode formula interface; see
 \code{\link[=make_4pl_formula]{make_4pl_formula()}}. \code{by} gives fixed cell means for both \code{ctmax} and \code{z}.
@@ -92,7 +95,7 @@ explains open profiles and the bootstrap fallback.
 raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(
   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE

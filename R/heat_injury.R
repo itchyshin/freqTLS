@@ -31,12 +31,14 @@
 #' `(low + up) / 2` by default, or an **absolute** survival threshold when
 #' `target_surv` is supplied.
 #'
-#' The trace `time` and the fit's duration / `tref` **must share a time unit**
-#' (the damage rate is per that unit). With `irreversible = TRUE` (default)
+#' The trace `time` and the fit's duration / `tref` **must share a time unit**.
+#' `fit_4pl()` standardizes durations and `tref` to minutes, so its trace time
+#' must also be in minutes. With `irreversible = TRUE` (default)
 #' survival is monotone non-increasing. A damage cutoff `t_c` (for example from
 #' [derive_tcrit()]) sets the damage rate to zero at or below `t_c`.
-#' Heat-injury prediction currently requires shared fixed-effect shape formulas;
-#' a varying shape would need to be re-evaluated along the temperature trace.
+#' `low`, `up`, and `k` formulas are evaluated at each trace temperature.
+#' Bootstrap confidence envelopes currently require constant or cell-mean shape
+#' designs.
 #'
 #' This integrator is forward Euler (left-endpoint, per actual step), not the
 #' single-`dt` scheme some implementations use; irregular traces are integrated
@@ -91,13 +93,6 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls} (or a {.cls freq_tls} workflow from {.fn fit_4pl}).")
   }
-  varying_shapes <- tls_bootstrap_varying_shapes(object)
-  if (length(varying_shapes)) {
-    cli::cli_abort(c(
-      "Heat-injury prediction is not available when {.val {varying_shapes}} has a varying fixed-effect shape design.",
-      i = "This deterministic trajectory currently requires one low, up, and k value over the trace."
-    ))
-  }
   if (!is.data.frame(trace)) {
     cli::cli_abort("{.arg trace} must be a data frame with columns {.code time} and {.code temp}.")
   }
@@ -121,8 +116,7 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     cli::cli_abort("{.code trace$time} must be strictly increasing.")
   }
 
-  # Per-group CTmax / z / low / up / k via the same resolver predict() uses;
-  # all are constant within a group, so the group's scalar shape is pars$*[1].
+  # Resolve parameters at every trace temperature because shape formulas may vary.
   nd <- data.frame(temp = temp)
   if (!is.null(group)) {
     group <- as.character(group)
@@ -130,9 +124,9 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     nd$group <- group
   }
   pars <- tls_predict_pars(object, nd)
-  low <- pars$low[1L]
-  up <- pars$up[1L]
-  k <- pars$k[1L]
+  low <- pars$low
+  up <- pars$up
+  k <- pars$k
 
   # Survival target defining one lethal dose. NULL is the project-default
   # relative threshold (the curve midpoint, q = 0); an explicit target_surv
@@ -144,7 +138,7 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     if (!is.numeric(target_surv) || length(target_surv) != 1L) {
       cli::cli_abort("{.arg target_surv} must be a single survival probability or {.code NULL}.")
     }
-    if (is.na(target_surv) || target_surv <= low || target_surv >= up) {
+    if (is.na(target_surv) || any(target_surv <= low | target_surv >= up)) {
       cli::cli_abort(c(
         "{.arg target_surv} must lie strictly between the fitted asymptotes.",
         i = "Lower asymptote {.val {round(low, 4)}}, upper asymptote {.val {round(up, 4)}}; got {.val {target_surv}}."
@@ -167,9 +161,9 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     rep_rate <- tls_repair_rate_schoolfield(temp, repair)
   }
 
-  # CTmax / z / shapes are constant within a group; the forward-Euler integrator
-  # takes the group's scalar parameters (shared with heat_injury_envelope()).
-  traj <- tls_injury_traj(low, up, k, pars$CTmax[1L], pars$z[1L], object$tref,
+  # The forward-Euler integrator accepts rowwise midpoint, sensitivity, and
+  # shape values for designs that vary across the trace temperatures.
+  traj <- tls_injury_traj(low, up, k, pars$CTmax, pars$z, object$tref,
                           time, temp, q, t_c, rep_rate, irreversible)
 
   data.frame(
@@ -178,12 +172,12 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
   )
 }
 
-#' Integrate one heat-injury survival trajectory (scalar parameters)
+#' Integrate one heat-injury survival trajectory
 #'
 #' The forward-Euler dose-accumulation core shared by [predict_heat_injury()] (at
 #' the fitted parameters) and [heat_injury_envelope()] (at each bootstrap draw).
-#' All curve parameters are scalars for one group / one draw; `q` is the
-#' target-survival offset (`0` for the relative midpoint), `rep_rate` the per-step
+#' Curve parameters may vary by trace temperature; `q` is the target-survival
+#' offset (`0` for the relative midpoint), `rep_rate` the per-step
 #' repair rate (zeros for none), and `t_c` an optional damage cutoff (degrees C).
 #'
 #' @return A list with `dose` (cumulative, lethal-dose fraction) and `survival`.
@@ -192,6 +186,12 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
 tls_injury_traj <- function(low, up, k, CTmax, z, tref, time, temp, q,
                             t_c = NULL, rep_rate = NULL, irreversible = TRUE) {
   n <- length(time)
+  low <- rep(low, length.out = n)
+  up <- rep(up, length.out = n)
+  k <- rep(k, length.out = n)
+  q <- rep(q, length.out = n)
+  CTmax <- rep(CTmax, length.out = n)
+  z <- rep(z, length.out = n)
   if (is.null(rep_rate)) rep_rate <- rep(0, n)
   # Lethal time to the survival target at each trace temperature (q = 0 is the
   # relative midpoint), and the damage rate.
@@ -199,21 +199,21 @@ tls_injury_traj <- function(low, up, k, CTmax, z, tref, time, temp, q,
   dmg <- 1 / lt
   if (!is.null(t_c)) dmg[temp <= t_c] <- 0
 
-  survival_from_dose <- function(dose) {
-    low + (up - low) * stats::plogis(-k * log10(max(dose, 1e-12)) + q)
+  survival_from_dose <- function(dose, i) {
+    low[i] + (up[i] - low[i]) * stats::plogis(-k[i] * log10(max(dose, 1e-12)) + q[i])
   }
 
   dose <- numeric(n)
   surv <- numeric(n)
   dose[1L] <- 0
-  surv[1L] <- survival_from_dose(0)
+  surv[1L] <- survival_from_dose(0, 1L)
   for (j in seq.int(2L, n)) {
     dt <- time[j] - time[j - 1L]
     # Repair shrinks as the population dies (scaled by the current survival).
-    rep_j <- rep_rate[j - 1L] * surv[j - 1L] / up
+    rep_j <- rep_rate[j - 1L] * surv[j - 1L] / up[j - 1L]
     net <- dmg[j - 1L] - rep_j
     dose[j] <- max(0, dose[j - 1L] + net * dt)
-    s <- survival_from_dose(dose[j])
+    s <- survival_from_dose(dose[j], j)
     surv[j] <- if (isTRUE(irreversible)) min(surv[j - 1L], s) else s
   }
 
@@ -287,6 +287,13 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
                                  t_c = NULL, repair = NULL, irreversible = TRUE,
                                  nboot = 1000L, conf.level = 0.95, seed = NULL) {
   if (inherits(object, "freq_tls")) object <- object$fit
+  varying_shapes <- tls_bootstrap_varying_shapes(object)
+  if (length(varying_shapes)) {
+    cli::cli_abort(c(
+      "Bootstrap heat-injury envelopes are unavailable for temperature-varying shape designs: {.val {varying_shapes}}.",
+      i = "Use the fitted point trajectory from {.fn predict_heat_injury}; bounded temperature-varying bootstrap support is not available."
+    ))
+  }
   if (!is.numeric(conf.level) || length(conf.level) != 1L ||
       conf.level <= 0 || conf.level >= 1) {
     cli::cli_abort("{.arg conf.level} must be a single number in (0, 1).")

@@ -35,7 +35,8 @@ test_that("proportion path flags a continuous Beta response and clamps to (0,1)"
   rp <- data.frame(tC = c(30, 32, 34), eh = c(1, 2, 4), fv = c(1, 0.5, 0))
   expect_warning(
     s <- standardize_data(
-      rp, temp = "tC", duration = "eh", proportion = "fv"
+      rp, temp = "tC", duration = "eh", proportion = "fv",
+      duration_unit = "hours"
     ),
     "clamped 2 of 3 finite proportion values.*0.001.*0.999"
   )
@@ -58,6 +59,10 @@ test_that("Snow-gum boundary adjustment is counted and visible", {
 })
 
 test_that("exactly one response must be supplied", {
+  expect_error(standardize_data(raw_count, temp = "temperature_C",
+                                duration = "exposure_h", n_total = "n",
+                                n_surv = "alive"),
+               "Supply `duration_unit`")
   expect_error(standardize_data(raw_count, temp = "temperature_C",
                                 duration = "exposure_h", n_total = "n"),
                "exactly one")

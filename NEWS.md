@@ -1,3 +1,13 @@
+# freqTLS 0.2.0
+
+* Corrected the beta-binomial normalizing term to use the same floored shapes as the rest of the likelihood, and surface a non-positive-definite Hessian through `check_tls()` and `tls()`.
+* Reject missing formula predictors in R before `model.matrix()` can drop rows, including the issue #67 failure path.
+* Require an explicit `duration_unit` in `standardize_data()`. Standardized durations and reference times use minutes; `fit_4pl()` converts legacy standardized data with a recorded non-minute unit and informs the user.
+* Define `T_crit` at the one-hour reference and allow an explicit `target_surv` in `derive_tcrit()`. Evaluate temperature-varying shapes row by row in lethal-time and heat-injury predictions; reject unsupported absolute `derive_ctmax()` inversions for bent curves.
+* Keep covariate shape coefficients and their Wald limits on the link scale, and preserve response-scale summaries for constant or cell-mean shapes.
+* Give `tls()` results a dedicated `freq_tls_summary` print method and include the effective `low`, `up`, and `k` formulas in `fit_4pl()` output.
+* Keep the default constant-shape model for matched comparisons.
+
 # freqTLS 0.1.0 (experimental release candidate)
 
 * Updated citation to the bayesTLS framework preprint. Publications should now

@@ -117,6 +117,44 @@ test_that("derive_lt aborts when the target is outside the asymptotes", {
   expect_error(derive_lt(fit, p = 0.999, temp = 36), "asymptotes|crosses")
 })
 
+test_that("derive_lt and plot_tdt_curve use the shape at each temperature", {
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    low = 0.02, up = 0.98, seed = 61)
+  d$temp_c <- d$temp - mean(d$temp)
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           low ~ temp_c, up ~ temp_c, log_k ~ temp_c),
+    data = d, family = "binomial", tref = 1
+  ))
+  temps <- c(34, 36, 38)
+  target <- 0.5
+  lt <- derive_lt(fit, p = target, temp = temps)
+  expect_equal(predict(fit, data.frame(temp = temps, duration = lt),
+                       type = "survival"), rep(target, length(temps)),
+               tolerance = 1e-6)
+  expect_equal(derive_ctmax(fit), fit$estimates$estimate[
+    fit$estimates$parameter == "CTmax"], tolerance = 1e-8)
+  expect_error(derive_ctmax(fit, surv = target), "temperature-varying shape")
+  plot <- plot_tdt_curve(fit, p = target, temps = temps)
+  expect_equal(plot$data$lt, lt, tolerance = 1e-8)
+  relative <- plot_tdt_curve(fit, temps = temps)
+  fitted_pars <- predict(fit, data.frame(temp = temps), type = "parameters")
+  expect_equal(relative$data$target_p,
+               (fitted_pars$low + fitted_pars$up) / 2, tolerance = 1e-8)
+  shape <- get_shape(fit, method = "wald")
+  crit <- stats::qt(0.975, df = tls_ci_df(fit))
+  for (prefix in c("low:", "up:", "k:")) {
+    rows <- which(startsWith(shape$parameter, prefix))
+    expect_length(rows, 2L)
+    expect_equal(shape$conf.low[rows],
+                 shape$estimate[rows] - crit * shape$std.error[rows])
+    expect_equal(shape$conf.high[rows],
+                 shape$estimate[rows] + crit * shape$std.error[rows])
+    expect_true(all(!is.na(shape$scale[rows])))
+  }
+  expect_true(all(shape$scale[startsWith(shape$parameter, "up:")] == "logit"))
+})
+
 test_that("predict_survival_surface returns a long survival grid in (0, 1)", {
   fit <- fit_binom()
   surf <- predict_survival_surface(fit, temps = c(34, 36, 38),
@@ -249,15 +287,16 @@ test_that("derive_tcrit = CTmax + z*log10(rate/100) and reduces to CTmax at rate
   est <- stats::setNames(fit$estimates$estimate, fit$estimates$parameter)
   ctmax <- unname(est[["CTmax"]])
   z <- unname(est[["z"]])
-  # rate = 100% of the lethal dose per hour -> log10(1) = 0 -> T_crit == CTmax.
-  expect_equal(suppressMessages(derive_tcrit(fit, rate = 100)), ctmax,
+  ctmax_1h <- ctmax - z * log10(60 / fit$tref)
+  # Rate 100 preserves the chosen threshold at the one-hour anchor.
+  expect_equal(suppressMessages(derive_tcrit(fit, rate = 100)), ctmax_1h,
                tolerance = 1e-8)
   expect_equal(suppressMessages(derive_tcrit(fit, rate = 1)),
-               ctmax + z * log10(1 / 100), tolerance = 1e-8)
+               ctmax_1h + z * log10(1 / 100), tolerance = 1e-8)
   # Below CTmax for a sub-100 rate, and monotone increasing in rate.
   tc <- suppressMessages(derive_tcrit(fit, rate = c(0.1, 1, 10)))
   expect_length(tc, 3L)
-  expect_true(all(tc < ctmax))
+  expect_true(all(tc < ctmax_1h))
   expect_true(all(diff(tc) > 0))
 })
 
@@ -267,9 +306,28 @@ test_that("derive_tcrit resolves per group and validates the rate", {
   fg <- suppressWarnings(fit_tls(dg, y = survived, n = total, time = duration,
                                  temp = temp, group = group, family = "binomial",
                                  tref = 1))
-  expect_lt(suppressMessages(derive_tcrit(fg, rate = 1, group = "A")),
-            suppressMessages(derive_tcrit(fg, rate = 1, group = "B")))
+  tc_a <- suppressMessages(derive_tcrit(fg, rate = 1, group = "A"))
+  tc_b <- suppressMessages(derive_tcrit(fg, rate = 1, group = "B"))
+  expect_true(is.finite(tc_a) && is.finite(tc_b))
+  expect_false(isTRUE(all.equal(tc_a, tc_b)))
   expect_error(derive_tcrit(fg, rate = 0, group = "A"), "positive")
+  expect_error(derive_tcrit(fg, rate = Inf, group = "A"), "finite")
+})
+
+test_that("derive_tcrit anchors to one hour and a requested survival threshold", {
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 72)
+  fit <- suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
+                                  temp = temp, family = "binomial", tref = 240))
+  est <- stats::setNames(fit$estimates$estimate, fit$estimates$parameter)
+  target <- 0.5
+  ctmax_1h <- est[["CTmax"]] - est[["z"]] * log10(60 / fit$tref) -
+    est[["z"]] * stats::qlogis((target - est[["low"]]) /
+                                (est[["up"]] - est[["low"]])) / est[["k"]]
+  got <- suppressMessages(derive_tcrit(fit, rate = 100,
+                                       target_surv = target))
+  expect_equal(got, ctmax_1h, tolerance = 1e-8)
+  expect_error(derive_tcrit(fit, target_surv = est[["up"]]),
+               "strictly between")
 })
 
 test_that("derive_tcrit flags the lethal-endpoint assumption", {

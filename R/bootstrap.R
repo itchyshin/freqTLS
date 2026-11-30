@@ -13,9 +13,10 @@
 ## retained in `fit$tmb_inputs`, warm-started at the fitted MLE for speed and
 ## robustness. No Stan, no recompilation of the model -- only the response vector
 ## `y` changes between replicates. Percentiles are taken on each parameter's
-## construction scale (z/k/phi on log, low on logit, CTmax/up on identity) and
-## back-transformed, so the bootstrap is exactly equivariant in the same way the
-## profile is: the z interval equals exp() of the log_z interval.
+## construction scale (z/phi on log, low on logit, CTmax/up on identity);
+## general shape coefficients are already reported on their link scale. Natural-
+## scale parameters are back-transformed, so the z interval equals exp() of the
+## log_z interval.
 ## User-facing behaviour is documented in vignette("profile-likelihood").
 
 # Fixed varying shapes are valid bootstrap refits. Downstream derived quantities
@@ -26,7 +27,9 @@ tls_bootstrap_varying_shapes <- function(fit) {
     up = fit$tmb_inputs$data$X_up,
     log_k = fit$tmb_inputs$data$X_logk
   )
-  names(shape_mats)[vapply(shape_mats, ncol, integer(1)) > 1L]
+  names(shape_mats)[vapply(shape_mats, function(X) {
+    !tls_is_constant_design(X) && !tls_is_onehot(X)
+  }, logical(1))]
 }
 
 #' Parametric bootstrap replicates matching the fitted parameter table
@@ -153,7 +156,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
   up_names <- shape_names("up")
   k_names <- shape_names("k")
   shape_values <- function(report_values, beta_name, X, opt) {
-    if (ncol(X) == 1L || tls_is_onehot(X)) return(as.numeric(report_values))
+    if (tls_is_constant_design(X) || tls_is_onehot(X)) return(as.numeric(report_values))
     as.numeric(opt$par[names(opt$par) == beta_name])
   }
 
@@ -168,7 +171,10 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
       prop <- stats::rbeta(nobs, p * phi_hat, (1 - p) * phi_hat)
       pmin(pmax(prop, 1e-6), 1 - 1e-6)
     } else if (identical(fam_code, 1L)) {
-      prob <- stats::rbeta(nobs, p * phi_hat, (1 - p) * phi_hat)
+      # Match the beta-binomial likelihood's floored shape parameters, including
+      # at the optimizer's extreme-phi boundary.
+      prob <- stats::rbeta(nobs, pmax(p * phi_hat, 1e-8),
+                           pmax((1 - p) * phi_hat, 1e-8))
       stats::rbinom(nobs, size = n_trials, prob = prob)
     } else {
       stats::rbinom(nobs, size = n_trials, prob = p)
@@ -333,6 +339,22 @@ tls_boot_target <- function(parm, fit, reps) {
   # Direct natural-scale parameter, taken on its construction scale.
   if (parm %in% cn) {
     base <- sub(":.*$", "", parm)
+    shape_design <- switch(base,
+      low = fit$tmb_inputs$data$X_low,
+      up = fit$tmb_inputs$data$X_up,
+      k = fit$tmb_inputs$data$X_logk,
+      NULL
+    )
+    # General shape coefficients are already stored on their link scale. A
+    # further log()/qlogis() would corrupt slopes (and can turn valid negative
+    # coefficients into NaN).
+    general_shape_coefficient <- !is.null(shape_design) &&
+      !tls_is_constant_design(shape_design) && !tls_is_onehot(shape_design)
+    if (general_shape_coefficient) {
+      link <- switch(base, low = "logit", up = "logit", k = "log")
+      return(list(values = reps[, parm], backtransform = ident,
+                  estimate = est_of(parm), scale = link))
+    }
     spec <- switch(base,
       CTmax = list(fwd = ident, back = ident, scale = "identity"),
       up    = list(fwd = ident, back = ident, scale = "identity"),

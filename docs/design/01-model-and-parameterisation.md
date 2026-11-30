@@ -62,7 +62,8 @@ Expanding the freqTLS midpoint as a linear function of `T`:
 mid_i = [log10(tref) + (CT_i - Tbar) / z_i] + [-1 / z_i] * (T_i - Tbar),
 ```
 
-so the bayesTLS coefficients are
+so, when the common temperature slope is negative (`beta1 < 0`), the bayesTLS
+coefficients are
 
 ```
 beta1 = -1 / z,   beta0 = log10(tref) + (CT - Tbar) / z,
@@ -74,14 +75,13 @@ and inverting,
 z = -1 / beta1,   CT = Tbar + (log10(tref) - beta0) / beta1,
 ```
 
-which is exactly the bayesTLS map. The reparameterisation shares `(low, up, k)`
-and is smooth and invertible (the Jacobian is nonsingular while `z` is finite),
-so the freqTLS and bayesTLS constant-shape models have the **same likelihood,
-the same fitted curve, and the same maximum-likelihood estimate**. The only
-difference is that `CTmax` and `z` are coordinates in freqTLS, hence directly
-profile-able. Because profile likelihood is equivariant under a monotone
-reparameterisation, the `z` profile equals `exp()` of the `log_z` profile, and
-the `z` interval equals `exp()` of the `log_z` interval.
+which is the bayesTLS map. With the same likelihood and bounds, this smooth
+reparameterisation gives the freqTLS and bayesTLS constant-shape models the
+same fitted curve and maximum-likelihood estimate on their common domain. It
+does not imply equal Bayesian posteriors under independently specified priors.
+`CTmax` and `z` are freqTLS coordinates and can be profiled directly. Profile
+ordinates agree at corresponding `z` and `log_z` coordinates, and the `z`
+interval is `exp()` of the `log_z` interval.
 
 ## Disjoint-bounds asymptotes
 

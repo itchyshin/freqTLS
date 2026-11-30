@@ -79,12 +79,14 @@ lethal dose) reaches exactly \code{target_surv} -- the relative midpoint
 \code{(low + up) / 2} by default, or an \strong{absolute} survival threshold when
 \code{target_surv} is supplied.
 
-The trace \code{time} and the fit's duration / \code{tref} \strong{must share a time unit}
-(the damage rate is per that unit). With \code{irreversible = TRUE} (default)
+The trace \code{time} and the fit's duration / \code{tref} \strong{must share a time unit}.
+\code{fit_4pl()} standardizes durations and \code{tref} to minutes, so its trace time
+must also be in minutes. With \code{irreversible = TRUE} (default)
 survival is monotone non-increasing. A damage cutoff \code{t_c} (for example from
 \code{\link[=derive_tcrit]{derive_tcrit()}}) sets the damage rate to zero at or below \code{t_c}.
-Heat-injury prediction currently requires shared fixed-effect shape formulas;
-a varying shape would need to be re-evaluated along the temperature trace.
+\code{low}, \code{up}, and \code{k} formulas are evaluated at each trace temperature.
+Bootstrap confidence envelopes currently require constant or cell-mean shape
+designs.
 
 This integrator is forward Euler (left-endpoint, per actual step), not the
 single-\code{dt} scheme some implementations use; irregular traces are integrated

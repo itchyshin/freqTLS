@@ -7,22 +7,25 @@
 derive_lt(object, p = 0.5, temp, group = NULL)
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{\link[=fit_4pl]{freq_tls}}
+workflow fit.}
 
-\item{p}{Absolute target survival probability in \verb{(low, up)} (default \code{0.5}).}
+\item{p}{Absolute target survival probability in \verb{(low, up)} (default \code{0.5});
+either one value or one value per temperature.}
 
-\item{temp}{Numeric temperature(s) at which to solve.}
+\item{temp}{Numeric temperature(s) at which to solve. If \code{p} is a vector,
+it must have the same length as \code{temp}.}
 
 \item{group}{Optional single group level (grouped fits only). Required when
 the fit is grouped.}
 }
 \value{
-A numeric vector of durations (same length as \code{temp}) on the data's
-native time unit.
+A numeric vector of durations (same length as \code{temp}) in the fitted
+duration unit; \code{standardize_data()} fits use minutes.
 }
 \description{
 \code{derive_lt()} solves the fitted 4PL for the duration at which survival
-crosses a target probability \code{p} at a given temperature (an "LT" / lethal-
+crosses a target probability \code{p} at each requested temperature (an "LT" / lethal-
 time-style quantity, e.g. \code{p = 0.5} gives the absolute 50\% survival time).
 To obtain the curve's relative midpoint, use \code{p = (low + up) / 2}; that
 crossing has \code{log10(duration) = mid} exactly.
@@ -35,6 +38,8 @@ at which survival equals a target \code{p} solves
 The target must lie strictly between \code{low} and \code{up} for a finite crossing;
 otherwise the survival curve never reaches \code{p} and \code{derive_lt()} aborts with
 an explanatory message (confidence-language, never silent).
+A vector of \code{p} values may be supplied, one for each temperature. Temperature-
+varying shape formulas and a \code{\link[=fit_4pl]{freq_tls}} workflow fit are supported.
 For a random-effects fit this is a population-level derived quantity; it does
 not add a group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
 }

@@ -40,6 +40,9 @@ Type objective_function<Type>::operator()()
   DATA_MATRIX(X_low);      // design matrix for low (logit)
   DATA_MATRIX(X_up);       // design matrix for up (disjoint-bounds logit)
   DATA_MATRIX(X_logk);     // design matrix for log(k)
+  DATA_INTEGER(low_shared);  // scalar shortcut only for an intercept-only design
+  DATA_INTEGER(up_shared);
+  DATA_INTEGER(logk_shared);
   DATA_INTEGER(family_code); // 0 binomial, 1 beta_binomial, 2 beta
   DATA_SCALAR(log10_tref); // log10 of the reference time
   DATA_SCALAR(low_min);    // disjoint asymptote bounds (bayesTLS compute_4pl_bounds):
@@ -73,20 +76,11 @@ Type objective_function<Type>::operator()()
   vector<Type> CT   = X_CT * beta_CT;
   vector<Type> logz = X_logz * beta_logz;
 
-  // Shape parameters. A single shape coefficient (intercept-only / shared shape)
-  // takes the SCALAR path, bit-identical to the pre-covariate shared-shape model
-  // (the matrix product X_low * beta_low would re-order the gradient sum and so
-  // is not used here); multiple coefficients (grouped shapes) use the
-  // per-observation design matrices, the same mechanism as CTmax / log_z.
-  // Each shape sub-parameter (low, up, log_k) has its OWN design and
-  // may be shared (a single intercept coefficient -> the bit-identical scalar
-  // path) or vary per observation, INDEPENDENTLY of the others. A single-column
-  // shape skips its matrix product so the shared-shape NLL is bit-identical; with
-  // all three shared (or all the same width) this is identical to the previous
-  // single `shared_shape` block.
-  bool low_shared  = (beta_low.size()  == 1);
-  bool up_shared   = (beta_up.size()   == 1);
-  bool logk_shared = (beta_logk.size() == 1);
+  // Shape parameters. Only an intercept-only design takes the scalar path,
+  // preserving the bit-identical shared-shape likelihood. Any nonconstant
+  // one-column design (for example `~ 0 + x`) uses its per-observation matrix
+  // product just like a wider continuous design. Each shape sub-parameter has
+  // its own design and may be shared or vary independently.
   // Disjoint-bounds asymptotes (bayesTLS::compute_4pl_bounds): low and up each map
   // an unconstrained coefficient onto a half-open interval splitting [lower, upper]
   // at its midpoint, so low < up by construction and `up` is a DIRECT coordinate
@@ -178,8 +172,8 @@ Type objective_function<Type>::operator()()
         lgamma(n(i) + Type(1.0)) -
         lgamma(y(i) + Type(1.0)) -
         lgamma(yf + Type(1.0)) +
-        lgamma(phi) -
-        lgamma(n(i) + phi) +
+        lgamma(a + b) -
+        lgamma(n(i) + a + b) +
         lgamma(y(i) + a) -
         lgamma(a) +
         lgamma(yf + b) -

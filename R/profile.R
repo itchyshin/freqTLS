@@ -795,6 +795,7 @@ tls_contrast_refit <- function(fit, target) {
     X_low = matrix(1, n_obs, 1L),    # shapes are shared on the contrast refit
     X_up = matrix(1, n_obs, 1L),
     X_logk = matrix(1, n_obs, 1L),
+    low_shared = 1L, up_shared = 1L, logk_shared = 1L,
     family_code = fam$family_code,
     log10_tref = log10(fit$tref),
     low_min = b4c$low_min, low_w = b4c$low_w,

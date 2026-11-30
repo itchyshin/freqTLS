@@ -98,7 +98,10 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #' is a cross-check, not proof of correctness; shared data or model errors can
 #' make both packages agree.
 #'
-#' @param data Output of [standardize_data()].
+#' @param data Output of [standardize_data()]. The current function records
+#'   input units there; for data created by an older release with a non-minute
+#'   standardized-unit marker, `fit_4pl()` converts durations to minutes and
+#'   reports the conversion.
 #' @param ctmax,z,up,low,k,by Direct-mode formula interface; see
 #'   [make_4pl_formula()]. `by` gives fixed cell means for both `ctmax` and `z`.
 #'   When `ctmax` and `z` are both supplied, their fixed-effect right-hand sides
@@ -134,7 +137,7 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(
 #'   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE
@@ -163,6 +166,18 @@ fit_4pl <- function(data,
       i = "Call {.code fit_4pl(standardize_data(raw, ...), ...)}."
     ))
 
+  duration_unit <- meta_in$duration_unit
+  if (is.null(duration_unit)) {
+    cli::cli_abort("Standardized data must record their duration unit. Recreate them with {.fn standardize_data}.")
+  }
+  if (!identical(duration_unit, "minutes")) {
+    multiplier <- tls_minutes_multiplier(duration_unit)
+    cli::cli_inform("Converting standardized {.val {duration_unit}} durations to minutes for {.fn fit_4pl}.")
+    data$duration <- data$duration * multiplier
+    data$logd <- log10(data$duration)
+    meta_in$duration_unit <- "minutes"
+    attr(data, "tdt_meta") <- meta_in
+  }
   t_ref <- tls_resolve_tref(t_ref, meta_in)
 
   if (is.null(family))
@@ -187,8 +202,12 @@ fit_4pl <- function(data,
                  start = start, control = control, trace = trace, quiet = quiet)
 
   moderators <- by
-  if (is.null(moderators) && !is.null(ctmax))
-    moderators <- setdiff(all.vars(ctmax), c("temp_c", "temp"))
+  if (is.null(moderators) && !is.null(ctmax)) {
+    random_vars <- vapply(Filter(Negate(is.null),
+      list(fit$re, fit$re_logz, fit$re_low, fit$re_logk)),
+      function(spec) spec$group_var, character(1))
+    moderators <- setdiff(all.vars(ctmax), c("temp_c", "temp", random_vars))
+  }
   out <- list(
     fit = fit,
     data = data,
@@ -228,6 +247,13 @@ print.freq_tls <- function(x, ...) {
   cat(sprintf("  Fit:     %s (pdHess = %s); default CI method = %s\n",
               if (isTRUE(conv$code == 0)) "converged" else "NOT converged",
               isTRUE(conv$pdHess), m$method))
+  sf <- x$formula$sub_formulas
+  formula_text <- function(handle) {
+    if (is.null(sf[[handle]])) return("~ 1")
+    paste("~", deparse1(sf[[handle]][[3L]]))
+  }
+  cat(sprintf("  Model:   low %s; up %s; k %s\n",
+              formula_text("low"), formula_text("up"), formula_text("log_k")))
   invisible(x)
 }
 
@@ -256,7 +282,19 @@ nobs.freq_tls <- function(object, ...) stats::nobs(object$fit, ...)
 confint.freq_tls <- function(object, ...) stats::confint(object$fit, ...)
 
 #' @export
-summary.freq_tls <- function(object, ...) summary(object$fit, ...)
+summary.freq_tls <- function(object, ...) {
+  out <- summary(object$fit, ...)
+  sf <- object$formula$sub_formulas
+  formula_text <- function(handle) {
+    if (is.null(sf[[handle]])) return("~ 1")
+    paste("~", deparse1(sf[[handle]][[3L]]))
+  }
+  out$model_formulas <- c(
+    low = formula_text("low"), up = formula_text("up"),
+    k = formula_text("log_k")
+  )
+  out
+}
 
 #' @export
 ranef.freq_tls <- function(object, ...) ranef(object$fit, ...)

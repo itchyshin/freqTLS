@@ -205,7 +205,8 @@ predict.freq_tls <- function(object, newdata,
 #'   per row of `newdata`.
 #' @keywords internal
 #' @noRd
-tls_predict_pars <- function(fit, newdata, re.form = "population") {
+tls_predict_pars <- function(fit, newdata, re.form = "population",
+                             include_shapes = TRUE) {
   est <- fit$estimates
   levels_g <- fit$group_levels
   ng <- length(levels_g)
@@ -280,13 +281,19 @@ tls_predict_pars <- function(fit, newdata, re.form = "population") {
   # factor other than the CTmax grouping. `shape_terms` is NULL for the column
   # interface, whose shapes are always intercept-only (scalar).
   needs_rebuild <- function(X_fit) {
-    ncol(X_fit) > 1L && !identical(colnames(X_fit), levels_g)
+    same_group_rows <- tls_is_onehot(X_fit) &&
+      identical(colnames(X_fit), levels_g) &&
+      identical(unname(X_fit), unname(X_CT_fit))
+    !tls_is_constant_design(X_fit) && !same_group_rows
   }
   rebuild_eta <- function(role, beta_name) {
     if (is.null(fit$shape_terms[[role]])) {
       cli::cli_abort("This fit has no stored design for {.code {role}}; predict needs the formula interface.")
     }
-    Xn <- tls_design_from_rhs(fit$shape_terms[[role]], newdata, role)$X
+    Xn <- tls_design_from_rhs(
+      fit$shape_terms[[role]], newdata, role,
+      fitted_terms = fit$shape_model_terms[[role]]
+    )$X
     as.numeric(Xn %*% beta_of(beta_name))
   }
 
@@ -316,7 +323,9 @@ tls_predict_pars <- function(fit, newdata, re.form = "population") {
   rebuild_fixed_eta <- function(role, X_fit, beta_name) {
     rhs <- fixed_rhs(role)
     if (!is.null(rhs)) {
-      Xn <- tls_design_from_rhs(rhs, newdata, role)$X
+      Xn <- tls_design_from_rhs(
+        rhs, newdata, role, fitted_terms = fit$fixed_model_terms[[role]]
+      )$X
     } else {
       cols <- colnames(X_fit)
       direct <- setdiff(cols, "(Intercept)")
@@ -351,6 +360,10 @@ tls_predict_pars <- function(fit, newdata, re.form = "population") {
     rebuild_fixed_eta("log_z", X_logz_fit, "beta_logz")
   } else {
     log(resolve("z"))
+  }
+
+  if (!isTRUE(include_shapes)) {
+    return(list(CTmax = CTmax, z = exp(log_z)))
   }
 
   bb <- fit$tmb_inputs$data
@@ -404,7 +417,7 @@ tls_predict_pars <- function(fit, newdata, re.form = "population") {
       if (identical(bk$param, "CTmax")) CTmax <- CTmax + bi
       if (identical(bk$param, "log_z")) log_z <- log_z + bi
       if (identical(bk$param, "low")) {
-        eta_low <- if (ncol(X_low_fit) == 1L) {
+        eta_low <- if (tls_is_constant_design(X_low_fit)) {
           rep(beta_of("beta_low")[1L], n_row)
         } else {
           rebuild_eta("low", "beta_low")
@@ -412,7 +425,7 @@ tls_predict_pars <- function(fit, newdata, re.form = "population") {
         low <- bb$low_min + bb$low_w * stats::plogis(eta_low + bi)
       }
       if (identical(bk$param, "log_k")) {
-        eta_logk <- if (ncol(X_logk_fit) == 1L) {
+        eta_logk <- if (tls_is_constant_design(X_logk_fit)) {
           rep(beta_of("beta_logk")[1L], n_row)
         } else {
           rebuild_eta("log_k", "beta_logk")
@@ -518,7 +531,7 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #' Derive the lethal / survival-threshold duration at a temperature
 #'
 #' `derive_lt()` solves the fitted 4PL for the duration at which survival
-#' crosses a target probability `p` at a given temperature (an "LT" / lethal-
+#' crosses a target probability `p` at each requested temperature (an "LT" / lethal-
 #' time-style quantity, e.g. `p = 0.5` gives the absolute 50% survival time).
 #' To obtain the curve's relative midpoint, use `p = (low + up) / 2`; that
 #' crossing has `log10(duration) = mid` exactly.
@@ -531,17 +544,22 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #' The target must lie strictly between `low` and `up` for a finite crossing;
 #' otherwise the survival curve never reaches `p` and `derive_lt()` aborts with
 #' an explanatory message (confidence-language, never silent).
+#' A vector of `p` values may be supplied, one for each temperature. Temperature-
+#' varying shape formulas and a [`freq_tls`][fit_4pl()] workflow fit are supported.
 #' For a random-effects fit this is a population-level derived quantity; it does
 #' not add a group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
-#' @param object A `profile_tls` fit from [fit_tls()].
-#' @param p Absolute target survival probability in `(low, up)` (default `0.5`).
-#' @param temp Numeric temperature(s) at which to solve.
+#' @param object A `profile_tls` fit from [fit_tls()] or a [`freq_tls`][fit_4pl()]
+#'   workflow fit.
+#' @param p Absolute target survival probability in `(low, up)` (default `0.5`);
+#'   either one value or one value per temperature.
+#' @param temp Numeric temperature(s) at which to solve. If `p` is a vector,
+#'   it must have the same length as `temp`.
 #' @param group Optional single group level (grouped fits only). Required when
 #'   the fit is grouped.
 #'
-#' @return A numeric vector of durations (same length as `temp`) on the data's
-#'   native time unit.
+#' @return A numeric vector of durations (same length as `temp`) in the fitted
+#'   duration unit; `standardize_data()` fits use minutes.
 #'
 #' @examples
 #' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
@@ -556,11 +574,12 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
-  if (!is.numeric(p) || length(p) != 1L || p <= 0 || p >= 1) {
-    cli::cli_abort("{.arg p} must be a single number in (0, 1).")
-  }
   if (missing(temp) || !is.numeric(temp) || length(temp) == 0L) {
     cli::cli_abort("{.arg temp} must be a non-empty numeric vector.")
+  }
+  if (!is.numeric(p) || length(p) == 0L || anyNA(p) || any(!is.finite(p)) ||
+      any(p <= 0 | p >= 1) || !(length(p) %in% c(1L, length(temp)))) {
+    cli::cli_abort("{.arg p} must be one probability or one per {.arg temp}, all in (0, 1).")
   }
   if (anyNA(temp)) {
     cli::cli_abort("{.arg temp} must not contain missing values.")
@@ -577,12 +596,13 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
     nd$group <- group
   }
   pars <- tls_predict_pars(object, nd)
-  low <- pars$low[1L]; up <- pars$up[1L]; k <- pars$k[1L]
-  if (!(p > low && p < up)) {
+  low <- pars$low; up <- pars$up; k <- pars$k
+  p <- rep(p, length.out = length(temp))
+  valid <- p > low & p < up
+  if (!all(valid)) {
     cli::cli_abort(c(
-      "Target survival {.val {p}} is not between the fitted asymptotes.",
-      i = "Survival ranges in ({round(low, 3)}, {round(up, 3)}); the curve never crosses {.val {p}}.",
-      i = "Pick a {.arg p} strictly inside that range."
+      "Target survival is not between the fitted asymptotes at every requested temperature.",
+      i = "Choose a {.arg p} strictly inside the fitted range across {.arg temp}."
     ))
   }
 
@@ -641,6 +661,24 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
   if (anyNA(duration) || any(duration <= 0)) {
     cli::cli_abort("{.arg duration} must be strictly positive (it is log10-transformed).")
   }
+  absolute_target <- !is.null(surv)
+  if (absolute_target && length(tls_bootstrap_varying_shapes(object))) {
+    cli::cli_abort(c(
+      "Absolute-threshold {.fn derive_ctmax} is unavailable with temperature-varying shape formulas.",
+      i = "The inverse depends on the asymptote and steepness at the requested temperature; use {.fn derive_lt} for a fixed-temperature quantity."
+    ))
+  }
+  if (!absolute_target) {
+    nd <- data.frame(temp = rep(NA_real_, length(duration)))
+    if (!is.null(group)) {
+      group <- as.character(group)
+      if (length(group) != 1L) cli::cli_abort("{.arg group} must be a single group level.")
+      nd$group <- group
+    }
+    pars <- tls_predict_pars(object, nd, include_shapes = FALSE)
+    return(pars$CTmax - pars$z *
+      (log10(duration) - log10(object$tref)))
+  }
 
   # Resolve per-row CTmax/z and the group's shape via the same resolver
   # predict()/derive_lt() use.
@@ -674,13 +712,15 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #' `derive_tcrit()` returns the rate-multiplier critical temperature `T_crit`: the
 #' temperature at which the thermal-damage rate falls to a chosen low floor
 #' `rate`. It is the maximum-likelihood analogue of the `bayesTLS`
-#' `extract_tdt()` absolute-family `T_crit`, and follows directly from the fitted
-#' `CTmax` and `z`:
-#' \deqn{T_{crit} = CTmax + z \, \log_{10}(rate / 100).}
-#' Because `rate < 100` makes `log10(rate / 100) < 0` and `z > 0`, `T_crit` sits
-#' below `CTmax`: it is the lower thermal threshold at which damage becomes
-#' negligible (the temperature cutoff a heat-injury accumulation model treats as
-#' "no damage").
+#' `extract_tdt()` absolute-family `T_crit`. It first expresses the requested
+#' survival threshold at one hour, then applies the rate floor:
+#' \deqn{T_{crit} = CTmax - z\log_{10}(60/tref) -
+#' z\,\mathrm{qlogis}((target\_surv-low)/(up-low))/k +
+#' z\log_{10}(rate/100).}
+#' At `rate = 100`, the result is the one-hour temperature at `target_surv`.
+#' Lower rates place `T_crit` below that one-hour threshold.
+#' It is the temperature cutoff that a heat-injury accumulation model treats as
+#' negligible damage.
 #'
 #' @details
 #' `rate` is a damage-rate floor expressed as a **percentage of the lethal dose
@@ -688,9 +728,17 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #' `0.1`--`1` %/hour. Unlike the Bayesian path, which samples `rate` to fold an
 #' operational choice into the posterior, freqTLS treats `rate` as a fixed
 #' input and returns the deterministic transform of the fitted `CTmax` and `z`.
-#' To propagate uncertainty, apply the delta method to the joint `vcov()` of
-#' `CTmax` and `z`; the separate `CTmax` and `z` confidence intervals do not
+#' `target_surv` defaults to the fitted relative midpoint `(low + up) / 2`;
+#' supply one probability strictly between the fitted asymptotes for an absolute
+#' threshold.
+#' For the default relative target, uncertainty depends on `CTmax` and `z`. For
+#' an explicit absolute `target_surv`, it also depends on `low`, `up`, and `k`.
+#' Apply the delta method to the joint covariance matrix of every parameter in
+#' the selected expression; separate marginal confidence intervals do not
 #' combine into a valid interval for `T_crit`.
+#' Relative `T_crit` remains defined for temperature-varying shapes because the
+#' midpoint correction is zero. An explicit absolute target is rejected for a
+#' temperature-varying shape because its inverse requires a bounded root search.
 #' For a random-effects fit this is a population-level derived quantity; it does
 #' not add a group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
@@ -703,6 +751,8 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #'   (strictly positive). A scalar or a vector; default `1`.
 #' @param group Optional single group level (grouped fits only; required when the
 #'   fit is grouped).
+#' @param target_surv One survival probability strictly between the fitted
+#'   asymptotes. `NULL` (default) selects the relative midpoint.
 #' @return A numeric vector of critical temperatures (degrees C), one per `rate`.
 #' @seealso [derive_ctmax()] for the absolute-threshold critical temperature.
 #' @examples
@@ -711,14 +761,23 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #'                family = "binomial", tref = 60)
 #' derive_tcrit(fit, rate = c(0.1, 1)) # lower thermal thresholds
 #' @export
-derive_tcrit <- function(object, rate = 1, group = NULL) {
+derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL) {
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
-  if (!is.numeric(rate) || length(rate) == 0L || anyNA(rate) || any(rate <= 0)) {
+  varying_shapes <- tls_bootstrap_varying_shapes(object)
+  absolute_target <- !is.null(target_surv)
+  if (absolute_target && length(varying_shapes)) {
     cli::cli_abort(c(
-      "{.arg rate} must be a non-empty vector of strictly positive damage-rate floors.",
+      "{.fn derive_tcrit} requires a straight temperature response, but {.val {varying_shapes}} varies with temperature.",
+      i = "Use constant or cell-mean shapes; bounded inversion for temperature-varying shapes is planned separately."
+    ))
+  }
+  if (!is.numeric(rate) || length(rate) == 0L || anyNA(rate) ||
+      any(!is.finite(rate)) || any(rate <= 0)) {
+    cli::cli_abort(c(
+      "{.arg rate} must be a non-empty vector of finite, strictly positive damage-rate floors.",
       i = "It is a percentage of the lethal dose per hour (the {.code bayesTLS} default range is 0.1-1)."
     ))
   }
@@ -731,12 +790,29 @@ derive_tcrit <- function(object, rate = 1, group = NULL) {
     if (length(group) != 1L) cli::cli_abort("{.arg group} must be a single group level.")
     nd$group <- group
   }
-  pars <- tls_predict_pars(object, nd)
-  ctmax <- pars$CTmax[1L]
+  pars <- tls_predict_pars(object, nd, include_shapes = absolute_target)
+  if (!absolute_target) {
+    cli::cli_inform(
+      "{.code T_crit} assumes a lethal endpoint; for sublethal data its steeper {.code z} makes it implausibly low."
+    )
+    return(pars$CTmax[1L] - pars$z[1L] * log10(60 / object$tref) +
+             pars$z[1L] * log10(rate / 100))
+  }
+  low <- pars$low[1L]
+  up <- pars$up[1L]
+  k <- pars$k[1L]
+  if (is.null(target_surv)) target_surv <- (low + up) / 2
+  if (!is.numeric(target_surv) || length(target_surv) != 1L ||
+      !is.finite(target_surv) || target_surv <= low || target_surv >= up) {
+    cli::cli_abort("{.arg target_surv} must be one finite survival probability strictly between the fitted asymptotes.")
+  }
+  tref <- object$tref
+  ctmax_1h <- pars$CTmax - pars$z * log10(60 / tref) -
+    pars$z * stats::qlogis((target_surv - low) / (up - low)) / k
   z <- pars$z[1L]
 
   cli::cli_inform(
     "{.code T_crit} assumes a lethal endpoint; for sublethal data its steeper {.code z} makes it implausibly low."
   )
-  ctmax + z * log10(rate / 100)
+  ctmax_1h + pars$z[1L] * log10(rate / 100)
 }

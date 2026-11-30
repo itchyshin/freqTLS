@@ -91,7 +91,9 @@ plot_confidence_eye(fit0, parm = c("CTmax", "z"), method = "profile")
 - Derives critical temperatures — `derive_ctmax()` (absolute threshold) and
   `derive_tcrit()` (rate-multiplier) — and predicts **heat injury** under a
   temperature trace (`predict_heat_injury()`) with a prior-free bootstrap
-  confidence band (`heat_injury_envelope()`, `plot_heat_injury()`). See
+  confidence band (`heat_injury_envelope()`, `plot_heat_injury()`). Point
+  predictions evaluate fitted shape formulas at each trace temperature; the
+  bootstrap envelope currently requires constant or cell-mean shapes. See
   `vignette("frequentist-and-bayesian")` for how the likelihood and Bayesian
   paths compare.
 
@@ -133,8 +135,9 @@ same thermal-load-sensitivity framework, not competitors.
 
 ## Installation
 
-`freqTLS` 0.1.0 is an experimental release candidate and has not been submitted
-to CRAN. Install it from [GitHub](https://github.com/itchyshin/freqTLS):
+The current development version is `freqTLS` 0.2.0, which remains under
+validation and has not been submitted to CRAN. Install the released version from
+[GitHub](https://github.com/itchyshin/freqTLS):
 
 ``` r
 # install.packages("pak")
@@ -155,7 +158,7 @@ whereas a fit-time absolute-threshold mode and non-default asymptote `bounds` ar
 not supported. Uncertainty comes as bootstrap replicates rather than posterior draws;
 and the temperature effect defaults to the constant-shape configuration.
 
-```{r quickstart}
+```{r quickstart, results='asis'}
 library(freqTLS)
 
 # 1. Standardize raw survival counts (the shared bayesTLS entry point)
@@ -170,8 +173,15 @@ std <- standardize_data(dat, temp = "temp", duration = "duration",
 fit <- fit_4pl(std)
 
 # 3. Headline thermal-death-time quantities with profile-likelihood intervals
-tls(fit)
+knitr::kable(tls(fit)$summary, digits = 2)
 ```
+
+`fit_4pl()` prints its effective `low`, `up`, and `k` formulas. The defaults are
+constant (`~ 1`) to match the benchmark configuration. For an explicit matched
+comparison, pass the same shape formulas to each package; for example, keep
+`low = ~ 1`, `up = ~ 1`, and `k = ~ 1` in freqTLS when the comparator uses
+constant asymptotes and steepness. See the comparison vignette for complete
+specifications.
 
 For per-group `CTmax` and `z`, standardize a dataset that contains the grouping
 column, then pass matching formulas exactly as in `bayesTLS`:
@@ -183,7 +193,7 @@ grouped_dat <- simulate_tls(
 )
 grouped_std <- standardize_data(
   grouped_dat, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 grouped_fit <- fit_4pl(
   grouped_std, ctmax = ~ 0 + group, z = ~ 0 + group, t_ref = 60

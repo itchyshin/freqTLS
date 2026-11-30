@@ -6,23 +6,23 @@ fitted, planned, and unsupported. It is kept synchronized with
 the same commit when a capability changes (AGENTS.md design rule 10). The live
 phase status is on the dashboard (`docs/dev-log/dashboard/status.json`).
 
-> **Experimental 0.1.0 teaching contract.** Active empirical cases mirror
+> **Experimental 0.2.0 candidate teaching contract.** Active empirical cases mirror
 > the pinned bayesTLS supplement: `zebrafish_o2`, `aphid_tdt`, `snowgum_psii`,
 > and the mortality and awake/coma endpoints from `dsuzukii`. Brown shrimp and
 > life-stage zebrafish remain benchmark-only legacy fixtures, not active
 > examples. Censored-time, hurdle-productivity, and fitted repair dynamics are
 > unsupported/bayesTLS-only. Every implemented cell below remains experimental.
 
-> **0.1.0 source surface.** freqTLS is the frequentist analogue of bayesTLS;
-> this describes the experimental release candidate and is not a claim that 0.1.0
-> has been submitted to or published by CRAN. The user-facing API is
+> **0.2.0 source surface.** freqTLS is the frequentist analogue of bayesTLS;
+> this describes the current candidate, which has not been submitted to CRAN.
+> The user-facing API is
 > `standardize_data()` -> `fit_4pl()` -> `tls()` / `extract_tdt()` /
 > `predict_survival_curves()` / `diagnose_tdt_fit()`, with `two_stage` as the
 > classical comparator; the profileTLS names (`fit_tls`, `tidy_parameters`,
 > `get_ctmax`, ...) remain as the internal engine and still work. The matrices
 > below state the current family, design, interval, and target-specific limits.
 
-## 0.1.0 family x design x interval grid
+## 0.2.0 family x design x interval grid
 
 For the ordinary curve parameters, the current experimental source implements the full cross-product of
 three families, ungrouped/grouped designs, and Wald/profile/bootstrap confidence
@@ -104,11 +104,13 @@ estimand. Bare formula/column data must already use minutes.
   an **absolute** survival threshold via `target_surv`), with an optional
   damage cutoff `t_c` and an optional Sharpe-Schoolfield `repair` layer (flagged
   as not identified by the data). This *predicts* injury from the fitted curve;
+  point prediction evaluates `low`, `up`, and `k` at each trace temperature.
   *fitting* injury/repair models stays a `bayesTLS` concern (see non-goals).
   Uncertainty: `heat_injury_envelope()` adds a prior-free parametric-bootstrap
   confidence band around the trajectory (the likelihood-path analogue of the
   `bayesTLS` posterior band), and `plot_heat_injury()` draws it; both reuse the
-  same dose-accumulation integrator as `predict_heat_injury()` (v0.3).
+  same dose-accumulation integrator as `predict_heat_injury()` (v0.3). The
+  bootstrap envelope currently requires constant or cell-mean shape designs.
 - Beta (continuous-proportion) family (`family = "beta"`, `family_code = 2`):
   **fitted** -- models a response proportion in `(0, 1)` directly with
   `y ~ Beta(p * phi, (1 - p) * phi)`, no trials `n` required (a dummy is supplied
@@ -137,10 +139,12 @@ estimand. Bare formula/column data must already use minutes.
   of the 4PL; the `bayesTLS` absolute-mode analogue, with the asymmetry
   correction). The default reproduces `CTmax`.
 - `derive_tcrit()`: the rate-multiplier critical temperature
-  `T_crit = CTmax + z * log10(rate / 100)` (the `bayesTLS` `extract_tdt()`
-  rate-floor analogue), a deterministic transform of the fitted `CTmax`/`z`.
-  Lethal-endpoint only; `rate` is a fixed input (freqTLS does not sample it,
-  unlike the Bayesian path). This completes the `extract_tdt()` absolute family.
+  anchored at one hour and the selected survival target, then shifted by
+  `z * log10(rate / 100)` (the `bayesTLS` `extract_tdt()` rate-floor analogue).
+  Lethal-endpoint only; `rate` is a fixed input (freqTLS does not sample it).
+  Relative targets remain supported with temperature-varying shapes because the
+  midpoint correction is zero. Absolute targets with temperature-varying shapes
+  are rejected until a bounded inverse is implemented.
 - Random intercepts on `CTmax`, `log_z`, `low`, and `log_k`
   (`<param> ~ <fixed> + (1 | group)`): **fitted** -- TMB Laplace, no-RE path
   byte-identical; `sigma_CTmax` (°C) / `sigma_logz` (SD on `log z`) / `sigma_low`

@@ -94,11 +94,25 @@ print.profile_tls <- function(x, digits = 4, ...) {
 #' @export
 summary.profile_tls <- function(object, ...) {
   est <- object$estimates
+  scales <- rep("natural", nrow(est))
+  shape_specs <- list(
+    low = list(matrix = object$tmb_inputs$data$X_low, link = "logit"),
+    up = list(matrix = object$tmb_inputs$data$X_up, link = "logit"),
+    k = list(matrix = object$tmb_inputs$data$X_logk, link = "log")
+  )
+  for (natural in names(shape_specs)) {
+    spec <- shape_specs[[natural]]
+    if (!tls_is_constant_design(spec$matrix) && !tls_is_onehot(spec$matrix)) {
+      rows <- startsWith(est$parameter, paste0(natural, ":"))
+      scales[rows] <- paste0(spec$link, " link")
+    }
+  }
   z <- est$estimate / est$std.error
   pval <- 2 * stats::pnorm(abs(z), lower.tail = FALSE)
   coefficients <- data.frame(
     parameter = est$parameter,
     group = est$group,
+    scale = scales,
     estimate = est$estimate,
     std.error = est$std.error,
     statistic = z,
@@ -137,12 +151,16 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
   }
   cli::cli_text("Reference time (tref): {x$tref}  |  family: {x$family$family}")
   cli::cli_text("Data: {ds$n_obs} observation{?s}, {group_txt}")
+  if (!is.null(x$model_formulas)) {
+    cli::cli_text("Shape formulas: low {x$model_formulas[['low']]}; up {x$model_formulas[['up']]}; k {x$model_formulas[['k']]}")
+  }
 
-  cat("\nCoefficients (natural scale; Wald z-test):\n")
+  cat("\nCoefficients (scale shown per row; Wald z-test):\n")
   co <- x$coefficients
   out <- data.frame(
     parameter = co$parameter,
     group = ifelse(is.na(co$group), "", co$group),
+    scale = co$scale,
     estimate = signif(co$estimate, digits),
     std.error = signif(co$std.error, digits),
     `z value` = signif(co$statistic, digits),

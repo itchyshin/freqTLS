@@ -24,13 +24,14 @@
 #'   reported group; otherwise no finite crossing exists.
 #' @param lethal If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
 #'   temperature, `CTmax + z * log10(rate / 100)`, `rate` log-uniform over
-#'   `TC_rate_range`), anchored at the fit's reference time.
+#'   `TC_rate_range`), using the lethal temperature at one hour.
 #' @param TC_rate_range Damage-rate floor range (percent of lethal dose per hour)
 #'   for `T_crit`. Default `c(0.1, 1)`.
 #' @param nboot Number of bootstrap replicates (default 1000; smaller is faster).
 #' @param level Confidence level (default 0.95).
 #' @param seed Optional RNG seed for reproducible replicates / rate draws.
-#' @param by Optional name for the grouping column; defaults to the fit moderator.
+#' @param by Optional name or names of source-data grouping columns; defaults to
+#'   the fit moderator. Crossed cell-means fits can report multiple columns.
 #' @return A list with `$z`, `$CTmax`, (`$T_crit` when `lethal`), and `$meta`.
 #'   Each quantity is `list(draws = <tibble>, summary = <tibble>)`. Column names
 #'   follow bayesTLS: `z_median/z_lower/z_upper` for z; `temp_median/temp_lower/
@@ -43,7 +44,7 @@
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 #' tdt <- extract_tdt(fit, nboot = 10, seed = 1)
@@ -73,17 +74,45 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   }
 
   est <- fit$estimates
-  by_name <- (by %||% meta$moderators %||% "group")[1L]
-  clean <- function(g) {
-    if (is.na(g)) return(NA_character_)
-    if (startsWith(g, by_name)) sub(paste0("^", by_name), "", g) else g
+  by_names <- by %||% meta$moderators %||% "group"
+  if (!is.character(by_names) || !length(by_names) || anyNA(by_names) ||
+      any(!nzchar(by_names)) || anyDuplicated(by_names)) {
+    cli::cli_abort("{.arg by} must name one or more distinct source-data columns.")
   }
   ct_rows <- est[grepl("^CTmax(:|$)", est$parameter), , drop = FALSE]
   z_rows  <- est[grepl("^z(:|$)",   est$parameter), , drop = FALSE]
   grouped <- any(grepl(":", ct_rows$parameter))
+  if (grouped) {
+    X_CT <- fit$tmb_inputs$data$X_CT
+    X_logz <- fit$tmb_inputs$data$X_logz
+    matching_cells <- tls_is_onehot(X_CT) && tls_is_onehot(X_logz) &&
+      identical(colnames(X_CT), colnames(X_logz)) &&
+      identical(unname(X_CT), unname(X_logz)) && all(colSums(abs(X_CT)) > 0)
+    label_map <- if (matching_cells) {
+      tls_cellmean_labels(X_CT, if (inherits(object, "freq_tls")) object$data else NULL,
+                          by_names)
+    } else NULL
+    if (is.null(label_map) && matching_cells && length(by_names) == 1L &&
+        length(fit$group_levels) == ncol(X_CT)) {
+      label_map <- data.frame(.cell = colnames(X_CT), stringsAsFactors = FALSE)
+      label_map[[by_names]] <- as.character(fit$group_levels)
+    }
+    if (is.null(label_map)) {
+      cli::cli_abort(c(
+        "Grouped {.fn extract_tdt} requires matching represented cell-mean designs for {.code CTmax} and {.code log_z}.",
+        i = "The two designs must assign identical rows to each cell and map to the requested moderator."
+      ))
+    }
+  } else label_map <- NULL
+  label_for <- function(g) {
+    if (!grouped) return(NULL)
+    i <- match(g, label_map$.cell)
+    if (is.na(i)) cli::cli_abort("Could not map a fitted group label to its source rows.")
+    as.list(label_map[i, by_names, drop = FALSE])
+  }
   mk_draws <- function(gl, v, value_name, extra = NULL) {
     cols <- list()
-    if (!is.na(gl)) cols[[by_name]] <- gl
+    if (!is.null(gl)) cols <- c(cols, gl)
     cols$.draw <- seq_along(v)
     cols[[value_name]] <- v
     if (!is.null(extra)) cols <- c(cols, extra)
@@ -91,7 +120,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   }
   mk_summ <- function(gl, med, q2, nms) {
     cols <- list()
-    if (!is.na(gl)) cols[[by_name]] <- gl
+    if (!is.null(gl)) cols <- c(cols, gl)
     cols[[nms[1L]]] <- med; cols[[nms[2L]]] <- q2[[1L]]; cols[[nms[3L]]] <- q2[[2L]]
     as.data.frame(cols, stringsAsFactors = FALSE)
   }
@@ -99,25 +128,10 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   varying_shapes <- tls_bootstrap_varying_shapes(fit)
   if (identical(mode, "absolute") && length(varying_shapes)) {
     cli::cli_abort(c(
-      "Absolute-threshold extraction is not available when {.val {varying_shapes}} has a varying fixed-effect shape design.",
-      i = "The absolute CTmax transform needs asymptotes evaluated at the unknown target temperature.",
-      i = 'Use {.code target_surv = "relative"}, or fit shared shapes for this derived quantity.'
+      "Absolute-threshold or {.code T_crit} extraction is unavailable when {.val {varying_shapes}} has a varying fixed-effect shape design.",
+      i = "These transforms require shape parameters at an unknown target temperature.",
+      i = "Use constant shapes, or wait for bounded temperature-varying inversion support."
     ))
-  }
-
-  if (identical(mode, "absolute")) {
-    low_mle <- est$estimate[est$parameter == "low"][1L]
-    up_mle  <- est$estimate[est$parameter == "up"][1L]
-    k_mle   <- est$estimate[est$parameter == "k"][1L]
-    if (!(p > low_mle && p < up_mle)) {
-      groups <- if (grouped) vapply(ct_rows$group, clean, character(1)) else "all"
-      ranges <- paste0(groups, ": (", round(low_mle, 4), ", ", round(up_mle, 4), ")")
-      cli::cli_abort(c(
-        "The absolute {.arg target_surv} {.val {p}} is not attainable in the fitted curve.",
-        i = "Target survival must lie strictly between the fitted asymptotes.",
-        i = "Fitted survival range by group: {.val {ranges}}."
-      ))
-    }
   }
 
   alpha <- (1 - level) / 2; qs <- c(alpha, 1 - alpha)
@@ -125,22 +139,12 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   R <- boot$replicates[boot$converged, , drop = FALSE]
   if (nrow(R) < 2L)
     cli::cli_abort("Too few converged bootstrap replicates ({nrow(R)}); increase {.arg nboot}.")
-  if (identical(mode, "absolute")) {
-    low_v <- R[, "low"]; up_v <- R[, "up"]; k_v <- R[, "k"]
-    valid_target <- is.finite(low_v) & is.finite(up_v) & p > low_v & p < up_v
-    if (!all(valid_target)) {
-      cli::cli_abort(c(
-        "The absolute {.arg target_surv} {.val {p}} is not attainable in {sum(!valid_target)} of {nrow(R)} converged bootstrap refits.",
-        i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
-      ))
-    }
-  }
 
   # Grouped iff coefficients are level-tagged ("CTmax:lvl"); an ungrouped fit's
   # single "all"/intercept level is not surfaced as a group column.
   z_d <- z_s <- c_d <- c_s <- t_d <- t_s <- vector("list", nrow(ct_rows))
   for (i in seq_len(nrow(ct_rows))) {
-    g  <- ct_rows$group[i]; gl <- if (grouped) clean(g) else NA_character_
+    g  <- ct_rows$group[i]; gl <- label_for(g)
     zi <- if (is.na(g)) 1L else match(g, z_rows$group)
     z_v <- R[, z_rows$parameter[zi]]; z_mle <- z_rows$estimate[zi]
     ctr_v <- R[, ct_rows$parameter[i]]; ctr_mle <- ct_rows$estimate[i]
@@ -150,6 +154,28 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
                         c("z_median", "z_lower", "z_upper"))
 
     if (identical(mode, "absolute")) {
+      shape_col <- function(name) {
+        if (name %in% colnames(R)) name else {
+          cell_name <- paste0(name, ":", g)
+          if (cell_name %in% colnames(R)) cell_name else
+            cli::cli_abort(c(
+              "Absolute-threshold extraction cannot match {.code {name}} to group {.val {g}}.",
+              i = "Use shared shapes or cell-mean shape formulas on the same group labels."
+            ))
+        }
+      }
+      low_col <- shape_col("low"); up_col <- shape_col("up"); k_col <- shape_col("k")
+      low_v <- R[, low_col]; up_v <- R[, up_col]; k_v <- R[, k_col]
+      low_mle <- est$estimate[est$parameter == low_col]
+      up_mle <- est$estimate[est$parameter == up_col]
+      k_mle <- est$estimate[est$parameter == k_col]
+      valid_target <- is.finite(low_v) & is.finite(up_v) & p > low_v & p < up_v
+      if (!all(valid_target) || !(p > low_mle && p < up_mle)) {
+        cli::cli_abort(c(
+          "The absolute {.arg target_surv} {.val {p}} is not attainable in the fitted curve or {sum(!valid_target)} bootstrap refits for group {.val {gl}}.",
+          i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
+        ))
+      }
       ct_v   <- ctr_v   - z_v   * stats::qlogis((p - low_v)  / (up_v  - low_v))  / k_v
       ct_mle <- ctr_mle - z_mle * stats::qlogis((p - low_mle) / (up_mle - low_mle)) / k_mle
     } else {
@@ -160,10 +186,33 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
                         c("temp_median", "temp_lower", "temp_upper"))
 
     if (isTRUE(lethal)) {
-      rate <- exp(stats::runif(length(z_v), log(TC_rate_range[1L]), log(TC_rate_range[2L])))
-      tc_v <- ctr_v + z_v * log10(rate / 100)
+      draw_rate <- function() exp(stats::runif(length(z_v), log(TC_rate_range[1L]),
+                                                log(TC_rate_range[2L])))
+      if (is.null(seed)) {
+        rate <- draw_rate()
+      } else {
+        had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+        if (had_seed) old_seed <- get(".Random.seed", envir = .GlobalEnv)
+        rate <- local({
+          on.exit(if (had_seed) assign(".Random.seed", old_seed, envir = .GlobalEnv)
+                  else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+                    rm(".Random.seed", envir = .GlobalEnv), add = TRUE)
+          set.seed(seed)
+          draw_rate()
+        })
+      }
+      if (identical(mode, "absolute")) {
+        ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref) -
+          z_v * stats::qlogis((p - low_v) / (up_v - low_v)) / k_v
+        ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref) -
+          z_mle * stats::qlogis((p - low_mle) / (up_mle - low_mle)) / k_mle
+      } else {
+        ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref)
+        ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref)
+      }
+      tc_v <- ctmax_1h + z_v * log10(rate / 100)
       rate_mid <- sqrt(prod(TC_rate_range))
-      tc_mle <- ctr_mle + z_mle * log10(rate_mid / 100)
+      tc_mle <- ctmax_1h_mle + z_mle * log10(rate_mid / 100)
       t_d[[i]] <- mk_draws(gl, tc_v, "temp", extra = list(log10_rate = log10(rate)))
       t_s[[i]] <- mk_summ(gl, tc_mle, stats::quantile(tc_v, qs, names = FALSE),
                           c("temp_median", "temp_lower", "temp_upper"))
@@ -178,7 +227,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     meta = list(
       target_surv = if (identical(mode, "relative")) "relative" else sprintf("p=%.3f", p),
       mode = mode, p = p, lethal = lethal, TC_rate_range = TC_rate_range,
-      by = if (grouped) by_name else NULL,
+      by = if (grouped) by_names else NULL,
       nboot = nrow(R), level = level, tref = fit$tref,
       duration_unit = meta$duration_unit %||% NULL,
       input_duration_unit = meta$input_duration_unit %||% NULL
@@ -221,7 +270,7 @@ stop_if_not_freq_tdt <- function(et) {
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 #' tdt <- extract_tdt(fit, nboot = 10, seed = 1)

@@ -218,8 +218,16 @@ check_tls <- function(fit) {
   } else {
     NULL
   }
-  check_tls_data(
+  codes <- check_tls_data(
     y = d$y, n = d$n, time = d$time, temp = d$temp, group = d$group,
     ctmax = ctmax, phi = phi
   )
+  if (!isTRUE(fit$convergence$pdHess)) {
+    cli::cli_warn(c(
+      "The fitted Hessian is not positive definite even though optimizer convergence may be reported.",
+      i = "Standard errors and Wald confidence intervals are unreliable; inspect the profile or refit with a better-supported design."
+    ), .frequency = "regularly", .frequency_id = "freqtls-non-pd-hessian")
+    codes <- c(codes, "non_pd_hessian")
+  }
+  invisible(codes)
 }

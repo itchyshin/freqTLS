@@ -9,7 +9,23 @@ The authoritative fitted/planned/unsupported boundary is
 `docs/dev-log/known-limitations.md` and `docs/design/46-capability-matrix.md`;
 the live phase board is `docs/dev-log/dashboard/`.
 
-**Version status:** 0.1.0 (experimental release candidate; not submitted to CRAN).
+**Version status:** 0.2.0 correctness candidate under validation; no release or CRAN submission has been made.
+
+## 0.2.0 correctness update (in progress)
+
+The candidate corrects likelihood diagnostics, duration-unit handling,
+one-hour threshold definitions, row-specific predictions, summary scales, and
+formula validation while keeping the constant-shape benchmark defaults.
+
+## Follow-up program (not in 0.2.0)
+
+* Extend one parameter at a time with left-censored Beta data, additional random
+  intercepts, group-varying absolute thresholds with bounded inversion for
+  temperature-varying shapes, and fixed asymptotes / bounds for 2PL comparisons.
+* Review helper and `tls()` compatibility, returned bootstrap draws, mortality
+  rounding, plotting arguments, and Bayesian-only arguments before changing
+  defaults. Resolve small-group interval coverage using recovery and coverage
+  evidence.
 
 The active phase rebases the reader-facing examples on the pinned `bayesTLS`
 supplement: the same canonical empirical data, subsets, endpoints, formulas,
@@ -131,8 +147,8 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   no trials `n` required; point, Wald, profile (including `phi`), and bootstrap
   intervals all work, and grouped `CTmax`/`z` are supported.
 * **Critical-temperature derivations -- done.** `derive_ctmax()` (absolute
-  threshold) and `derive_tcrit()` (rate-multiplier
-  `T_crit = CTmax + z*log10(rate/100)`, lethal-endpoint only) complete the
+  threshold) and `derive_tcrit()` (one-hour threshold plus the rate-multiplier,
+  lethal-endpoint only) complete the
   `bayesTLS` `extract_tdt()` absolute family by ML, as deterministic transforms
   of the fitted `CTmax`/`z`.
 * **Heat-injury prediction -- done.** `predict_heat_injury()` deterministically
@@ -141,7 +157,9 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   cutoff and an optional (unidentified) Sharpe-Schoolfield repair layer. One
   lethal dose maps to the **relative** midpoint survival by default, or to an
   **absolute** survival threshold via `target_surv`. It predicts from the fitted
-  curve; fitting injury/repair models stays a bayesTLS concern.
+  curve and evaluates fitted shape formulas at each trace temperature; fitting
+  injury/repair models stays a bayesTLS concern. The bootstrap envelope remains
+  limited to constant or cell-mean shape designs.
 * **Covariate (grouped) effects on the shape parameters -- done.** `low` / `up`
   / `log_k` can vary by a grouping factor through the formula interface, relaxing
   the midpoint-only invariant (engine carries shape design matrices;

@@ -51,7 +51,7 @@ added to the reported curve.
 raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 curves <- predict_survival_curves(

@@ -23,7 +23,8 @@ get_shape(
 }
 \value{
 A \link[tibble:tibble]{tibble} of the shape rows (\code{low}, \code{up}, \code{k}, and
-\code{phi} for the beta-binomial family) from \code{\link[=tidy_parameters]{tidy_parameters()}}.
+\code{phi} for the beta-binomial family), including any covariate coefficients,
+from \code{\link[=tidy_parameters]{tidy_parameters()}}.
 }
 \description{
 Extract the shape parameters (low, up, k, and phi)
@@ -31,7 +32,10 @@ Extract the shape parameters (low, up, k, and phi)
 \details{
 With \code{method = "profile"}, a shape parameter receives a profile
 interval only where \code{\link[=tidy_parameters]{tidy_parameters()}} supports that coordinate; \code{up} and
-unsupported shape coordinates retain their documented Wald route.
+unsupported shape coordinates retain their documented Wald route. For
+continuous covariate designs, \code{low}, \code{up}, and \code{k} coefficients and Wald
+limits are returned on their link scale. Constant and cell-mean shapes
+remain on the response scale.
 }
 \examples{
 d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)

@@ -3136,3 +3136,52 @@ Interpretation:
   supported post-fit absolute extraction, and user-supplied but not fitted
   repair scenarios. This is reader-surface evidence only; it is not an
   unqualified CRAN-readiness claim.
+
+## 2026-11-30 -- 0.2.0 correctness candidate pre-freeze checks
+
+Goal:
+
+- Verify the nine correction items and the issue #67 regression in an isolated
+  main-based worktree. Keep the candidate local and separate from Cursor PR #66.
+  Manuscript and supplement review is deferred until package validation is
+  complete; no manuscript files were opened or uploaded.
+
+Checks and evidence:
+
+- `Rscript -e 'devtools::document()'` -> regenerated roxygen documentation and
+  rebuilt the TMB source with the new intercept-only shape flags.
+- `Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'`
+  -> 275 passed, 0 failures, warnings, or skips; printed
+  `REVISION_INVARIANTS_OK`. This includes compiled versus public predictions,
+  single-column continuous shape designs, transformed predictors, crossed
+  labels, bootstrap link-scale coefficients, unit conversion, #67 predictor
+  failures, one-hour `T_crit`, and interval-method reporting.
+- `tmp=$(mktemp -d /tmp/freqTLS-020-g4.XXXXXX) && mkdir -p "$tmp/src" && rsync -a --exclude=.git --exclude=.unlazy --exclude=README.html ./ "$tmp/src/" && FREQTLS_CHECK_SOURCE="$tmp/src" Rscript -e 'src <- Sys.getenv("FREQTLS_CHECK_SOURCE"); testthat::test_local(path = src, stop_on_failure = TRUE); chk <- devtools::check(pkg = src, check_dir = file.path(tempdir(), "freqTLS-g4-check"), error_on = "never"); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); pkgdown::check_pkgdown(pkg = src); s <- system2(file.path(R.home("bin"), "Rscript"), c(file.path(src, "tools/smoke_s3_load_order.R"), shQuote("/Users/z3437171/Dropbox/Github Local/bayesTLS")), stdout = TRUE, stderr = TRUE); stopifnot(is.null(attr(s, "status")), any(grepl("S3_LOAD_ORDER_SMOKE_OK", s, fixed = TRUE))); cat("INSTALLED_CANDIDATE_OK\\n")'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23. The complete suite reported
+  1,209 passed, 0 failures, warnings, or skips; `R CMD check` reported `Status:
+  OK` with 0 errors, warnings, and notes; pkgdown printed `No problems found`;
+  the installed-package smoke printed `S3_LOAD_ORDER_SMOKE_OK`; the wrapper
+  printed `INSTALLED_CANDIDATE_OK`.
+- `Rscript -e 'rmarkdown::render("README.Rmd", output_format = rmarkdown::github_document(), quiet = TRUE)'`
+  -> regenerated `README.md`; Pandoc warned that it could not fetch remote
+  badges or MathJax because this local Pandoc lacks HTTP support. The rendered
+  Markdown retained the remote links. Removed the generated `README.html`.
+- `Rscript tools/build-site.R .` -> exit 0 after a fresh site build; the wrapper
+  removed `AGENTS.html`, `CLAUDE.html`, and `SPEC.html`, removed internal search
+  and sitemap entries, and filled example alt text on six reference pages.
+  Explicit scans found no internal pages or benchmark-only legacy paths in the
+  site discovery files or article index. Deprecated `--katex` and `--mathjax`
+  option warnings remain in the local build output.
+- `git diff --check` -> clean.
+
+Interpretation:
+
+- Reviewers found and the candidate corrected a scalar-shortcut mismatch for
+  single-column continuous shapes, link-scale bootstrap transformation errors,
+  shape prediction routing across distinct group assignments, transformed-term
+  batch dependence, invalid crossed extraction labels, and false interval-method
+  metadata. The focused and full suites pass on the corrected source.
+- These checks are pre-freeze evidence. Repeat them against the committed
+  candidate before describing the source package as verified. The §17 aphid
+  comparison and scientific revision review remain pending; Daniel's latest
+  documents have not been opened. No external release or communication occurred.

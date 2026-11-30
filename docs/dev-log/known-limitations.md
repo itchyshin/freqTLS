@@ -6,7 +6,7 @@ freqTLS, indexed by capability. It mirrors the missing-cell audit in
 `ROADMAP.md`, `NEWS.md`, and the capability matrix in the same commit when a
 capability changes.
 
-> **Experimental 0.1.0 (2026-07-16).** The active empirical teaching set
+> **0.2.0 candidate (2026-11-30).** The active empirical teaching set
 > mirrors the pinned bayesTLS supplement: oxygen-gradient zebrafish, cereal
 > aphids, Snow-gum PSII, and the mortality and awake/coma *Drosophila suzukii*
 > endpoints. Brown shrimp and life-stage zebrafish remain unpublished
@@ -24,7 +24,12 @@ capability changes.
 > not profiled); `extract_tdt` bands are bootstrap (slower than the relative
 > profile path). The benchmark cache is version-stamped and maintainer-built.
 
-## Current status: experimental 0.1.0
+## Current status: 0.2.0 correctness candidate
+
+The 0.2.0 candidate retains the single-stage 4PL scope and constant-shape
+benchmark defaults. Its likelihood, diagnostics, unit handling, prediction,
+summary, and formula-validation corrections remain under candidate validation;
+this document does not imply a release or CRAN submission.
 
 The v0.1 implementation established the TMB 4PL
 engine, `fit_tls()`, and `simulate_tls()` (Phase 1); the S3 method surface
@@ -95,7 +100,7 @@ covariance structure.
 ## Implemented core matrix
 
 The original core matrix covered two count families, two designs, and two CI
-methods. Experimental 0.1.0 ships the Beta family, formula/shape designs,
+methods. The current source includes the Beta family, formula/shape designs,
 limited random intercepts, and parametric bootstrap with target-specific routing:
 
 - families: `binomial` and `beta_binomial` for count data, plus `beta` for
@@ -290,6 +295,8 @@ integration is forward Euler over the actual per-step increments; and the
 optional Sharpe-Schoolfield `repair` parameters are a user-supplied scenario
 layer that is **not identified** by the survival data (a warning is emitted when
 repair is used).
+Point prediction evaluates shape formulas at each trace temperature. The
+bootstrap envelope still requires constant or cell-mean shape designs.
 
 ## Grouped shape parameters (experimental 0.1.0 capability)
 

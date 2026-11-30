@@ -142,7 +142,7 @@ Directive: *"Dan's team checked a lot — critical but balanced, don't just acce
 bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_temp_c*(T-Tbar)`; `z=-1/b_mid_temp_c`; `CTmax(tref)=Tbar+(log10(tref)-b_mid_Intercept)/b_mid_temp_c` (`fit_4pl.R:88-94`, `extract_tdt.R:89-90,144-146`).
 
 **freqTLS direct reparam:** `z_i=exp(eta_logz_i)`, `CT_i=X_CT_i·beta_CT`, `mid_i=log10(tref)-(T_i-CT_i)/z_i`.
-**Equivalence:** expand → `β1=-1/z`, `β0=log10(tref)+(CT-Tbar)/z` ⇒ `z=-1/β1`, `CT=Tbar+(log10(tref)-β0)/β1` (exactly bayesTLS). Same `(low,up,k)`; smooth invertible reparam (Jacobian nonsingular while z finite) ⇒ **same likelihood/curve/MLE**, but CTmax,z are coordinates → directly profile-able. Profile likelihood is equivariant under monotone reparam ⇒ z-profile = `exp()` of log_z-profile.
+**Equivalence:** expand → `β1=-1/z`, `β0=log10(tref)+(CT-Tbar)/z` ⇒ `z=-1/β1`, `CT=Tbar+(log10(tref)-β0)/β1` (the bayesTLS map). With the same likelihood, bounds, and common slope domain `β1 < 0`, the smooth invertible reparameterisation gives the same curve and MLE. It does not imply equal Bayesian posteriors under independently specified priors. CTmax and z are freqTLS coordinates and can be profiled directly. Profile ordinates agree at corresponding `z` and `log_z` coordinates; the `z` interval is `exp()` of the `log_z` interval.
 
 ## 7. Key design decisions
 
@@ -157,7 +157,7 @@ bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_
 | **Predictors / groups** | column + `tls_bf()` formula interfaces; fixed effects on direct coordinates; one independent random intercept on `CTmax`, `log_z`, `low`, or `log_k` | grouped headline parameters remain direct/profile-able; unsupported targets route honestly to Wald/bootstrap. |
 | **`y`,`n` in TMB** | `DATA_VECTOR` (Type) not IVECTOR | beta-binomial needs `lgamma(y+a)`, `a` a `Type`. |
 | **Uncertainty visuals** | **Confidence Eye, NOT posterior densities** (§13) | freqTLS yields *confidence* intervals; posterior visuals would mislead. Distinct identity vs bayesTLS; teaching contrast in the comparison vignette. Florence-owned gate. |
-| **Time unit** | data's native unit (hours); `tref` in same unit (CTmax@1h); pin matching `t_ref`/`time_multiplier` when calling bayesTLS | avoids unit mismatch (R-UNITS). |
+| **Time unit** | `standardize_data()` records the supplied unit and converts duration to minutes; `tref` is in minutes (CTmax@1h); pin matching `t_ref`/`time_multiplier` when calling bayesTLS | avoids unit mismatch (R-UNITS). |
 
 **Non-goals for experimental 0.1.0:** time-to-event and multi-trait responses; fitted
 heat-injury/repair dynamics; an absolute-threshold default; correlated,
@@ -233,8 +233,9 @@ for(int i=0;i<y.size();++i){
   Type p=low+(up-low)*invlogit(-eta);
   p=CppAD::CondExpLt(p,eps,eps,CppAD::CondExpGt(p,Type(1)-eps,Type(1)-eps,p));
   if(family_code==0) nll-=dbinom(y(i),n(i),p,true);
-  else { Type a=p*phi,b=(Type(1)-p)*phi,yf=n(i)-y(i);
-    nll-=lgamma(n(i)+1)-lgamma(y(i)+1)-lgamma(yf+1)+lgamma(phi)-lgamma(n(i)+phi)
+  else { Type a=CppAD::CondExpLt(p*phi,Type(1e-8),Type(1e-8),p*phi);
+    Type b=CppAD::CondExpLt((Type(1)-p)*phi,Type(1e-8),Type(1e-8),(Type(1)-p)*phi),yf=n(i)-y(i);
+    nll-=lgamma(n(i)+1)-lgamma(y(i)+1)-lgamma(yf+1)+lgamma(a+b)-lgamma(n(i)+a+b)
         +lgamma(y(i)+a)-lgamma(a)+lgamma(yf+b)-lgamma(b); } }
 vector<Type> z_group=exp(beta_logz);
 REPORT(low);REPORT(up);REPORT(k);REPORT(phi);REPORT(beta_CT);REPORT(z_group);

@@ -108,27 +108,30 @@ single-stage 4PL, not an ordinary linear model; it matches the preceding fit:
 ```{r fit-formula}
 fit_f <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp)),
-  data   = dat,
+  data   = transform(dat, duration = 60 * duration),
   family = "beta_binomial",
   tref   = 60
 )
-all.equal(coef(fit_f), coef(fit))
+stopifnot(isTRUE(all.equal(coef(fit_f), coef(fit), tolerance = 1e-8)))
 ```
 
 The grammar scales well beyond a single ungrouped fit: each sub-parameter can take
 a grouping factor, a continuous covariate, or an `lme4`-style random intercept.
 See **Going further** below.
 
-The print method reports the headline quantities (`CTmax`, `z`), the shape parameters
-(`low`, `up`, `k`), the overdispersion `phi`, and the convergence status. `summary()`
-adds standard errors and the log-likelihood:
+Printing `fit` reports the data, family, reference time, fitted formulas, and
+convergence status. `summary(fit)` reports the parameter estimates and Wald
+tests; it marks continuous shape coefficients on their link scale and adds the
+log-likelihood:
 
 ```{r summary}
 summary(fit)
 ```
 
-A tidy, broom-style table first shows all natural-scale 4PL parameters. Dedicated
-extractors are useful when a later analysis needs only the headline quantities:
+A tidy, broom-style table shows the fitted parameter scales. Constant and
+grouped shapes are reported on the natural scale; continuous shape coefficients
+and their Wald limits remain on the link scale. Dedicated extractors are useful
+when a later analysis needs only the headline quantities:
 
 ```{r tidy}
 tidy_parameters(fit)

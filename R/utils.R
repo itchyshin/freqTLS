@@ -76,6 +76,32 @@ tls_is_onehot <- function(X) {
   ncol(X) > 1L && all(X %in% c(0, 1)) && all(abs(rowSums(X) - 1) < 1e-9)
 }
 
+tls_is_constant_design <- function(X) {
+  # The compiled scalar shortcut represents an intercept coefficient. A
+  # one-column numeric design such as `~ 0 + x` must retain X %*% beta even
+  # when it happens to be constant in the observed sample.
+  ncol(X) == 1L && all(abs(X[, 1L] - 1) < 1e-12)
+}
+
+# Recover group values from the rows assigned to each one-hot design column.
+# Parsing model-matrix labels is ambiguous when names share prefixes or levels
+# contain punctuation, so use the fitted source rows as the mapping.
+tls_cellmean_labels <- function(X, data, by) {
+  if (!tls_is_onehot(X) || is.null(data) || nrow(X) != nrow(data) ||
+      !all(by %in% names(data))) return(NULL)
+  out <- data.frame(.cell = colnames(X), stringsAsFactors = FALSE)
+  for (nm in by) {
+    vals <- vapply(seq_len(ncol(X)), function(j) {
+      assigned <- which(X[, j] == 1)
+      u <- unique(as.character(data[[nm]][assigned]))
+      if (length(u) != 1L || is.na(u)) NA_character_ else u
+    }, character(1))
+    if (anyNA(vals)) return(NULL)
+    out[[nm]] <- vals
+  }
+  out
+}
+
 #' Does a fit carry any random-effects block?
 #'
 #' `TRUE` when the fit has a random intercept on `CTmax` (`fit$re`) and/or on
@@ -153,15 +179,15 @@ tls_name_map <- function(group_levels, family, X_low, X_up, X_logk) {
   ng <- length(group_levels)
 
   # Shape coordinates. Each shape design is classified by its own columns:
-  #   1 column                 -> the scalar shared `low` / `k`;
+  #   constant 1 column       -> the scalar shared `low` / `k`;
   #   >1 column, one-hot factor -> per-group `low:<level>` / `k:<level>` (natural);
-  #   >1 column, general design -> per-coefficient `low:<col>` / `k:<col>` (link
+  #   other designs            -> per-coefficient `low:<col>` / `k:<col>` (link
   #                                scale, e.g. a continuous covariate slope).
   # `up` is reported via the ADREPORTed `up` SE (delta-method Wald), not a profile
   # coordinate, so it is surfaced separately from the shape coordinates.
   shape_block <- function(base, natural_base, link, X) {
     nc <- ncol(X)
-    if (nc == 1L) {
+    if (tls_is_constant_design(X)) {
       data.frame(internal = paste0(base, "[1]"), natural = natural_base,
                  link = link, group = NA_character_, stringsAsFactors = FALSE)
     } else {
@@ -173,9 +199,16 @@ tls_name_map <- function(group_levels, family, X_low, X_up, X_logk) {
   }
   scalar <- rbind(
     shape_block("beta_low", "low", "logit", X_low),
-    data.frame(internal = paste0("beta_up[", seq_len(ncol(X_up)), "]"),
-               natural = "gap", link = "identity", group = NA_character_,
-               stringsAsFactors = FALSE),
+    if (tls_is_constant_design(X_up)) {
+      data.frame(internal = "beta_up[1]", natural = "up", link = "identity",
+                 group = NA_character_, stringsAsFactors = FALSE)
+    } else {
+      data.frame(internal = paste0("beta_up[", seq_len(ncol(X_up)), "]"),
+                 natural = paste0("up:", colnames(X_up)),
+                 link = if (tls_is_onehot(X_up)) "identity" else "logit",
+                 group = if (tls_is_onehot(X_up)) colnames(X_up) else NA_character_,
+                 stringsAsFactors = FALSE)
+    },
     shape_block("beta_logk", "k", "log", X_logk)
   )
 

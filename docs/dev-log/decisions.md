@@ -1,5 +1,27 @@
 # Design Decisions
 
+## 2026-11-30: Correctness scope for the 0.2.0 revision candidate
+
+- Decision: preserve the single-stage 4PL model and constant-shape benchmark
+  defaults while correcting the beta-binomial normalizer, Hessian diagnostics,
+  missing-predictor validation, duration units, one-hour `T_crit`, row-specific
+  shape predictions, grouped summaries, shape coefficient intervals, print
+  dispatch, and the displayed effective formulas.
+- Interface: `standardize_data()` requires an explicit input duration unit and
+  stores standardized durations in minutes. Reference times and heat-injury
+  trace times for `fit_4pl()` therefore use minutes. Legacy standardized data
+  with a recorded non-minute unit are converted at fit time with an
+  informational message.
+- Statistical reporting: contrast-coded CTmax/log_z coefficients are not
+  reported as group estimates by `tls()`. Both coordinates must use represented
+  cell-mean designs. Continuous shape coefficients and Wald limits share their
+  link scale; constant and cell-mean shape summaries stay on the response scale.
+- Scope boundary: Cursor draft PR #66 remains independent follow-up. Paper and
+  supplement review starts after package validation; no manuscript or related
+  files are to be uploaded online.
+- Status: this is an implementation decision, not evidence of a verified
+  release or CRAN submission. Exact-candidate checks remain pending.
+
 Durable design decisions for freqTLS, append-only. Each entry records what was
 decided, why, the alternatives, and what future work must respect. The canonical
 specification is `SPEC.md`; these entries record the decisions that shaped it.

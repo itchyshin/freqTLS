@@ -546,10 +546,10 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL, ...) {
     grp <- if (grouped) lev else NULL
     target_p <- p
     if (is.null(target_p)) {
-      nd <- data.frame(temp = temps[1L])
+      nd <- data.frame(temp = temps)
       if (grouped) nd$group <- grp
       pars <- tls_predict_pars(fit, nd)
-      target_p <- (pars$low[1L] + pars$up[1L]) / 2
+      target_p <- (pars$low + pars$up) / 2
     }
     data.frame(
       temp = temps,

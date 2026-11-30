@@ -14,8 +14,8 @@
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a bare `profile_tls` fit
 #'   from [fit_tls()]).
-#' @param by Optional name for the grouping column in `$summary`; defaults to the
-#'   fit's moderator (e.g. the `ctmax`/`z`/`by` factor).
+#' @param by Optional name or names of the grouping columns in `$summary`; defaults
+#'   to the fit's moderator (e.g. the `ctmax`/`z`/`by` factor).
 #' @param params `"all"` (z and CTmax, the default), `"z"`, or `"ctmax"`.
 #'   This selects only the returned headline quantities; use
 #'   [tdt_parameter_table()] or [get_shape()] for `low`, `up`, and `k`.
@@ -40,7 +40,7 @@
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(
 #'   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE
@@ -63,6 +63,37 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
   params <- match.arg(params)
   method <- method %||% meta$method %||% "profile"
   qsel <- switch(params, all = c("z", "CTmax"), z = "z", ctmax = "CTmax")
+  pd_hessian <- isTRUE(fit$convergence$pdHess)
+  if (!pd_hessian) {
+    cli::cli_warn(c(
+      "The fitted Hessian is not positive definite; Wald confidence intervals may be unreliable.",
+      i = "Inspect profile intervals and the fit diagnostics before interpreting the summary."
+    ))
+  }
+
+  X_CT <- fit$tmb_inputs$data$X_CT
+  X_logz <- fit$tmb_inputs$data$X_logz
+  by_name <- by %||% meta$moderators %||% "group"
+  source_data <- if (inherits(object, "freq_tls")) object$data else NULL
+  cellmeans <- tls_is_onehot(X_CT) && tls_is_onehot(X_logz) &&
+    identical(colnames(X_CT), colnames(X_logz)) &&
+    identical(unname(X_CT), unname(X_logz)) &&
+    all(colSums(abs(X_CT)) > 0)
+  cell_labels <- if (cellmeans) tls_cellmean_labels(X_CT, source_data, by_name) else NULL
+  if (cellmeans && is.null(cell_labels) && length(by_name) == 1L &&
+      length(fit$group_levels) == ncol(X_CT)) {
+    cell_labels <- data.frame(.cell = colnames(X_CT),
+                              stringsAsFactors = FALSE)
+    cell_labels[[by_name]] <- as.character(fit$group_levels)
+  }
+  has_group_coefficients <- any(grepl("^(CTmax|z):", fit$estimates$parameter))
+  if (has_group_coefficients && (!cellmeans || is.null(cell_labels))) {
+    cli::cli_abort(c(
+      "Grouped {.fn tls} summaries require matching represented cell-mean designs for {.code CTmax} and {.code log_z}.",
+      i = "The two designs must assign the same rows to each cell and their labels must map to the requested moderator columns.",
+      i = "Use matching formulas such as {.code CTmax ~ 0 + group} and {.code log_z ~ 0 + group}."
+    ))
+  }
 
   # Absolute / LTx thresholds and T_crit are derived per bootstrap replicate;
   # delegate to extract_tdt() and flatten its nested summaries into the flat
@@ -77,53 +108,60 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
       meta = list(params = c(qsel, if (isTRUE(lethal)) "Tcrit"),
                   mode = et$meta$target_surv, method = "bootstrap", level = level,
                   by = et$meta$by, tref = fit$tref,
+                  pdHess = pd_hessian,
                   t_ref = meta$t_ref %||% fit$tref,
                   duration_unit = et$meta$duration_unit %||% meta$duration_unit,
                   temp_mean = meta$temp_mean)
     )
-    class(out) <- c("tls", "list")
+    class(out) <- c("freq_tls_summary", "tls", "list")
     return(out)
   }
 
   est <- fit$estimates
   pat <- paste0("^(", paste(qsel, collapse = "|"), ")(:|$)")
   rows <- est[grepl(pat, est$parameter), , drop = FALSE]
-  ci <- suppressWarnings(
-    confint(fit, parm = rows$parameter, level = level, method = method))
+  has_labeled_coefficients <- any(grepl(":", rows$parameter, fixed = TRUE))
+  if (has_labeled_coefficients && !cellmeans) {
+    cli::cli_abort(c(
+      "Grouped {.fn tls} summaries require represented cell-mean designs for both {.code CTmax} and {.code log_z}.",
+      i = "Use matching no-intercept formulas such as {.code CTmax ~ 0 + group} and {.code log_z ~ 0 + group}; contrast-coded interactions do not identify the requested group means."
+    ))
+  }
+  ci <- confint(fit, parm = rows$parameter, level = level, method = method)
   idx <- match(rows$parameter, ci$parameter)
 
   quantity <- sub(":.*$", "", rows$parameter)
-  by_name <- by %||% meta$moderators %||% "group"
-  by_name <- by_name[1L]
   # A fit is grouped iff its quantity coefficients are level-tagged ("CTmax:lvl").
   # An ungrouped fit's single "all"/intercept level is NOT surfaced as a column.
-  grouped <- any(grepl(":", rows$parameter))
+  grouped <- cellmeans && ncol(X_CT) > 1L
   if (grouped) {
-    # Clean cell-means coefficient labels (e.g. "speciesR_padi" -> "R_padi").
-    grp <- rows$group
-    if (!is.null(by_name)) {
-      pre <- !is.na(grp) & startsWith(grp, by_name)
-      grp[pre] <- sub(paste0("^", by_name), "", grp[pre])
-    }
-    df <- data.frame(grp, quantity = quantity, median = rows$estimate,
-                     lower = ci$conf.low[idx], upper = ci$conf.high[idx],
-                     stringsAsFactors = FALSE)
-    names(df)[1L] <- by_name
+    grp <- as.character(rows$group)
+    map_idx <- match(grp, cell_labels$.cell)
+    if (anyNA(map_idx)) cli::cli_abort("Could not map fitted cell labels to moderator rows.")
+    df <- cell_labels[map_idx, by_name, drop = FALSE]
+    df$quantity <- quantity
+    df$median <- rows$estimate
+    df$lower <- ci$conf.low[idx]
+    df$upper <- ci$conf.high[idx]
     summ <- tibble::as_tibble(df)
   } else {
     summ <- tibble::tibble(quantity = quantity, median = rows$estimate,
                            lower = ci$conf.low[idx], upper = ci$conf.high[idx])
   }
 
+  methods_used <- unique(as.character(ci$method))
+  method_used <- if (length(methods_used) == 1L) methods_used else "mixed"
   out <- list(
     summary = summ,
-    meta = list(params = qsel, mode = target_surv, method = method,
+    meta = list(params = qsel, mode = target_surv, method = method_used,
+                methods = stats::setNames(as.character(ci$method), ci$parameter),
                 level = level, by = if (grouped) by_name else NULL,
+                pdHess = pd_hessian,
                 tref = fit$tref, t_ref = meta$t_ref %||% fit$tref,
                 duration_unit = meta$duration_unit %||% NULL,
                 temp_mean = meta$temp_mean)
   )
-  class(out) <- c("tls", "list")
+  class(out) <- c("freq_tls_summary", "tls", "list")
   out
 }
 
@@ -149,8 +187,8 @@ tls_tcrit <- function(object, ...) {
 tls_flatten_tdt <- function(et, qsel, lethal) {
   byc <- et$meta$by
   one <- function(s, label, prefix) {
-    cols <- list()
-    if (!is.null(byc)) cols[[byc]] <- s[[byc]]
+    cols <- if (!is.null(byc)) lapply(byc, function(nm) s[[nm]]) else list()
+    if (!is.null(byc)) names(cols) <- byc
     cols$quantity <- label
     cols$median <- s[[paste0(prefix, "_median")]]
     cols$lower  <- s[[paste0(prefix, "_lower")]]
@@ -165,9 +203,10 @@ tls_flatten_tdt <- function(et, qsel, lethal) {
 }
 
 #' @export
-print.tls <- function(x, ...) {
-  cat(sprintf("<tls> %s threshold; quantities: %s (%s intervals)\n",
-              x$meta$mode, paste(x$meta$params, collapse = ", "), x$meta$method))
+print.freq_tls_summary <- function(x, ...) {
+  cat(sprintf("<tls> %s threshold; quantities: %s (%s intervals; pdHess = %s)\n",
+              x$meta$mode, paste(x$meta$params, collapse = ", "), x$meta$method,
+              x$meta$pdHess %||% NA))
   print(x$summary)
   invisible(x)
 }
@@ -186,7 +225,7 @@ print.tls <- function(x, ...) {
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 #' diagnose_tdt_fit(fit)
@@ -236,7 +275,7 @@ diagnose_tdt_fit <- function(object) {
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 #' tdt_parameter_table(fit, method = "wald")

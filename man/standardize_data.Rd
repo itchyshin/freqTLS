@@ -16,7 +16,7 @@ standardize_data(
   proportion = NULL,
   proportion_eps = 0.001,
   random_effects = NULL,
-  duration_unit = "minutes",
+  duration_unit = NULL,
   temp_mean = NULL
 )
 }
@@ -63,7 +63,7 @@ metadata for the fitter to read.}
 (\code{"seconds"}, \code{"minutes"}, \code{"hours"}, or \code{"days"},
 with common abbreviations) is required. Durations are
 converted to minutes, so \code{tref} / \code{t_ref} is always in
-minutes and the one-hour default is \code{60}. Default \code{"minutes"}.}
+minutes and the one-hour default is \code{60}. This argument is required.}
 
 \item{temp_mean}{Value to subtract from \code{temp} to form \code{temp_c}.
 \code{NULL} (default) uses \code{mean(temp)}. Supply a fixed

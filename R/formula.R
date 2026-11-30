@@ -379,7 +379,7 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
   # hazard, so warn (once per shared grouping).
   re_present <- Filter(Negate(is.null),
     list(CTmax = ct_re$re, log_z = lz_re$re, low = low_re$re, log_k = logk_re$re))
-  if (!isTRUE(quiet) && length(re_present) >= 2L) {
+    if (!isTRUE(quiet) && length(re_present) >= 2L) {
     gvars <- vapply(re_present, function(s) s$group_var, character(1))
     for (gv in unique(gvars[duplicated(gvars)])) {
       shared <- names(re_present)[gvars == gv]
@@ -410,6 +410,9 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
     # newdata (NULL-safe: an intercept-only shape rebuilds to a column of ones).
     fixed_terms = list(CTmax = ct_re$fixed_rhs, log_z = lz_re$fixed_rhs),
     shape_terms = list(low = low_rhs, up = up_rhs, log_k = logk_rhs),
+    fixed_model_terms = list(CTmax = ct_design$terms, log_z = lz_design$terms),
+    shape_model_terms = list(low = low_design$terms, up = gap_design$terms,
+                             log_k = logk_design$terms),
     re = ct_re$re,
     re_logz = lz_re$re,
     re_low = low_re$re,
@@ -574,7 +577,7 @@ tls_flatten_plus <- function(expr) {
 #' columns by their model-matrix names.
 #' @keywords internal
 #' @noRd
-tls_design_from_rhs <- function(rhs, data, role) {
+tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL) {
   if (tls_contains_random_bar(tls_formula_rhs(rhs))) {
     cli::cli_abort(c(
       "Random effects are supported on {.code CTmax}, {.code log_z}, {.code low}, and {.code log_k} (a single {.code (1 | group)} each), not the upper-asymptote gap {.code up}.",
@@ -582,8 +585,40 @@ tls_design_from_rhs <- function(rhs, data, role) {
     ))
   }
 
-  rhs_terms <- attr(stats::terms(rhs), "term.labels")
-  has_intercept <- attr(stats::terms(rhs), "intercept") == 1L
+  variables <- all.vars(rhs)
+  missing_predictors <- variables[vapply(variables, function(variable) {
+    variable %in% names(data) && anyNA(data[[variable]])
+  }, logical(1))]
+  if (length(missing_predictors)) {
+    cli::cli_abort(c(
+      "The {.code {role}} design predictors must not contain missing values.",
+      i = "Missing values found in {.val {paste(missing_predictors, collapse = ', ')}}. Remove or impute these rows before fitting."
+    ))
+  }
+
+  # Evaluate the complete RHS while preserving input rows. `model.matrix()`
+  # defaults to na.omit and can silently discard rows when a transformation
+  # (for example sqrt(x) for x < 0) creates NA/NaN values.
+  mf <- tryCatch(
+    stats::model.frame(fitted_terms %||% rhs, data = data,
+                       na.action = stats::na.pass),
+    error = function(e) cli::cli_abort(c(
+      "Could not evaluate the {.code {role}} predictor formula.",
+      i = "Check predictor transformations and supply finite values for every row.",
+      x = conditionMessage(e)
+    ))
+  )
+  if (nrow(mf) != nrow(data) || anyNA(mf) ||
+      any(vapply(mf, function(x) is.numeric(x) && any(!is.finite(x)), logical(1)))) {
+    cli::cli_abort(c(
+      "The evaluated {.code {role}} predictors must be finite for every input row.",
+      i = "A missing or non-finite predictor value was found after evaluating the formula."
+    ))
+  }
+
+  terms_obj <- attr(mf, "terms")
+  rhs_terms <- attr(terms_obj, "term.labels")
+  has_intercept <- attr(terms_obj, "intercept") == 1L
 
   # Intercept-only: a single "(Intercept)" column, ungrouped.
   if (length(rhs_terms) == 0L) {
@@ -592,7 +627,7 @@ tls_design_from_rhs <- function(rhs, data, role) {
     }
     X <- matrix(1, nrow = nrow(data), ncol = 1L,
                 dimnames = list(NULL, "all"))
-    return(list(X = X, grouped = FALSE))
+    return(list(X = X, grouped = FALSE, terms = terms_obj))
   }
 
   # Special case a single factor term, with OR without an intercept -- `~ factor`
@@ -612,23 +647,27 @@ tls_design_from_rhs <- function(rhs, data, role) {
     }
     X <- stats::model.matrix(
       stats::reformulate(rhs_terms[[1L]], intercept = FALSE),
-      data = data
+      data = mf
     )
     colnames(X) <- levels(g)
     attr(X, "assign") <- NULL
     attr(X, "contrasts") <- NULL
     # Surface the per-row labels so the formula interface can carry a grouping
     # vector for diagnostics / diag_data, matching the column interface.
-    return(list(X = X, grouped = TRUE, group = as.character(g)))
+    return(list(X = X, grouped = TRUE, group = as.character(g),
+                terms = terms_obj))
   }
 
   # General fixed-effect formula: keep the intercept, label by model-matrix
   # column names. Coefficients are surfaced downstream as CTmax:<colname>.
-  X <- stats::model.matrix(rhs, data = data)
-  if (anyNA(X)) {
-    cli::cli_abort("The {.code {role}} design matrix has missing values; check for {.code NA} predictors.")
+  X <- stats::model.matrix(terms_obj, data = mf)
+  if (nrow(X) != nrow(data) || anyNA(X) || any(!is.finite(X))) {
+    cli::cli_abort(c(
+      "The {.code {role}} design matrix must have one finite row per input row.",
+      i = "Check predictor transformations and missing values before fitting."
+    ))
   }
   attr(X, "assign") <- NULL
   attr(X, "contrasts") <- NULL
-  list(X = X, grouped = ncol(X) > 1L)
+  list(X = X, grouped = ncol(X) > 1L, terms = terms_obj)
 }

@@ -30,8 +30,8 @@ tls_tcrit(object, ...)
 \item{object}{A \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}} (or a bare \code{profile_tls} fit
 from \code{\link[=fit_tls]{fit_tls()}}).}
 
-\item{by}{Optional name for the grouping column in \verb{$summary}; defaults to the
-fit's moderator (e.g. the \code{ctmax}/\code{z}/\code{by} factor).}
+\item{by}{Optional name or names of the grouping columns in \verb{$summary}; defaults
+to the fit's moderator (e.g. the \code{ctmax}/\code{z}/\code{by} factor).}
 
 \item{params}{\code{"all"} (z and CTmax, the default), \code{"z"}, or \code{"ctmax"}.
 This selects only the returned headline quantities; use
@@ -72,7 +72,7 @@ profile-likelihood intervals by default (or Wald / bootstrap via \code{method}).
 raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(
   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE

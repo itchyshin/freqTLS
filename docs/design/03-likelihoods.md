@@ -32,19 +32,21 @@ nll -= dbinom(y_i, n_i, p_i, log = TRUE).
 
 ## Beta-binomial NLL (family_code 1)
 
-With `phi = exp(log_phi)`, `a = p_i * phi`, `b = (1 - p_i) * phi`, and
-`yf = n_i - y_i`, the log density in `lgamma` form is
+With `phi = exp(log_phi)`, `a = max(p_i * phi, 1e-8)`,
+`b = max((1 - p_i) * phi, 1e-8)`, and `yf = n_i - y_i`, the log density in
+`lgamma` form is
 
 ```
 log f = lgamma(n+1) - lgamma(y+1) - lgamma(yf+1)
-      + lgamma(phi) - lgamma(n+phi)
+      + lgamma(a+b) - lgamma(n+a+b)
       + lgamma(y+a) - lgamma(a)
       + lgamma(yf+b) - lgamma(b),
 nll -= log f.
 ```
 
-`a` and `b` get a small shape floor (`1e-8`) so `lgamma` stays well behaved. This
-form follows the drmTMB beta-binomial density pattern
+The normalizing term uses the same floored shapes `a` and `b` as the remaining
+beta-binomial terms. This keeps the TMB likelihood equal to the beta-function
+form `lchoose(n,y) + lbeta(y+a,yf+b) - lbeta(a,b)`, including at extreme `phi`.
 (`drmTMB::src/drmTMB.cpp:1319-1328`); the CondExp clamp and shape floor follow
 `drmTMB::src/drmTMB.cpp:1302-1314`. Provenance is recorded in `inst/COPYRIGHTS`.
 

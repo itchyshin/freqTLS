@@ -244,3 +244,12 @@ test_that("formula starts put baselines on intercepts, not slopes or contrasts",
   expect_equal(freqTLS:::tls_formula_start(X_shape, log(5)), c(log(5), 0))
   expect_equal(freqTLS:::tls_formula_start(X_onehot, 36), c(36, 36))
 })
+
+test_that("transformed predictors cannot silently remove input rows", {
+  d <- data.frame(x = c(1, -1, 4), temp = c(34, 36, 38))
+  expect_error(suppressWarnings(freqTLS:::tls_design_from_rhs(~ sqrt(x), d, "CTmax")),
+               "finite for every input row")
+  expect_error(freqTLS:::tls_design_from_rhs(
+    ~ I(ifelse(x == 1, NA_real_, x)), d, "log_z"),
+    "finite for every input row")
+})

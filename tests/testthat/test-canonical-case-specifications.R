@@ -101,7 +101,7 @@ test_that("canonical case formulas fit and report only CTmax and z", {
     family = "beta", t_ref = 60, method = "wald", quiet = TRUE
   ))
 
-  for (fit in list(zf_fit, aphid_fit, aphid_all_fit, leaf_fit)) {
+  for (fit in list(zf_fit, aphid_fit, leaf_fit)) {
     expect_identical(fit$fit$convergence$code, 0L)
     expect_true(fit$fit$convergence$pdHess)
     expect_true(diagnose_tdt_fit(fit)$gradient_pass)
@@ -109,6 +109,8 @@ test_that("canonical case formulas fit and report only CTmax and z", {
     expect_setequal(unique(q), c("CTmax", "z"))
     expect_false("Tcrit" %in% q)
   }
+  expect_error(tls(aphid_all_fit, lethal = FALSE, method = "wald"),
+               "cell-mean designs")
   expect_true("sigma_CTmax" %in% leaf_fit$fit$estimates$parameter)
   expect_s3_class(plot_tdt_curve(aphid_fit$fit), "ggplot")
   aphid_cells <- expand.grid(

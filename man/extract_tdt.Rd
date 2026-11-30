@@ -25,7 +25,7 @@ reported group; otherwise no finite crossing exists.}
 
 \item{lethal}{If \code{TRUE}, also derive \code{T_crit} (the damage-rate-floor critical
 temperature, \code{CTmax + z * log10(rate / 100)}, \code{rate} log-uniform over
-\code{TC_rate_range}), anchored at the fit's reference time.}
+\code{TC_rate_range}), using the lethal temperature at one hour.}
 
 \item{TC_rate_range}{Damage-rate floor range (percent of lethal dose per hour)
 for \code{T_crit}. Default \code{c(0.1, 1)}.}
@@ -36,7 +36,8 @@ for \code{T_crit}. Default \code{c(0.1, 1)}.}
 
 \item{seed}{Optional RNG seed for reproducible replicates / rate draws.}
 
-\item{by}{Optional name for the grouping column; defaults to the fit moderator.}
+\item{by}{Optional name or names of source-data grouping columns; defaults to
+the fit moderator. Crossed cell-means fits can report multiple columns.}
 }
 \value{
 A list with \verb{$z}, \verb{$CTmax}, (\verb{$T_crit} when \code{lethal}), and \verb{$meta}.
@@ -60,7 +61,7 @@ percentiles.
 raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 tdt <- extract_tdt(fit, nboot = 10, seed = 1)
