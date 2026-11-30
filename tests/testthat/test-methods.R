@@ -79,6 +79,13 @@ test_that("tidy_parameters returns the documented eight-column contract", {
   expect_true(all(tp$conf.high >= tp$estimate - 1e-8))
   expect_true(all(tp$conf.low[tp$parameter == "z"] > 0))
   expect_true(all(tp$conf.low[tp$parameter == "low"] > 0))
+  # The scale column describes the displayed estimate and confidence limits.
+  expect_equal(tp$scale[tp$parameter %in% c("low", "k", "z")],
+               rep("natural", 3L))
+  expect_true(tp$estimate[tp$parameter == "low"] > 0 &&
+                tp$estimate[tp$parameter == "low"] < 1)
+  expect_true(tp$estimate[tp$parameter == "k"] > 0 &&
+                tp$estimate[tp$parameter == "z"] > 0)
 
   # conf.int = FALSE drops the interval values but keeps the columns.
   tp0 <- tidy_parameters(fit, conf.int = FALSE)

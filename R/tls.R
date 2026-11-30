@@ -80,7 +80,9 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
     identical(unname(X_CT), unname(X_logz)) &&
     all(colSums(abs(X_CT)) > 0)
   cell_labels <- if (cellmeans) tls_cellmean_labels(X_CT, source_data, by_name) else NULL
-  if (cellmeans && is.null(cell_labels) && length(by_name) == 1L &&
+  fallback_by <- meta$moderators %||% "group"
+  if (cellmeans && is.null(source_data) && is.null(cell_labels) &&
+      identical(by_name, fallback_by) && length(by_name) == 1L &&
       length(fit$group_levels) == ncol(X_CT)) {
     cell_labels <- data.frame(.cell = colnames(X_CT),
                               stringsAsFactors = FALSE)
@@ -90,7 +92,7 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
   if (has_group_coefficients && (!cellmeans || is.null(cell_labels))) {
     cli::cli_abort(c(
       "Grouped {.fn tls} summaries require matching represented cell-mean designs for {.code CTmax} and {.code log_z}.",
-      i = "The two designs must assign the same rows to each cell and their labels must map to the requested moderator columns.",
+      i = "The two designs must assign the same rows to each cell, and the requested source columns must identify each fitted cell uniquely.",
       i = "Use matching formulas such as {.code CTmax ~ 0 + group} and {.code log_z ~ 0 + group}."
     ))
   }

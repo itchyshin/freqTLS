@@ -22,11 +22,13 @@ tidy_parameters(
 \item{method}{Either \code{"wald"} (default) or \code{"profile"}.}
 }
 \value{
-A \link[tibble:tibble]{tibble} with one row per fitted parameter or
-and the columns \code{parameter}, \code{group}, \code{estimate}, \code{std.error},
-\code{conf.low}, \code{conf.high}, \code{interval_type}, and \code{scale}. \code{scale} identifies
-the estimate's reporting scale (\code{"identity"}, \code{"log"}, or \code{"logit"});
-general shape coefficients and their intervals are both on that link scale.
+A \link[tibble:tibble]{tibble} with one row per fitted parameter and
+columns \code{parameter}, \code{group}, \code{estimate}, \code{std.error},
+\code{conf.low}, \code{conf.high}, \code{interval_type}, and \code{scale}. \code{scale} describes
+displayed values: \code{"natural"} for response-scale parameters, or the fitted
+link (\code{"identity"}, \code{"log"}, or \code{"logit"}) for general coefficients.
+General shape coefficients and their Wald limits are both on the fitted
+link scale.
 \code{interval_type} is \code{"wald"} or \code{"profile"}.
 }
 \description{

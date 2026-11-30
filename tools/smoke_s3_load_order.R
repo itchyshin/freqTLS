@@ -1,11 +1,12 @@
 #!/usr/bin/env Rscript
 
-# Check S3 dispatch from fresh R sessions using the local package sources. The
-# package check separately verifies the installed candidate.
+# Check S3 dispatch from fresh R sessions using the explicitly named local
+# package sources. Pass both roots so the smoke is independent of the caller's
+# working directory.
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 1L) stop("Supply the local bayesTLS source directory.")
-bayes_source <- normalizePath(args[[1L]], mustWork = TRUE)
-freq_source <- normalizePath(".", mustWork = TRUE)
+if (length(args) != 2L) stop("Supply freqTLS and bayesTLS source directories.")
+freq_source <- normalizePath(args[[1L]], mustWork = TRUE)
+bayes_source <- normalizePath(args[[2L]], mustWork = TRUE)
 
 child <- paste0(
   "args <- commandArgs(TRUE); order <- args[[1]]; ",

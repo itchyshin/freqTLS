@@ -24,11 +24,13 @@
 #' @param conf.level Confidence level for the interval (default `0.95`).
 #' @param method Either `"wald"` (default) or `"profile"`.
 #'
-#' @return A [tibble][tibble::tibble] with one row per fitted parameter or
-#'   and the columns `parameter`, `group`, `estimate`, `std.error`,
-#'   `conf.low`, `conf.high`, `interval_type`, and `scale`. `scale` identifies
-#'   the estimate's reporting scale (`"identity"`, `"log"`, or `"logit"`);
-#'   general shape coefficients and their intervals are both on that link scale.
+#' @return A [tibble][tibble::tibble] with one row per fitted parameter and
+#'   columns `parameter`, `group`, `estimate`, `std.error`,
+#'   `conf.low`, `conf.high`, `interval_type`, and `scale`. `scale` describes
+#'   displayed values: `"natural"` for response-scale parameters, or the fitted
+#'   link (`"identity"`, `"log"`, or `"logit"`) for general coefficients.
+#'   General shape coefficients and their Wald limits are both on the fitted
+#'   link scale.
 #'   `interval_type` is `"wald"` or `"profile"`.
 #'
 #' @examples
@@ -52,7 +54,7 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
   method <- match.arg(method)
 
   est <- fit$estimates
-  scale <- tls_param_scale(est$parameter, fit$name_map)
+  scale <- tls_report_scale(est$parameter, fit)
 
   conf.low <- rep(NA_real_, nrow(est))
   conf.high <- rep(NA_real_, nrow(est))
@@ -177,6 +179,33 @@ tls_param_scale <- function(parameter, name_map) {
     hit <- which(name_map$natural == natural)
     if (length(hit) == 0L) return(NA_character_)
     name_map$link[hit[1L]]
+  }, character(1L), USE.NAMES = FALSE)
+}
+
+#' Reporting scale for a fitted parameter row
+#'
+#' Constant and one-hot cell-mean designs report estimates on the natural scale.
+#' General fixed-effect coefficients remain on their fitted link scale.
+#' @param parameter Character parameter names from `fit$estimates`.
+#' @param fit A `profile_tls` fit.
+#' @return Character scale labels aligned with `parameter`.
+#' @keywords internal
+#' @noRd
+tls_report_scale <- function(parameter, fit) {
+  design_for <- function(natural) switch(natural,
+    CTmax = fit$tmb_inputs$data$X_CT,
+    z = fit$tmb_inputs$data$X_logz,
+    low = fit$tmb_inputs$data$X_low,
+    up = fit$tmb_inputs$data$X_up,
+    k = fit$tmb_inputs$data$X_logk,
+    NULL
+  )
+  vapply(parameter, function(p) {
+    natural <- sub(":.*$", "", p)
+    X <- design_for(natural)
+    if (!grepl(":", p) || is.null(X) || tls_is_constant_design(X) ||
+        tls_is_onehot(X)) return("natural")
+    tls_param_scale(p, fit$name_map)
   }, character(1L), USE.NAMES = FALSE)
 }
 

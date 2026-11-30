@@ -141,6 +141,11 @@ test_that("independent one-hot shape groupings are predicted by their own rows",
                           duration_unit = "minutes")
   fit <- fit_4pl(std, ctmax = ~ 0 + group, z = ~ 0 + group,
                  low = ~ 0 + site, t_ref = 1, family = "binomial", quiet = TRUE)
+  grouped_low <- get_shape(fit, method = "wald")
+  grouped_low <- grouped_low[startsWith(grouped_low$parameter, "low:"), ]
+  expect_equal(nrow(grouped_low), 2L)
+  expect_true(all(grouped_low$scale == "natural"))
+  expect_true(all(grouped_low$estimate > 0 & grouped_low$estimate < 1))
   expect_equal(predict(fit$fit, std, type = "survival"),
                as.numeric(fit$fit$obj$report(fit$fit$par)$p_fitted),
                tolerance = 1e-8)

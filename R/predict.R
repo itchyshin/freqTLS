@@ -275,25 +275,30 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
   X_low_fit  <- fit$tmb_inputs$data$X_low
   X_up_fit  <- fit$tmb_inputs$data$X_up
   X_logk_fit <- fit$tmb_inputs$data$X_logk
-  # A shape needs the design-rebuild path when its design is not a scalar and not
-  # the same one-hot grouping as CTmax/log_z (whose group lookup above handles it,
-  # byte-identically). That covers continuous covariates and shapes grouped by a
-  # factor other than the CTmax grouping. `shape_terms` is NULL for the column
-  # interface, whose shapes are always intercept-only (scalar).
+  # Every nonconstant formula shape uses its own fitted design. Equal training
+  # matrices do not make two differently named predictors interchangeable for
+  # prediction: newdata may assign them independently.
   needs_rebuild <- function(X_fit) {
-    same_group_rows <- tls_is_onehot(X_fit) &&
-      identical(colnames(X_fit), levels_g) &&
-      identical(unname(X_fit), unname(X_CT_fit))
-    !tls_is_constant_design(X_fit) && !same_group_rows
+    !tls_is_constant_design(X_fit)
   }
   rebuild_eta <- function(role, beta_name) {
     if (is.null(fit$shape_terms[[role]])) {
       cli::cli_abort("This fit has no stored design for {.code {role}}; predict needs the formula interface.")
     }
+    X_fit <- switch(role, low = X_low_fit, up = X_up_fit,
+                    log_k = X_logk_fit)
     Xn <- tls_design_from_rhs(
       fit$shape_terms[[role]], newdata, role,
-      fitted_terms = fit$shape_model_terms[[role]]
+      fitted_terms = fit$shape_model_terms[[role]],
+      fitted_columns = colnames(X_fit)
     )$X
+    if (!identical(colnames(Xn), colnames(X_fit))) {
+      cli::cli_abort(c(
+        "The {.code {role}} design in {.arg newdata} does not match the fitted design.",
+        x = "Fitted columns: {.val {colnames(X_fit)}}.",
+        x = "Prediction columns: {.val {colnames(Xn)}}."
+      ))
+    }
     as.numeric(Xn %*% beta_of(beta_name))
   }
 
@@ -324,7 +329,8 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
     rhs <- fixed_rhs(role)
     if (!is.null(rhs)) {
       Xn <- tls_design_from_rhs(
-        rhs, newdata, role, fitted_terms = fit$fixed_model_terms[[role]]
+        rhs, newdata, role, fitted_terms = fit$fixed_model_terms[[role]],
+        fitted_columns = colnames(X_fit)
       )$X
     } else {
       cols <- colnames(X_fit)

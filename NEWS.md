@@ -5,6 +5,7 @@
 * Require an explicit `duration_unit` in `standardize_data()`. Standardized durations and reference times use minutes; `fit_4pl()` converts legacy standardized data with a recorded non-minute unit and informs the user.
 * Define `T_crit` at the one-hour reference and allow an explicit `target_surv` in `derive_tcrit()`. Evaluate temperature-varying shapes row by row in lethal-time and heat-injury predictions; reject unsupported absolute `derive_ctmax()` inversions for bent curves.
 * Keep covariate shape coefficients and their Wald limits on the link scale, and preserve response-scale summaries for constant or cell-mean shapes.
+* Preserve separate shape predictors in new-data predictions, reject ambiguous absolute-threshold extraction and mislabeled group summaries, and label the displayed estimate scale in `tidy_parameters()`.
 * Give `tls()` results a dedicated `freq_tls_summary` print method and include the effective `low`, `up`, and `k` formulas in `fit_4pl()` output.
 * Keep the default constant-shape model for matched comparisons.
 

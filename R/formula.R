@@ -577,7 +577,8 @@ tls_flatten_plus <- function(expr) {
 #' columns by their model-matrix names.
 #' @keywords internal
 #' @noRd
-tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL) {
+tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
+                                fitted_columns = NULL) {
   if (tls_contains_random_bar(tls_formula_rhs(rhs))) {
     cli::cli_abort(c(
       "Random effects are supported on {.code CTmax}, {.code log_z}, {.code low}, and {.code log_k} (a single {.code (1 | group)} each), not the upper-asymptote gap {.code up}.",
@@ -641,10 +642,16 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL) {
     (is.factor(data[[rhs_terms[[1L]]]]) || is.character(data[[rhs_terms[[1L]]]]))
 
   if (single_factor) {
-    g <- factor(data[[rhs_terms[[1L]]]])
+    value <- mf[[rhs_terms[[1L]]]]
+    lev <- fitted_columns %||% if (is.factor(value)) levels(value) else NULL
+    g <- if (is.null(lev)) factor(value) else factor(value, levels = lev)
     if (any(is.na(g))) {
-      cli::cli_abort("The {.code {role}} grouping column must not contain missing values.")
+      cli::cli_abort(c(
+        "The {.code {role}} grouping column has missing or unknown levels.",
+        i = "Supply values from the factor levels used to fit the model."
+      ))
     }
+    mf[[rhs_terms[[1L]]]] <- g
     X <- stats::model.matrix(
       stats::reformulate(rhs_terms[[1L]], intercept = FALSE),
       data = mf

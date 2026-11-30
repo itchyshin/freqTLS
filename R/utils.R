@@ -99,6 +99,10 @@ tls_cellmean_labels <- function(X, data, by) {
     if (anyNA(vals)) return(NULL)
     out[[nm]] <- vals
   }
+  # Each fitted cell must be identified by one unique requested label tuple.
+  # Otherwise a request such as `by = "group"` on group-by-site coefficients
+  # would repeat the same group label and report several cell estimates as one.
+  if (anyDuplicated(out[by])) return(NULL)
   out
 }
 

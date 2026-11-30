@@ -75,6 +75,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
 
   est <- fit$estimates
   by_names <- by %||% meta$moderators %||% "group"
+  source_data <- if (inherits(object, "freq_tls")) object$data else NULL
   if (!is.character(by_names) || !length(by_names) || anyNA(by_names) ||
       any(!nzchar(by_names)) || anyDuplicated(by_names)) {
     cli::cli_abort("{.arg by} must name one or more distinct source-data columns.")
@@ -89,10 +90,12 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
       identical(colnames(X_CT), colnames(X_logz)) &&
       identical(unname(X_CT), unname(X_logz)) && all(colSums(abs(X_CT)) > 0)
     label_map <- if (matching_cells) {
-      tls_cellmean_labels(X_CT, if (inherits(object, "freq_tls")) object$data else NULL,
-                          by_names)
+      tls_cellmean_labels(X_CT, source_data, by_names)
     } else NULL
-    if (is.null(label_map) && matching_cells && length(by_names) == 1L &&
+    fallback_by <- meta$moderators %||% "group"
+    if (is.null(label_map) && is.null(source_data) &&
+        identical(by_names, fallback_by) && matching_cells &&
+        length(by_names) == 1L &&
         length(fit$group_levels) == ncol(X_CT)) {
       label_map <- data.frame(.cell = colnames(X_CT), stringsAsFactors = FALSE)
       label_map[[by_names]] <- as.character(fit$group_levels)
@@ -100,7 +103,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     if (is.null(label_map)) {
       cli::cli_abort(c(
         "Grouped {.fn extract_tdt} requires matching represented cell-mean designs for {.code CTmax} and {.code log_z}.",
-        i = "The two designs must assign identical rows to each cell and map to the requested moderator."
+        i = "The requested source columns must identify each fitted cell uniquely; for crossed cells, supply all required grouping columns."
       ))
     }
   } else label_map <- NULL
@@ -132,6 +135,32 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
       i = "These transforms require shape parameters at an unknown target temperature.",
       i = "Use constant shapes, or wait for bounded temperature-varying inversion support."
     ))
+  }
+
+  if (identical(mode, "absolute")) {
+    shape_designs <- list(
+      low = fit$tmb_inputs$data$X_low,
+      up = fit$tmb_inputs$data$X_up,
+      log_k = fit$tmb_inputs$data$X_logk
+    )
+    same_rhs <- function(a, b) {
+      if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
+      identical(paste(deparse(tls_formula_rhs(a)), collapse = ""),
+                paste(deparse(tls_formula_rhs(b)), collapse = ""))
+    }
+    fixed_rhs <- fit$fixed_terms$CTmax %||% NULL
+    matched <- vapply(names(shape_designs), function(role) {
+      X <- shape_designs[[role]]
+      if (tls_is_constant_design(X)) return(TRUE)
+      grouped && identical(unname(X), unname(fit$tmb_inputs$data$X_CT)) &&
+        same_rhs(fit$shape_terms[[role]], fixed_rhs)
+    }, logical(1))
+    if (!all(matched)) {
+      cli::cli_abort(c(
+        "Absolute-threshold extraction requires shared shapes or shapes matched to the CTmax cells.",
+        i = "An independent shape grouping does not define one absolute threshold per CTmax group."
+      ))
+    }
   }
 
   alpha <- (1 - level) / 2; qs <- c(alpha, 1 - alpha)

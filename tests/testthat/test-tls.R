@@ -86,6 +86,29 @@ test_that("tls() preserves crossed cell labels after rows are reordered", {
                     names(lethal$summary)))
   expect_equal(anyDuplicated(lethal$summary[c("group", "site", "quantity")]), 0L)
   expect_setequal(unique(lethal$summary$quantity), c("z", "CTmax", "Tcrit"))
+  expect_error(tls(fit, by = "group", method = "wald"),
+               "map to the requested moderator|identify each fitted cell")
+  expect_error(extract_tdt(fit, by = "group", nboot = 6, seed = 34),
+               "identify each fitted cell|requested source columns")
+})
+
+test_that("grouped summaries reject a moderator that does not identify fitted cells", {
+  d <- simulate_tls(family = "binomial", group = c("A", "B"),
+                    CTmax = c(34, 38), z = c(3, 5), seed = 35)
+  d$age <- factor(rep(c("young", "old"), length.out = nrow(d)))
+  std <- standardize_data(d, temp = "temp", duration = "duration",
+                          n_total = "total", n_surv = "survived",
+                          duration_unit = "minutes")
+  fit <- suppressWarnings(fit_4pl(std, ctmax = ~ 0 + group,
+                                  z = ~ 0 + group, t_ref = 1,
+                                  family = "binomial", quiet = TRUE))
+  expect_identical(unique(std$group), c("A", "B"))
+  expect_setequal(unique(std$age), c("old", "young"))
+  expect_error(tls(fit, by = "age", method = "wald"),
+               "map to the requested moderator|identify each fitted cell")
+  expect_error(extract_tdt(fit, by = "age", nboot = 6, seed = 36),
+               "map to the requested moderator|identify each fitted cell")
+  expect_setequal(unique(tls(fit, method = "wald")$summary$group), c("A", "B"))
 })
 
 test_that("tls() rejects contrast-coded moderator designs as group summaries", {

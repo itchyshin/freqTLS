@@ -155,6 +155,31 @@ test_that("derive_lt and plot_tdt_curve use the shape at each temperature", {
   expect_true(all(shape$scale[startsWith(shape$parameter, "up:")] == "logit"))
 })
 
+test_that("independent grouped shapes use their own predictors in newdata", {
+  d <- simulate_tls(family = "binomial", temps = c(34, 36, 38),
+                    times = c(0.5, 1, 2, 4), CTmax = 36, z = 4,
+                    low = 0.02, up = 0.98, seed = 121)
+  d$group <- factor(rep(c("A", "B"), length.out = nrow(d)))
+  # Make the training assignments coincide so the matrices look identical,
+  # while keeping the two formulas semantically independent for prediction.
+  d$site <- factor(d$group, levels = levels(d$group))
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ group, log_z ~ group, low ~ site),
+    data = d, family = "binomial", tref = 1
+  ))
+  nd <- data.frame(
+    temp = 36, duration = 1,
+    group = factor(c("A", "A"), levels = levels(d$group)),
+    site = factor(c("A", "B"), levels = levels(d$site))
+  )
+  pars <- predict(fit, nd, type = "parameters")
+  expect_false(isTRUE(all.equal(pars$low[1], pars$low[2])))
+  expect_no_error(predict(fit, nd[2, , drop = FALSE], type = "parameters"))
+  expect_equal(pars$low[1], predict(fit, nd[1, , drop = FALSE],
+                                    type = "parameters")$low)
+})
+
 test_that("predict_survival_surface returns a long survival grid in (0, 1)", {
   fit <- fit_binom()
   surf <- predict_survival_surface(fit, temps = c(34, 36, 38),

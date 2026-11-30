@@ -128,10 +128,12 @@ log-likelihood:
 summary(fit)
 ```
 
-A tidy, broom-style table shows the fitted parameter scales. Constant and
-grouped shapes are reported on the natural scale; continuous shape coefficients
-and their Wald limits remain on the link scale. Dedicated extractors are useful
-when a later analysis needs only the headline quantities:
+A tidy, broom-style table reports constant and cell-mean shapes on the natural
+scale, while general shape coefficients and their Wald limits remain on the
+fitted link scale. Its `scale` column describes the displayed estimate and
+confidence limits: it says `natural` for response-scale estimates and names the
+link for general coefficients. Dedicated extractors are useful when a later
+analysis needs only the headline quantities:
 
 ```{r tidy}
 tidy_parameters(fit)

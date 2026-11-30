@@ -92,6 +92,23 @@ test_that("relative extraction and T_crit do not require shared shape coefficien
   expect_true(all(is.finite(out$T_crit$draws$temp)))
 })
 
+test_that("absolute extraction rejects shapes grouped independently of CTmax", {
+  d <- simulate_tls(family = "binomial", temps = c(34, 36, 38),
+                    times = c(0.5, 1, 2, 4), CTmax = 36, z = 4,
+                    low = 0.02, up = 0.98, seed = 122)
+  d$group <- factor(rep(c("A", "B"), length.out = nrow(d)))
+  d$site <- factor(ifelse(d$group == "A", "B", "A"), levels = c("A", "B"))
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ group, log_z ~ group, low ~ site),
+    data = d, family = "binomial", tref = 1
+  ))
+  expect_error(
+    extract_tdt(fit, target_surv = 0.6, lethal = TRUE, nboot = 6, seed = 123),
+    "shared shapes or shapes matched to the CTmax cells"
+  )
+})
+
 test_that("extract_tdt seed controls rate draws without changing caller RNG", {
   f <- suppressWarnings(fit_4pl(std_sim(seed = 86), t_ref = 240,
                                 family = "binomial", quiet = TRUE))
