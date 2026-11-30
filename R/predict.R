@@ -275,11 +275,27 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
   X_low_fit  <- fit$tmb_inputs$data$X_low
   X_up_fit  <- fit$tmb_inputs$data$X_up
   X_logk_fit <- fit$tmb_inputs$data$X_logk
-  # Every nonconstant formula shape uses its own fitted design. Equal training
-  # matrices do not make two differently named predictors interchangeable for
-  # prediction: newdata may assign them independently.
-  needs_rebuild <- function(X_fit) {
-    !tls_is_constant_design(X_fit)
+  # Reuse the canonical group lookup only for the same single-factor predictor
+  # used by CTmax, and only when newdata omits that original column. Equal
+  # training matrices from differently named predictors are not interchangeable.
+  same_cell_factor <- function(role, X_fit) {
+    shape_rhs <- fit$shape_terms[[role]] %||% NULL
+    fixed_rhs <- fit$fixed_terms$CTmax %||% NULL
+    if (is.null(shape_rhs) || is.null(fixed_rhs) ||
+        !tls_is_onehot(X_fit) || !tls_is_onehot(X_CT_fit)) return(FALSE)
+    shape_terms <- stats::terms(shape_rhs)
+    fixed_terms <- stats::terms(fixed_rhs)
+    same_predictor <- identical(attr(shape_terms, "term.labels"),
+                                attr(fixed_terms, "term.labels")) &&
+      identical(all.vars(tls_formula_rhs(shape_rhs)),
+                all.vars(tls_formula_rhs(fixed_rhs))) &&
+      length(attr(shape_terms, "term.labels")) == 1L &&
+      length(all.vars(tls_formula_rhs(shape_rhs))) == 1L
+    same_predictor && identical(unname(X_fit), unname(X_CT_fit)) &&
+      !all(all.vars(tls_formula_rhs(shape_rhs)) %in% names(newdata))
+  }
+  needs_rebuild <- function(role, X_fit) {
+    !tls_is_constant_design(X_fit) && !same_cell_factor(role, X_fit)
   }
   rebuild_eta <- function(role, beta_name) {
     if (is.null(fit$shape_terms[[role]])) {
@@ -373,17 +389,17 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
   }
 
   bb <- fit$tmb_inputs$data
-  low <- if (needs_rebuild(X_low_fit)) {
+  low <- if (needs_rebuild("low", X_low_fit)) {
     bb$low_min + bb$low_w * stats::plogis(rebuild_eta("low", "beta_low"))
   } else {
     resolve("low")
   }
-  k <- if (needs_rebuild(X_logk_fit)) {
+  k <- if (needs_rebuild("log_k", X_logk_fit)) {
     exp(rebuild_eta("log_k", "beta_logk"))
   } else {
     resolve("k")
   }
-  up <- if (needs_rebuild(X_up_fit)) {
+  up <- if (needs_rebuild("up", X_up_fit)) {
     bb$up_min + bb$up_w * stats::plogis(rebuild_eta("up", "beta_up"))
   } else {
     resolve("up")

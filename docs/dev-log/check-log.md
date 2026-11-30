@@ -131,6 +131,80 @@ Checks and evidence:
 - `rg -n 'gr\\(species, cov = tree\\)|Phylogenetic covariance' README.Rmd ROADMAP.md NEWS.md docs R man tests` -> the package code, test, README, limitations, capability matrix, and random-effects design note agree on the unsupported scope.
 - `gh issue list --repo itchyshin/freqTLS --state open --limit 100` -> no overlapping open issue; tracker deliberately unchanged.
 - `git diff --check` -> clean.
+
+## 2026-11-30 -- Exact-candidate review remediation (b2749ae)
+
+Source identity: `b2749aedae5eef3b37e8c8eb2c884b22311e2d76`, on
+`codex/freqtls-020-correctness`, based on main `91bd21bf44b04b42a8cb8d9e9d3951216081f7b0`.
+This is local candidate work only. Manuscript and revision documents remain
+unopened and no files were uploaded.
+
+Commands and results:
+
+- `Rscript -e 'devtools::document()'` -> exit 0; regenerated `tidy_parameters.Rd`.
+- `Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'`
+  -> exit 0; 286 passed, 0 failures, warnings, or skips.
+- `Rscript -e 'testthat::test_local(filter = "revision|predict|shape-continuous|extract-tdt|heat-injury|standardize_data|profile|calibration", stop_on_failure = TRUE); cat("INVARIANTS_OK\\n")'`
+  -> exit 0; 292 passed, 0 failures, warnings, or skips.
+- `Rscript tools/smoke_s3_load_order.R . '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+  -> exit 0; fresh R sessions printed `LOAD_ORDER_OK` in both package orders and
+  the final marker `S3_LOAD_ORDER_SMOKE_OK`.
+- Before the fixes, the new focused regressions reproduced: identical
+  predictions for distinct independent factor levels, absolute extraction with
+  mismatched shape cells returning without an error, and grouped summaries
+  accepting repeated or fabricated moderator labels. These regressions pass on
+  b2749ae. `tidy_parameters()` now reports `natural` for response-scale rows and
+  the fitted link for general coefficients.
+- G4 exact-source test/check/pkgdown/load-order command is running from a clean
+  snapshot excluding `.git`, `.unlazy`, and generated `README.html`; result is
+  pending. The previous a396800 run is not counted because review found defects
+  after that run and its S3 smoke used the caller's working directory.
+
+Interpretation:
+
+The Fisher and Rose exact-candidate reviews blocked a396800 on independent shape
+prediction, absolute-threshold shape matching, repeated/fabricated group labels,
+and a source-load smoke that did not identify its source root. The follow-up
+commit adds focused regressions and addresses those findings. Pat signed off on
+the user-workflow scope at b2749ae. Fisher and Rose reviews and G4 remain pending;
+G3 aphid comparison, paper notes, and release packet remain open.
+
+## 2026-11-30 -- Shared-moderator compatibility follow-up
+
+Source identity checked: `b2749aedae5eef3b37e8c8eb2c884b22311e2d76`. Its exact
+clean source snapshot completed G4: 1,226 tests passed; `R CMD check` reported
+`Status: OK` with 0 errors, warnings, or notes; `pkgdown::check_pkgdown()` printed
+`No problems found`; the explicit-root fresh-process smoke printed
+`S3_LOAD_ORDER_SMOKE_OK`. The temporary build log is
+`/tmp/freqTLS-020-final-g4.XXXXXX/g4.log` (actual randomized directory recorded
+in `/tmp/freqTLS-020-final-g4-path`). This candidate was not accepted: subsequent
+Fisher and Rose exact-SHA review found compatibility issues despite those checks.
+
+The follow-up regressions first failed on b2749ae for a grouped `population`
+predictor whose `~ population` shape formula is equivalent to
+`~ 0 + population` CTmax cell means, and for an exponentiated `z` coefficient
+displayed with a log-scale label. The current source uses a semantic single-term
+factor check with row/column design agreement, keeps canonical `group` lookup
+when that same original factor is absent from helper `newdata`, and labels the
+displayed `z` multiplier as natural. Different predictors still rebuild
+separately. The updated `extract_tdt.R`, `predict.R`, `extract.R`, formula docs,
+and tests remain uncommitted at this entry's source identity.
+
+Commands run on the current source after those fixes:
+
+- `Rscript -e 'devtools::document()'` -> exit 0; regenerated `tidy_parameters.Rd`.
+- `Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|predict|heat-injury", stop_on_failure = TRUE); cat("CANONICAL_GROUP_AND_Z_SCALE_OK\\n")'`
+  -> exit 0; 215 passed, 0 failures, warnings, or skips.
+- `Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict|methods", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'`
+  -> exit 0; 339 passed, 0 failures, warnings, or skips.
+- `Rscript -e 'testthat::test_local(filter = "revision|predict|shape-continuous|extract-tdt|heat-injury|standardize_data|profile|calibration", stop_on_failure = TRUE); cat("INVARIANTS_OK\\n")'`
+  -> exit 0; 306 passed, 0 failures, warnings, or skips.
+
+Interpretation: focused tests show the two compatibility regressions are fixed,
+and the existing separate-site regression still requires that site in newdata.
+This source is not yet frozen; run the full exact-source gate and request Fisher,
+Pat, and Rose sign-off against its next local commit. The manuscript and Daniel's
+revision files remain unread and offline.
 - GitHub Actions run `35532363680` -> the ARM `macos-latest` job reproducibly
   failed before package installation because `pak` received a non-archive
   response for `knitr_1.52.tgz`; Ubuntu release and Windows release completed

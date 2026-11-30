@@ -27,8 +27,9 @@ columns \code{parameter}, \code{group}, \code{estimate}, \code{std.error},
 \code{conf.low}, \code{conf.high}, \code{interval_type}, and \code{scale}. \code{scale} describes
 displayed values: \code{"natural"} for response-scale parameters, or the fitted
 link (\code{"identity"}, \code{"log"}, or \code{"logit"}) for general coefficients.
-General shape coefficients and their Wald limits are both on the fitted
-link scale.
+General \code{low}, \code{up}, and \code{k} coefficients and their Wald limits are both on
+the fitted link scale. Covariate-model \code{z} rows are exponentiated
+multipliers and are reported on the natural scale.
 \code{interval_type} is \code{"wald"} or \code{"profile"}.
 }
 \description{

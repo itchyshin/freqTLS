@@ -145,8 +145,9 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     )
     same_rhs <- function(a, b) {
       if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
-      identical(paste(deparse(tls_formula_rhs(a)), collapse = ""),
-                paste(deparse(tls_formula_rhs(b)), collapse = ""))
+      ta <- stats::terms(a); tb <- stats::terms(b)
+      identical(attr(ta, "term.labels"), attr(tb, "term.labels")) &&
+        identical(all.vars(tls_formula_rhs(a)), all.vars(tls_formula_rhs(b)))
     }
     fixed_rhs <- fit$fixed_terms$CTmax %||% NULL
     matched <- vapply(names(shape_designs), function(role) {

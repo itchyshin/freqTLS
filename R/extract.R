@@ -29,8 +29,9 @@
 #'   `conf.low`, `conf.high`, `interval_type`, and `scale`. `scale` describes
 #'   displayed values: `"natural"` for response-scale parameters, or the fitted
 #'   link (`"identity"`, `"log"`, or `"logit"`) for general coefficients.
-#'   General shape coefficients and their Wald limits are both on the fitted
-#'   link scale.
+#'   General `low`, `up`, and `k` coefficients and their Wald limits are both on
+#'   the fitted link scale. Covariate-model `z` rows are exponentiated
+#'   multipliers and are reported on the natural scale.
 #'   `interval_type` is `"wald"` or `"profile"`.
 #'
 #' @examples
@@ -202,6 +203,9 @@ tls_report_scale <- function(parameter, fit) {
   )
   vapply(parameter, function(p) {
     natural <- sub(":.*$", "", p)
+    # CTmax rows are additive temperature estimates and z rows are exponentiated
+    # z multipliers in fit_tls(); both are displayed on their response scale.
+    if (natural %in% c("CTmax", "z")) return("natural")
     X <- design_for(natural)
     if (!grepl(":", p) || is.null(X) || tls_is_constant_design(X) ||
         tls_is_onehot(X)) return("natural")

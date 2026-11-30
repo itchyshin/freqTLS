@@ -150,3 +150,45 @@ test_that("independent one-hot shape groupings are predicted by their own rows",
                as.numeric(fit$fit$obj$report(fit$fit$par)$p_fitted),
                tolerance = 1e-8)
 })
+
+test_that("canonical group predictions work for a shared non-group factor design", {
+  d <- simulate_tls(family = "binomial", group = c("A", "B"),
+                    CTmax = c(35, 38), z = c(4, 5), seed = 141)
+  d$population <- d$group
+  std <- standardize_data(d, temp = "temp", duration = "duration",
+                          n_total = "total", n_surv = "survived",
+                          duration_unit = "minutes")
+  fit <- suppressWarnings(fit_4pl(
+    std, by = "population", ctmax = ~ 0 + population,
+    z = ~ 0 + population, low = ~ population, t_ref = 1,
+    family = "binomial", quiet = TRUE
+  ))
+  nd <- data.frame(temp = 36, duration = 1, group = "A")
+  expect_true(is.finite(predict(fit$fit, nd, type = "survival")))
+  nd_explicit <- transform(nd, population = "B")
+  pars_explicit <- predict(fit$fit, nd_explicit, type = "parameters")
+  low_b <- fit$fit$estimates$estimate[fit$fit$estimates$parameter == "low:B"]
+  expect_equal(pars_explicit$low, low_b)
+  lt <- derive_lt(fit$fit, p = 0.6, temp = 36, group = "A")
+  expect_equal(predict(fit$fit, transform(nd, duration = lt),
+                       type = "survival"), 0.6, tolerance = 1e-6)
+  expect_true(is.finite(derive_tcrit(fit$fit, rate = 100, group = "A",
+                                     target_surv = 0.6)))
+  expect_true(is.finite(derive_ctmax(fit$fit, surv = 0.6, group = "A")))
+  trace <- data.frame(time = c(0, 0.1), temp = c(36, 36))
+  expect_true(all(is.finite(predict_heat_injury(fit, trace, group = "A",
+                                                target_surv = 0.6)$survival)))
+})
+
+test_that("tidy_parameters labels exponentiated z coefficients naturally", {
+  d <- make_cont_k_data(seed = 142)
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ x, log_z ~ x),
+    data = d, family = "binomial", tref = 1
+  ))
+  z_row <- get_z(fit, conf.int = FALSE)
+  expect_true(any(z_row$parameter == "z:x"))
+  expect_equal(z_row$scale[z_row$parameter == "z:x"], "natural")
+  expect_true(z_row$estimate[z_row$parameter == "z:x"] > 0)
+})

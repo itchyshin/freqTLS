@@ -42,8 +42,10 @@ New files: `.unlazy/GATES.md`, `tests/testthat/test-revision-likelihood.R`, and 
 ## 5. Checks Run
 
 - `Rscript -e 'devtools::document()'` -> regenerated roxygen help and compiled the revised TMB objective.
-- `Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'` -> 275 passed; 0 failures, warnings, or skips.
-- The full source-snapshot gate in `.unlazy/GATES.md` -> 1,209 passed; 0 failures, warnings, or skips; `R CMD check` reported `Status: OK` with 0 errors, warnings, and notes; `pkgdown::check_pkgdown()` reported no problems; installed S3 load-order smoke printed `S3_LOAD_ORDER_SMOKE_OK`.
+- `Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict|methods", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'` -> current worktree: 339 passed; 0 failures, warnings, or skips.
+- `Rscript -e 'testthat::test_local(filter = "revision|predict|shape-continuous|extract-tdt|heat-injury|standardize_data|profile|calibration", stop_on_failure = TRUE); cat("INVARIANTS_OK\\n")'` -> current worktree: 306 passed; 0 failures, warnings, or skips.
+- The b2749ae clean source snapshot passed 1,226 full-suite assertions, `R CMD check` Status: OK (0 errors, warnings, notes), and `pkgdown::check_pkgdown()` with no problems. This run is historical because exact review found same-moderator compatibility issues; it does not verify the current worktree.
+- `Rscript tools/smoke_s3_load_order.R . '/Users/z3437171/Dropbox/Github Local/bayesTLS'` -> exit 0; fresh sessions printed `LOAD_ORDER_OK` for both source load orders and `S3_LOAD_ORDER_SMOKE_OK`.
 - `Rscript -e 'rmarkdown::render("README.Rmd", output_format = rmarkdown::github_document(), quiet = TRUE)'` -> regenerated `README.md`. Pandoc could not fetch remote badges or MathJax in this environment; links remained in the Markdown. The generated `README.html` was removed and excluded from the source snapshot.
 - `Rscript tools/build-site.R .` -> exit 0. The guarded build removed internal `AGENTS`, `CLAUDE`, and `SPEC` pages and discovery entries. No benchmark-only paths remained in search, sitemap, or article index. Six reference pages received example alt text. The build still prints deprecation warnings for `--katex` and `--mathjax`.
 - `git diff --check` -> clean.
@@ -52,7 +54,7 @@ The first `R CMD check` attempt found one NOTE for the generated `README.html`. 
 
 ## 6. Tests of the Tests
 
-Regression tests compare the compiled likelihood's fitted probabilities with public predictions for one-column continuous shapes, independently grouped shapes, and transformed predictors. Bootstrap target tests use negative link-scale coefficients to ensure the interval path does not apply a second natural-scale transform. Crossed-summary tests check unique group-by-site-by-quantity rows and reject contrast-coded interactions. Unit tests assert the conversion message, stored unit provenance, and equal `CTmax`, `z`, and log-likelihood after conversion.
+Regression tests compare the compiled likelihood's fitted probabilities with public predictions for one-column continuous shapes, independently grouped shapes, and transformed predictors. A factor-prediction test failed on b2749ae when the same `population` factor was supplied through the canonical `group` helper interface; it passes now, and a companion test confirms explicit `population` input takes precedence when it differs from `group`. Absolute extraction rejects independent shape cells but accepts equivalent `~population` and `~ 0 + population` cell means. Group-summary tests reject duplicated or fabricated labels. Scale tests verify natural-scale output for constant/cell-mean values and exponentiated `z` multipliers, while continuous `low`, `up`, and `k` coefficients stay on their fitted links. Bootstrap target tests use negative link-scale coefficients to ensure the interval path does not apply a second natural-scale transform. Unit tests assert duration conversion and equal `CTmax`, `z`, and log-likelihood after conversion.
 
 The issue #67 tests put `NA` in continuous `CTmax`, `log_z`, `low`, `up`, and `log_k` predictors. They assert an R error before model-matrix row omission; the process continues through subsequent assertions and tests. The compiled beta-binomial test compares the objective to an independent R `lbeta()` calculation at ordinary and extreme `phi` values.
 
@@ -70,13 +72,13 @@ The guarded site build has no internal governance pages or benchmark-only shrimp
 
 ## 9. What Did Not Go Smoothly
 
-Independent review caught the mismatch between one-column continuous shape designs and the TMB scalar shortcut, link-scale bootstrap transforms, crossed shape-group predictions, contrast-coded extraction labels, and requested versus actual interval-method metadata. Those findings were fixed and regression-tested before the full check.
+Independent review caught the mismatch between one-column continuous shape designs and the TMB scalar shortcut, link-scale bootstrap transforms, crossed shape-group predictions, contrast-coded extraction labels, requested versus actual interval-method metadata, and same-moderator formula spelling compatibility. It also caught a `z` multiplier scale label that followed the internal link rather than the displayed exponentiated estimate. Focused regressions now pass; final full checks and exact-candidate reviews are pending.
 
 The first documentation generation exposed a syntax error in the new `tls()` interval-method metadata; it was corrected. The closeout helper initially targeted the canonical Shinichi checkout rather than this managed worktree. Its empty template was removed; this report was created directly in freqTLS.
 
 ## 10. Known Residuals
 
-This candidate is not frozen. The three independent reviews were pre-freeze and must be repeated against the committed candidate. G4 must also be repeated after the candidate commit.
+This candidate is not frozen. Fisher and Rose blocked b2749ae on same-moderator prediction and extraction compatibility and the `z` multiplier scale label. The current fixes are uncommitted; repeat G4 and request all three independent reviews against the next exact commit.
 
 G3, the matched §17 aphid comparison, and G5, source-pinned scientific notes and the local release packet, remain pending. Following the user's direction, the latest manuscript, supplement, response letter, and review comments have not been opened. No manuscript materials were uploaded.
 
@@ -84,7 +86,7 @@ External actions remain unperformed: no push, PR, tag, release, CRAN submission,
 
 ## 11. Team Learning
 
-Store a shape design's fitted `terms` object and reuse it for prediction. A new data batch must not define the centering or scaling of a fitted transformation. Check compiled fitted probabilities against public predictions for one-column formulas and independent shape group assignments.
+Store a shape design's fitted `terms` object and reuse it for prediction. A new data batch must not define the centering or scaling of a fitted transformation. Reuse canonical group lookup only when the shape and midpoint use the same single-factor predictor; matching training rows alone do not establish that. Check compiled fitted probabilities against public predictions for one-column formulas and independent shape group assignments.
 
 Memory receipt: the repository contract, project `SPEC.md`, efficiency protocol, and freqTLS project notes were read earlier in this task. The local Basic Memory connector was unavailable, so no cloud-memory receipt is claimed.
 
@@ -92,6 +94,6 @@ Golden Set: not run; this phase changed package inference and presentation code,
 
 ## 12. Cross-Product Coverage
 
-Covers: local R 4.6.0 on aarch64 macOS, TMB compilation, full testthat suite, source build and check, installed-package S3 load orders with both package load orders, pkgdown checks, and the guarded local site build.
+Covers so far: local R 4.6.0 on aarch64 macOS, TMB compilation, focused testthat suites, b2749ae full source build/check, fresh-process source load orders, pkgdown checks, and guarded local site build. The current follow-up has focused-test evidence only.
 
 Does NOT cover: Windows or Linux checks, Daniel's revision documents, the §17 aphid reproduction, final exact-candidate signoff, or an external release.

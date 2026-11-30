@@ -109,6 +109,24 @@ test_that("absolute extraction rejects shapes grouped independently of CTmax", {
   )
 })
 
+test_that("absolute extraction accepts equivalent single-factor cell means", {
+  d <- simulate_tls(family = "binomial", group = c("A", "B"),
+                    CTmax = c(35, 38), z = c(4, 5), seed = 124)
+  d$population <- d$group
+  std <- standardize_data(d, temp = "temp", duration = "duration",
+                          n_total = "total", n_surv = "survived",
+                          duration_unit = "minutes")
+  fit <- suppressWarnings(fit_4pl(
+    std, by = "population", ctmax = ~ 0 + population,
+    z = ~ 0 + population, low = ~ population, t_ref = 1,
+    family = "binomial", quiet = TRUE
+  ))
+  out <- suppressWarnings(extract_tdt(fit, target_surv = 0.6,
+                                      nboot = 8, seed = 125))
+  expect_setequal(unique(out$CTmax$summary$population), c("A", "B"))
+  expect_true(all(is.finite(out$CTmax$summary$temp_median)))
+})
+
 test_that("extract_tdt seed controls rate draws without changing caller RNG", {
   f <- suppressWarnings(fit_4pl(std_sim(seed = 86), t_ref = 240,
                                 family = "binomial", quiet = TRUE))
