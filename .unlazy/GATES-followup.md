@@ -579,3 +579,32 @@ The exact DRAC status command recorded in `.unlazy/GATES.md` confirmed job
 pending. The five-group stratum reached 73/220 datasets; both latest fits
 reported `fitted=TRUE` and `pdHess=TRUE`. Output remains private on DRAC. G7
 remains open.
+
+### G7 runtime/candidate difference audit, 2026-12-01 19:53 UTC
+
+The live campaign's checkpoint metadata was read from DRAC after loading the
+site module. It records the clean exact base commit
+`30514849e29b005cbff0aa0ace93d384ce62daee`, package-source fingerprint
+`5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f757777ea9d7ff8db`, loaded
+path `/scratch/s/snakagaw/freqtls-coverage-3051484/source`, loaded DLL SHA-256
+`a19a2963feeb4ec31305f120590b47f27a77c715886f5c07600b8635bfd12c27`, TMB
+1.9.18, and runtime identity SHA-256
+`f75c8bee82bc06a58d077b218435234c35e2fd2f3267e65ede1336935ccd7aee`.
+
+The release-candidate source advanced from `3051484` to `1d5b9f` while the
+campaign was running. `git diff --name-status
+30514849e29b005cbff0aa0ace93d384ce62daee..1d5b9f5570f8a251cca4a5c551756368be6b9436`
+shows the two behavior-bearing changes are in `R/fit_4pl.R` and `R/tls.R`;
+they add `lower`/`upper` aliases to `fit_4pl()` and reject empty `params` in
+`get_tls_est()`. The campaign runner calls `fit_tls()`, `confint()`, and
+`tls_bootstrap_replicates()`; it does not call `fit_4pl()` or `get_tls_est()`.
+The exact check
+`git diff --quiet 30514849e29b005cbff0aa0ace93d384ce62daee..1d5b9f5570f8a251cca4a5c551756368be6b9436 -- R/profile.R R/confint.R R/bootstrap.R R/fit_tls.R src/profile_tls.cpp data-raw/re-interval-coverage-study.R tools/interval-coverage-checks.R`
+returned exit 0, confirming those listed inference, TMB, runner, and result-check
+files are byte-identical across the two commits. The source fingerprint still
+differs because the full R source set includes the two unrelated API files;
+therefore the full-result verifier must run against a clean `3051484` source
+checkout, followed by this documented inference-path equivalence check against
+release candidate `1d5b9f`. G7 remains open until the 5,500 rows pass all result
+checks and Fisher reviews the coverage and failure summaries. Do not describe
+the campaign as having run on commit `1d5b9f`.
