@@ -608,3 +608,24 @@ checkout, followed by this documented inference-path equivalence check against
 release candidate `1d5b9f`. G7 remains open until the 5,500 rows pass all result
 checks and Fisher reviews the coverage and failure summaries. Do not describe
 the campaign as having run on commit `1d5b9f`.
+
+The exact-result verifier checkout has been prepared at
+`/Users/z3437171/.codex/worktrees/freqtls-g7-3051484/freqTLS`. The checkout is
+clean at `30514849e29b005cbff0aa0ace93d384ce62daee`. The exact command
+`source("tools/interval-coverage-checks.R"); p <- coverage_runtime_source_paths("."); m <- tools::md5sum(p); f <- tempfile(); writeLines(paste(unname(m), names(m)), f); x <- system2("shasum", c("-a", "256", f), stdout=TRUE)` returned the same source fingerprint as the DRAC checkpoint:
+`5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f757777ea9d7ff8db`.
+This confirms that the verifier can be run against the exact study source when
+the full result is written. The campaign remains active; this does not yet
+verify interval rows or close G7.
+
+### Live G7 recheck, 2026-12-01 19:57 UTC
+
+The exact DRAC status command recorded above confirmed job `846332` RUNNING at
+5:26:23 elapsed; continuation jobs `846345`–`846348` remain pending. The
+five-group stratum reached 78/220 datasets (298/1,100 datasets overall). The
+checkpoint contains 1,490 rows, exactly five methods/targets per completed
+dataset; all 297 completed fits (220 in the three-group cell and 78 in the
+five-group cell) converged with positive-definite Hessians, and the requested
+and returned interval methods match for every saved row. The checkpoint is
+intermediate and has not yet added final interval availability and coverage
+fields. G7 remains open.

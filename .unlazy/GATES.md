@@ -138,3 +138,14 @@ Output remains private on DRAC. This status is progress only; G7 has not passed.
 ### Full generated-site stale-claim recheck, 2026-12-01
 
 `rg -n -i -e 'one random intercept' -e 'custom.{0,40}bounds.{0,30}not supported' -e 'bounds.{0,30}not supported' -e 'planned.{0,40}(trace|heat injury|repair)' -e 'in the data.{0,40}duration unit' -e 'Edgeworth' -e 'prefer.{0,40}bootstrap.{0,40}groups' -e 'bootstrap.{0,40}better.{0,40}groups' pkgdown-site --glob '*.html' --glob '*.md' --glob '*.xml'` returned exit 1 (no matches). The follow-up expression adding `single random intercept`, stale Wald-undercoverage wording, and `not yet ported` returned exit 0 and found the phrase “fit a single random intercept” in the rendered random-effects vignette's example; that wording accurately describes the example and does not claim a package limitation. The HTML and Markdown matches are the same passage. This static pass supplements the existing 104-page link/accessibility checks and full-page visual capture; it is not an exhaustive scientific review.
+
+### Exact G7 verifier source prepared, 2026-12-01
+
+A clean local worktree at `/Users/z3437171/.codex/worktrees/freqtls-g7-3051484/freqTLS`
+was created at exact campaign commit
+`30514849e29b005cbff0aa0ace93d384ce62daee`. The source fingerprint recomputed
+from `coverage_runtime_source_paths(".")` is
+`5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f757777ea9d7ff8db`, matching
+the DRAC checkpoint. The exact final-result verifier can therefore run against
+the source revision that produced the campaign. This verifies provenance setup
+only; the full study remains active and G7 is open.
