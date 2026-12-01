@@ -9,7 +9,7 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CHECK: git rev-parse HEAD && git status --short --branch && LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --list freqTLS
   EXPECT: codex/freqtls-020-correctness
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: base candidate frozen 2026-12-01 at `30514849e29b005cbff0aa0ace93d384ce62daee`; incremental API compatibility fixes are under review in the current worktree. Source-version inventory and paper-review evidence remain in a private local location outside this repository. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; review files were excluded.
+  EVIDENCE: candidate base SHA `570d6a9cdc1aa9ff790d06be82a6903907453a4e`, based on main at `91bd21bf44b04b42a8cb8d9e9d3951216081f7b0`. The worktree now contains the profile-warning regression tests and validation notes; exact final candidate freeze is pending. Current scoped ownership was confirmed for `.unlazy/GATES.md`, `tests/testthat/test-profile.R`, `docs/dev-log/check-log.md`, `docs/dev-log/after-task/`, and `docs/dev-log/recovery-checkpoints/`. Source-version inventory and paper-review evidence remain outside this repository. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; review files were excluded.
 
 - [x] G1: Reported behavioral defects have focused passing regression tests.
   CHECK: Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict|methods", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'
@@ -37,30 +37,31 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
   EVIDENCE: exit=0; shell=/bin/sh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; path=3eac0f0649da/37 entries; output=APHID_COMPARATOR_CHECK_OK
 
-- [x] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
-  CHECK: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FROZEN_CANDIDATE_CHECK_OK\\n")'`
-  EXPECT: FROZEN_CANDIDATE_CHECK_OK
+- [ ] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
+  CHECK: env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FINAL_FROZEN_CANDIDATE_OK\n")'
+  EXPECT: FINAL_FROZEN_CANDIDATE_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: exit=0 on exact frozen SHA `30514849e29b005cbff0aa0ace93d384ce62daee`; full test suite printed `══ DONE ══`; source build and `R CMD check` ended `Status: OK`, 0 errors, 0 warnings, 0 notes. `pkgdown::check_pkgdown()` printed `No problems found.`; site build plus `python3 tools/check-generated-site.py` reported 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. `tools/smoke_installed_s3_load_order.R` passed in both package load orders against bayesTLS 1.0.0. `git diff --check` and clean-tree check passed.
-  ADDITIONAL COMMAND: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FINAL_LOCAL_R_CMD_CHECK_OK\\n")'`
-  ADDITIONAL EXPECT: FINAL_LOCAL_R_CMD_CHECK_OK
-  ADDITIONAL EVIDENCE: exit=0 on R 4.6.0 macOS arm64; the full test suite ran inside R CMD check and the package check ended `Status: OK`, 0 errors, warnings, or notes. This validates the current dirty candidate; rerun after freezing the exact candidate SHA.
-  VISUAL COMMAND: python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py
-  VISUAL EXPECT: SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425
-  A full visual review covered all 104 generated HTML pages using local Playwright
-  captures at 1440 px width with full-document screenshots; network requests were
-  blocked. All pages captured successfully (document heights 1,092 to 16,425 px).
+  EVIDENCE: The earlier clean SHA `570d6a9cdc1aa9ff790d06be82a6903907453a4e` passed the checks recorded below. New profile-warning tests were added in the current worktree; focused and full test suites passed, and the full source check ended `Status: OK`, 0 errors, warnings, or notes, on R 4.6.0 macOS arm64. This latest run is not yet attached to a committed candidate SHA or refreshed archive; G4 stays open until the exact candidate is frozen and its archive/check completed.
+  ARCHIVE CHECK: `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` in the private candidate evidence directory.
+  ARCHIVE EXPECT: `Status: OK`
+  ARCHIVE EVIDENCE: exit=0; same full test suite and vignette rebuild passed, 0 errors, warnings, or notes.
+  ADDITIONAL COMMAND: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown()' && Rscript tools/build-site.R . && python3 tools/check-generated-site.py && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+  ADDITIONAL EXPECT: `INSTALLED_S3_LOAD_ORDER_SMOKE_OK`
+    VISUAL COMMAND: `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py`
+  VISUAL EXPECT: `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`
+  VISUAL EVIDENCE: Full-candidate recapture on 2026-12-01 reviewed all 104 generated HTML pages using local Playwright captures at 1440 px width with full-document screenshots; network requests were blocked. All pages captured successfully (document heights 1,092 to 16,425 px).
   The 24 canonical alias pages were rendered from local redirect targets. No broken
   local content or clipping was observed. The home page repeats the experimental
   warning in a global banner and body callout. Legacy shrimp pages remain isolated
   from article navigation and search/discovery surfaces. Captures are private under
   `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
+  PRIVATE ARCHIVE: `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-570d6a9/freqTLS_0.2.0.tar.gz`; SHA-256 `2be4234a599960e9c5def8ed3107a50e2662efe255f9b8244620d64da4e446bb`. A 245-entry package archive scan found no manuscript, response-letter, or reviewer-comment filenames. pkgdown reported no problems; generated-site audit reported 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; both installed-package load orders passed with bayesTLS 1.0.0.
 
 - [ ] G5: Offline paper notes and local release packet identify the frozen candidate and reviewed document versions.
   CHECK: python3 /Users/z3437171/.codex/private/freqtls-review-20261130/verify-local-packet.py
   EXPECT: PRIVATE_HANDOFF_PACKET_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: Exact-candidate package checks are complete. The document-version inventory and paper-review notes are stored outside this repository. This gate ledger contains no attachment contents or scientific review findings. The final local release packet remains open. Nothing was uploaded or sent.
+  EVIDENCE: The existing private source archive identifies `570d6a9cdc1aa9ff790d06be82a6903907453a4e`; a refreshed archive for the current regression-test candidate is pending. G7 interval coverage and the offline scientific review/handoff remain unfinished, so the final packet is not closed. The gate ledger contains no attachment contents or paper-review findings. Nothing was uploaded or sent.
 
 ## Historical dirty-snapshot evidence (superseded by the frozen-candidate checks below)
 

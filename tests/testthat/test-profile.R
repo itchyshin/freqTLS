@@ -12,6 +12,73 @@ fit_binom <- function(seed = 1) {
   )
 }
 
+# Exercise the profile-warning branches with a small synthetic fit. Mocking the
+# inner NLL keeps these diagnostics deterministic and avoids extra TMB fits.
+profile_warning_fixture <- function(profile_deviance) {
+  fit <- list(
+    logLik = 0,
+    diag_data = list(y = seq_len(40)),
+    par = 1
+  )
+  target <- list(
+    parm = "CTmax",
+    theta_hat = 0,
+    estimate = 0,
+    scale = "internal",
+    transformation = "identity"
+  )
+  testthat::local_mocked_bindings(
+    tls_ci_df = function(fit) 30,
+    tls_target_curvature_se = function(fit, target) 1,
+    tls_profile_nll_fun = function(fit, target, trace) {
+      function(theta) profile_deviance(theta) / 2
+    },
+    .package = "freqTLS",
+    .env = parent.frame()
+  )
+  list(fit = fit, target = target)
+}
+
+test_that("non-monotone profile curves warn", {
+  # The right side rises from zero, dips at the second local minimum, then rises
+  # again; this isolates the profile-geometry warning from model fitting.
+  fixture <- profile_warning_fixture(function(theta) theta^2 * (theta - 2)^2)
+  expect_warning(
+    tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE),
+    "non-monotone"
+  )
+})
+
+test_that("negative deviance away from the MLE warns about an optimizer mismatch", {
+  fixture <- profile_warning_fixture(function(theta) {
+    theta^2 - 10 * exp(-((theta - 1)^2) / 0.3)
+  })
+  expect_warning(
+    tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE),
+    "dips below zero away from the reported MLE"
+  )
+})
+
+test_that("inner profile re-optimization failures become NA and warn", {
+  fixture <- profile_warning_fixture(function(theta) {
+    if (abs(theta) > 0.1) return(NA_real_)
+    theta^2
+  })
+  warnings <- character()
+  withCallingHandlers(
+    result <- tls_profile_ci_curve(
+      fixture$fit, fixture$target, 0.95, 31, FALSE
+    ),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_true(any(grepl("Inner re-optimisation did not converge", warnings)))
+  expect_true(anyNA(result$deviance))
+  expect_identical(result$conf.status, "open_both")
+})
+
 test_that("the profile deviance is ~0 at the MLE", {
   fit <- fit_binom()
   pc <- suppressWarnings(profile(fit, "CTmax"))

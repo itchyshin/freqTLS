@@ -1,5 +1,20 @@
 # Check Log
 
+## 2026-12-01 -- Deterministic profile-warning regressions and refreshed source check
+
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter = "profile", reporter = "summary", stop_on_failure = TRUE); cat("PROFILE_WARNING_TESTS_OK\\n")'`
+  -> exit 0; profile tests passed, including synthetic non-monotone, negative-
+  deviance, and inner re-optimization failure paths.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("PROFILE_TESTS_FROZEN_CANDIDATE_OK\\n")'`
+  -> exit 0 on R 4.6.0 macOS arm64; complete test suite `DONE`, source package
+  check `Status: OK`, 0 errors, warnings, or notes. The source tree was based on
+  `570d6a9cdc1aa9ff790d06be82a6903907453a4e` plus uncommitted test and ledger
+  changes; exact committed-candidate archive/check is still pending.
+- `git diff --check` -> exit 0. This does not replace the pending archive check.
+- The full five-stratum interval coverage study remains active on DRAC job
+  `846332` (four dependency jobs queued); current stratum is group count 5.
+  Output remains private under `/scratch/s/snakagaw/freqtls-coverage-3051484/`.
+
 ## 2026-11-30 -- Follow-up G2 recheck with TLS draw accessor integration
 
 - `Rscript -e 'devtools::test(filter = "followup-a-absolute-thresholds|extract-tdt|shape-continuous", stop_on_failure = TRUE); cat("FOLLOWUP_A_THRESHOLD_TESTS_OK\\n")'`
