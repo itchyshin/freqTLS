@@ -31,7 +31,7 @@ The empty-filter test reproduced the previous error wording before the validatio
 
 ## Consistency Audit
 
-The user-facing status inventory and help topic were updated. The four exact repository searches and issue check are in the check log. Generated site validation passed. No manuscript or supplement files were added to the repository.
+The user-facing status inventory and help topic were updated. The four exact repository searches and issue check are in the check log. Posterior/credible search hits were reviewed in context; intentional negations and Bayesian-comparison references do not describe freqTLS intervals. Generated site validation passed. No manuscript or supplement files were added to the repository.
 
 ## GitHub Issue Maintenance
 
@@ -47,7 +47,7 @@ Compatibility aliases should be checked for both semantics and malformed-input b
 
 ## Known Limitations
 
-This report covers only the two validation corrections. The long few-group interval study, final exact-SHA checks, and remaining broader package work are still open. No candidate tag, push, submission, or collaborator handoff has occurred.
+This report covers only the two validation corrections. The long few-group interval study remains open. Independent review also identified a documented profile-t versus chi-square calibration choice that still needs the coverage results, and missing focused tests for the non-monotone and inner-reoptimization warning paths. No manuscript files were accessed in this slice. No candidate tag, push, submission, or collaborator handoff has occurred.
 
 ## Next Actions
 

@@ -360,5 +360,8 @@ get profile, Wald, and bootstrap intervals; `up:<g>` is not yet profiled
 the bootstrap. A general (continuous) shape coefficient (`k:body_size`) is
 reported on its link scale (a log-scale slope) with a Wald interval; profiling a
 single continuous slope routes to Wald (no group level to address), and
-`predict()` rebuilds the shape design from `newdata`. The benchmark against
-bayesTLS still uses the shared-shape (constant-shape) configuration.
+`predict()` rebuilds the shape design from `newdata`. The `fit_4pl()` default is
+shared-shape (constant-shape). Empirical comparisons that match paper analyses can
+request their case-specific `low`, `up`, or `k` formulas; see the pinned formulas
+in `docs/design/06-benchmark-protocol.md`. The Snow-gum frequentist analogue
+intentionally retains shared shapes.

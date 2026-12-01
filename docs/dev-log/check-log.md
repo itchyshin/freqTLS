@@ -3703,3 +3703,40 @@ Interpretation:
 - Full local package checks and the rendered site pass on the dirty candidate.
   The exact candidate SHA, archive checksum, and release packet must be refreshed
   after all remaining changes. The long few-group interval study remains active.
+
+## 2026-12-01 -- Frozen f5acc01 candidate verification and comparator wording audit
+
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FROZEN_CANDIDATE_CHECK_OK\\n")'`
+  -> exit 0 at `f5acc018840ad58e8be589e650adab4625fb409f`; full test suite
+  completed with `══ DONE ══`; `R CMD check --as-cran --no-manual` ended
+  `Status: OK`, 0 errors, warnings, or notes, on R 4.6.0 macOS arm64.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown()' && Rscript tools/build-site.R . && python3 tools/check-generated-site.py && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+  -> exit 0 before the comparator-wording documentation correction; pkgdown
+  reported no problems, the site checker found 104 HTML pages and 107 images,
+  and both fresh-process load orders passed against bayesTLS 1.0.0.
+- `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py`
+  -> exit 0 after the comparator-wording documentation correction;
+  `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`.
+  Four contact sheets covered all pages; the updated changelog, homepage, and
+  `fit_4pl()` help page were inspected at full size.
+- Source review found that the June decision log and known-limitations page
+  generalized the constant-shape default to all `bayesTLS` comparisons. The
+  canonical manifest and design 06 instead record case-specific matched shape
+  formulas for aphids and Drosophila. The user-facing wording now distinguishes
+  the constant-shape default from explicit empirical comparison formulas.
+- Rose, Pat, and Fisher reviewed package HEAD `f5acc018840ad58e8be589e650adab4625fb409f`
+  without edits or external contact. Pat found no blocking workflow confusion.
+  Rose found no privacy leak, but requested G4 evidence be bound to the exact
+  candidate and the wording about search hits be narrowed. Fisher confirmed
+  the profile `z == exp(log_z)` test and Hessian warning regression; the profile
+  cutoff choice and some geometry warnings still need the full coverage evidence
+  and targeted warning tests. No manuscript files were accessed.
+
+Interpretation:
+
+- The package APIs and all pages rendered successfully on the f5acc01 candidate.
+  The latest README/NEWS/comparator wording edits are documentation-only and
+  require a final exact-candidate package check after commit.
+- The G7 Wald/profile/bootstrap study and G5 local handoff packet remain open.
+  No issue comment, push, tag, website publication, CRAN submission, or
+  collaborator contact occurred.

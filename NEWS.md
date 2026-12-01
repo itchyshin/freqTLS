@@ -53,7 +53,7 @@
 * Evaluate extrapolation diagnostics from the CTmax design matrix so contrast-coded interaction coefficients are not mistaken for fitted cell values.
 * Preserve separate shape predictors in new-data predictions, reject ambiguous absolute-threshold extraction and mislabeled group summaries, and label the displayed estimate scale in `tidy_parameters()`.
 * Give `tls()` results a dedicated `freq_tls_summary` print method and include the effective `low`, `up`, and `k` formulas in `fit_4pl()` output.
-* Keep the default constant-shape model for matched comparisons.
+* Keep constant-shape defaults; use case-specific shape formulas when reproducing paper-matched empirical comparisons.
 * Validate `proportion_eps` as one finite number in `(0, 0.5)` before clamping
   continuous proportions. Convert mortality proportions by rounding survivors
   directly, matching the pinned bayesTLS rule at half-integer ties; the

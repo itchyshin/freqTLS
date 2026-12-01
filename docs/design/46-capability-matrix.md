@@ -87,9 +87,10 @@ silently presenting a fallback as a profile interval.
 | group contrasts `dCTmax`, `dlog_z` | yes | yes | yes | yes | contrast profiles are for fixed-effect grouped fits; they are rejected for random-effect fits |
 
 The Confidence Eye visualizes the interval actually used; it is never a
-posterior density. The relative-threshold, constant-shape benchmark is a
-separate matched comparator configuration and does not expand these fitting
-claims.
+posterior density. The default `fit_4pl()` model uses a relative threshold and
+constant shapes. Empirical comparisons may specify case-specific shape formulas
+to match the pinned paper analysis; those formulas are listed separately in
+`docs/design/06-benchmark-protocol.md` and do not expand the default model.
 
 ### Interfaces
 

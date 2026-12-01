@@ -174,6 +174,9 @@ absolute-threshold mode remains unsupported. The fit also accepts custom
 asymptote `bounds` and exact `fixed_low` / `fixed_up` values.
 Uncertainty comes as bootstrap replicates rather than posterior draws;
 and the temperature effect defaults to the constant-shape configuration.
+For a paper-matched empirical comparison, use the case-specific formulas
+listed in `vignette("comparing-to-bayesTLS")`; some cases allow
+temperature-varying shapes.
 
 ``` r
 library(freqTLS)

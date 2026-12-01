@@ -482,3 +482,21 @@ specification is `SPEC.md`; these entries record the decisions that shaped it.
   `src/profile_tls_numeric.h`, the censored-Beta and multiple-CTmax test files,
   and `docs/design/02-family-registry.md`, `03-likelihoods.md`,
   `08-random-effects.md`.
+
+
+## 2026-12-01: Clarify constant-shape defaults and empirical comparator formulas
+
+- Clarification: the `fit_4pl()` default and the controlled shared-shape
+  comparator remain constant-shape. The active empirical comparator manifest is
+  a paper-matched set of case-specific analyses; some use temperature-dependent
+  shape formulas (`k ~ temp_c` for aphids and `low`, `up`, and `k ~ temp_c` for
+  Drosophila). These are explicit fitted formulas, not the default benchmark
+  configuration.
+- Reason: the 2026-06-17 shape-extension entry described the entire `bayesTLS`
+  comparison as constant-shape, while the later canonical manifest preserved
+  case-specific paper formulas. The manifest and `docs/design/06` are the source
+  of truth for each empirical comparator; the package default remains
+  constant-shape.
+- Consequence: user-facing summaries should distinguish default model settings
+  from case-specific matched formulas and should not imply that every empirical
+  comparator uses constant shapes.
