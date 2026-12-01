@@ -137,3 +137,7 @@ The exact SSH command above confirmed job `846332` RUNNING at 5:15:48 elapsed;
 continuations `846345`–`846348` remain pending on dependencies. The five-group
 stratum reached 71/220 datasets, and both latest fits reported
 `fitted=TRUE` and `pdHess=TRUE`. Output remains private on DRAC. G7 remains open.
+
+### Full generated-site stale-claim recheck, 2026-12-01
+
+`rg -n -i -e 'one random intercept' -e 'custom.{0,40}bounds.{0,30}not supported' -e 'bounds.{0,30}not supported' -e 'planned.{0,40}(trace|heat injury|repair)' -e 'in the data.{0,40}duration unit' -e 'Edgeworth' -e 'prefer.{0,40}bootstrap.{0,40}groups' -e 'bootstrap.{0,40}better.{0,40}groups' pkgdown-site --glob '*.html' --glob '*.md' --glob '*.xml'` exited 0 and found no matches. The extended follow-up expression for `single random intercept`, stale Wald-undercoverage wording, and `not yet ported` found only the phrase “fit a single random intercept” in the rendered random-effects vignette's example; that wording accurately describes the example and does not claim a package limitation. The HTML and Markdown matches are the same passage. This static pass supplements the existing 104-page link/accessibility checks and full-page visual capture; it is not an exhaustive scientific review.
