@@ -131,12 +131,9 @@ confirmed job `846332` RUNNING at 5:11:28 elapsed, with continuation jobs
 69/220 datasets; the last observed fits had `fitted=TRUE` and `pdHess=TRUE`.
 Output remains private on DRAC. This status is progress only; G7 has not passed.
 
-### Live G7 recheck, 2026-12-01 19:46 UTC
+### Live G7 recheck, 2026-12-01 19:49 UTC
 
-The exact SSH command above confirmed job `846332` RUNNING at 5:15:48 elapsed;
-continuations `846345`–`846348` remain pending on dependencies. The five-group
-stratum reached 71/220 datasets, and both latest fits reported
-`fitted=TRUE` and `pdHess=TRUE`. Output remains private on DRAC. G7 remains open.
+`ssh -o BatchMode=yes tamia 'tail -2 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846332.out; squeue -j 846332,846345,846346,846347,846348 -o "%.18i %.9T %.10M %.30R"'` confirmed job `846332` RUNNING at 5:18:26 elapsed; continuations `846345`–`846348` remain pending on dependencies. The five-group stratum reached 73/220 datasets, and both latest fits reported `fitted=TRUE` and `pdHess=TRUE`. Output remains private on DRAC. G7 remains open.
 
 ### Full generated-site stale-claim recheck, 2026-12-01
 

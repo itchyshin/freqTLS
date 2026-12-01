@@ -572,9 +572,10 @@ its own branch and was not edited.
   final packet are still required. No public release or outside communication
   occurred.
 
-### Live G7 recheck, 2026-12-01 19:46 UTC
+### Live G7 recheck, 2026-12-01 19:49 UTC
 
-The same exact DRAC status command confirmed job `846332` RUNNING at 5:15:48
-elapsed, with continuations `846345`–`846348` pending. The five-group stratum
-reached 71/220 datasets; both latest fits reported `fitted=TRUE` and
-`pdHess=TRUE`. Output remains private on DRAC. G7 remains open.
+The exact DRAC status command recorded in `.unlazy/GATES.md` confirmed job
+`846332` RUNNING at 5:18:26 elapsed, with continuations `846345`–`846348`
+pending. The five-group stratum reached 73/220 datasets; both latest fits
+reported `fitted=TRUE` and `pdHess=TRUE`. Output remains private on DRAC. G7
+remains open.

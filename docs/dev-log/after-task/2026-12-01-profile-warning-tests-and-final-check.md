@@ -45,7 +45,7 @@ No new issue. The existing profile calibration question (Bates–Watts profile-t
 
 ## 8. Consistency Audit
 
-The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The corrected profile test and complete candidate checks passed on package source SHA `1d5b9f5570f8a251cca4a5c551756368be6b9436`. The full site build and visual capture are from `3a8088f`; the later source change only touched a test fixture, so page content is identical. The exact-source pkgdown check and installed S3 smoke were rerun and passed. Current DRAC coverage remains active and private; at 2026-12-01 19:46 UTC it had reached 71/220 datasets in the five-group stratum, with both latest fits reporting `fitted=TRUE` and `pdHess=TRUE`.
+The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The corrected profile test and complete candidate checks passed on package source SHA `1d5b9f5570f8a251cca4a5c551756368be6b9436`. The full site build and visual capture are from `3a8088f`; the later source change only touched a test fixture, so page content is identical. The exact-source pkgdown check and installed S3 smoke were rerun and passed. Current DRAC coverage remains active and private; at 2026-12-01 19:49 UTC it had reached 73/220 datasets in the five-group stratum, with both latest fits reporting `fitted=TRUE` and `pdHess=TRUE`.
 
 ## 9. What Did Not Go Smoothly
 
