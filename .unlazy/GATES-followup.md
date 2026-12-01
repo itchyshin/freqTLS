@@ -47,14 +47,14 @@ outside the repository and offline.
 - [x] G5: The current implementation passes a full source-package check.
   CHECK: Rscript -e 'devtools::check()'
   EXPECT: Status: OK
-  EVIDENCE: Frozen package source commit `3a8088f986f34afab6af66518d0d120935dd9d3c` passed full package tests and source check. The exact source archive `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz` (SHA-256 `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`) passed `R CMD check --as-cran --no-manual`: `Status: OK`, 0 errors, warnings, or notes. Saved check log: `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/R-CMD-check.log`.
-  PRIOR CANDIDATE EVIDENCE: exit=0; shell=/bin/zsh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; R=4.6.0 macOS arm64; elapsed=4m49.5s; output=0 errors, 0 warnings, 0 notes. New code and documentation edits postdate this check; rerun against the frozen candidate.
+  EVIDENCE: Frozen package source commit `1d5b9f5570f8a251cca4a5c551756368be6b9436` passed the full package tests and source check. The exact source archive `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/freqTLS_0.2.0.tar.gz` (SHA-256 `20e169eafd4ffd5eac841e79323acae1e1698214bea82ca6d4542ae729388bfb`) passed `R CMD check --as-cran --no-manual`: `Status: OK`, 0 errors, warnings, or notes. Testthat reported 1,583 passes and 15 skips within the archived check. Saved check log: `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/R-CMD-check.log`.
+  HISTORICAL PRIOR-CANDIDATE EVIDENCE: exit=0; shell=/bin/zsh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; R=4.6.0 macOS arm64; elapsed=4m49.5s; output=0 errors, 0 warnings, 0 notes. Superseded by the exact `1d5b9f` source and archive checks recorded below.
   CURRENT DIRTY-SNAPSHOT EVIDENCE: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::check(document = FALSE)'` exited 0 on R 4.6.0, macOS arm64, at HEAD `549f026384cdab2039b76d6641da1f4e28e2c2df`; elapsed 4m48.7s; result `0 errors | 0 warnings | 0 notes`. Package build, installation, examples, full test suite, and vignette rebuild passed. Tracked-diff and untracked-file hashes matched before and after (`f5146b53cd22c30d36206a677678419f6a423a4fc87bffe4a3208ed12ed77672`; `6f013f1eaafb950f3e6e78e7e839f0a1cc729de0a487636b2b005f6ae1db09fb`; 29 untracked files). This remains dirty-snapshot evidence; rerun the standard exact-candidate check after the remaining inference changes and freeze.
 
 - [x] G6: The deployment-safe pkgdown build passes a complete HTML, local-link, fragment, image-alt, title, internal-page, and discovery-index check.
   CHECK: Rscript -e 'pkgdown::check_pkgdown()' && Rscript tools/build-site.R && python3 tools/check-generated-site.py
   EXPECT: PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK
-  EVIDENCE: For package source commit `3a8088f986f34afab6af66518d0d120935dd9d3c`, `pkgdown::check_pkgdown()` reported no problems; the regenerated site contains 104 HTML pages and 107 images and passed `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; 104/104 pages captured with zero visual failures; the bounded stale-wording search returned no matches. Exact build logs are in the private final-3a8088f evidence directory.
+  EVIDENCE: For package source commit `3a8088f986f34afab6af66518d0d120935dd9d3c`, `pkgdown::check_pkgdown()` reported no problems; the regenerated site contains 104 HTML pages and 107 images and passed `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; 104/104 pages captured with zero visual failures; the bounded stale-wording search returned no matches. The only later source change through `1d5b9f5570f8a251cca4a5c551756368be6b9436` corrects a test fixture; package and documentation sources are unchanged, so the site evidence remains valid for that candidate. Exact build logs are in the private final-3a8088f evidence directory.
   PRIOR CANDIDATE EVIDENCE: exit=0; shell=/bin/zsh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; output=HTML_PAGES=104 | IMAGES_CHECKED=107 | PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK; internal AGENTS, CLAUDE, and SPEC pages removed; missing example-figure alt text filled in 6 reference pages; pkgdown reported no problems. Plotting help examples and reference text changed afterward.
   CURRENT DIRTY-SNAPSHOT EVIDENCE: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/build-site.R .` exited 0 on 2026-12-01 after the plot and heat-injury example corrections. `Rscript -e 'pkgdown::check_pkgdown()'` exited 0 with `No problems found.`; `python3 tools/check-generated-site.py` exited 0 with `HTML_PAGES=104`, `IMAGES_CHECKED=107`, `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. The five updated reference images were inspected after this full build; minute labels, `tref = 60`, and Confidence Eye labels are consistent. Re-run on frozen candidate; G6 remains open.
   SITE-WIDE STALE-WORDING SEARCH: `rg -n -i -e 'one random intercept' -e 'custom.{0,40}bounds.{0,30}not supported' -e 'bounds.{0,30}not supported' -e 'planned.{0,40}(trace|heat injury|repair)' -e 'in the data.{0,40}duration unit' -e 'Edgeworth' -e 'prefer.{0,40}bootstrap.{0,40}groups' -e 'bootstrap.{0,40}better.{0,40}groups' pkgdown-site` found one remaining minute-unit guidance hit in `reference/predict_survival_curves.html` and its text source: “in the data's duration unit”. This page is owned by the active `codex:freqtls-full-dan` lease. Update the source documentation to state minutes for standardized fits and give a one-/four-hour example (`60`, `240`) after handoff; do not patch generated HTML directly.
@@ -540,18 +540,20 @@ separate draft PR #66.
 ## Frozen-source revalidation after profile-warning tests, 2026-12-01
 
 This section supersedes prior dirty-snapshot and pending-check statements for
-G5 and G6. The frozen package source commit is
-`3a8088f986f34afab6af66518d0d120935dd9d3c`; the subsequent commit only records
-the check ledger. Cursor PR #66 remains on its own branch and was not edited.
+G5 and G6. The corrected frozen package source commit is
+`1d5b9f5570f8a251cca4a5c551756368be6b9436`. Its only package-tree change from
+`3a8088f986f34afab6af66518d0d120935dd9d3c` is the deterministic profile-warning
+test fixture; the rendered package site is unchanged. Cursor PR #66 remains on
+its own branch and was not edited.
 
 - **G5 passed.** The complete test suite and source-package check passed on the
   frozen source. The source archive at
-  `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`
+  `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/freqTLS_0.2.0.tar.gz`
   has SHA-256
-  `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`.
+  `20e169eafd4ffd5eac841e79323acae1e1698214bea82ca6d4542ae729388bfb`.
   `R CMD check --as-cran --no-manual` completed with `Status: OK`, zero errors,
   warnings, or notes; the full tests and vignette rebuild passed. The saved
-  log is `R-CMD-check.log` beside the archive.
+  log is `R-CMD-check.log` beside the archive. The corrected exact-source full suite and `devtools::check(document=FALSE)` also passed; the archived test output reports 1,583 passes, 15 skips, and no failures or warnings.
 - **G6 passed.** The deployment-safe build completed, `pkgdown::check_pkgdown()`
   reported `No problems found`, and the generated-site checker reported 104
   HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. Full-page
@@ -560,8 +562,8 @@ the check ledger. Cursor PR #66 remains on its own branch and was not edited.
   in the same private evidence directory; screenshots and the manifest remain
   under `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
 - **G7 remains active.** DRAC job `846332` is running with dependency jobs
-  `846345`–`846348` queued. At the last poll, the five-group stratum had
-  completed 52/220 datasets; observed fits were converged with positive-
+  `846345`–`846348` queued. At the 2026-12-01 19:41 UTC poll, the five-group stratum had
+  completed 69/220 datasets; observed fits were converged with positive-
   definite Hessians. Results remain private under
   `/scratch/s/snakagaw/freqtls-coverage-3051484/`. This is not G7 completion or
   statistical sign-off.

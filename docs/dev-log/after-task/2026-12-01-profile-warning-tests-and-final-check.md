@@ -15,6 +15,7 @@ Mocked profile evaluations keep the tests deterministic and avoid additional TMB
 ## 4. Files Touched
 
 - `.unlazy/GATES.md`
+- `.unlazy/GATES-followup.md`
 - `tests/testthat/test-profile.R`
 - `docs/dev-log/check-log.md`
 - `docs/dev-log/after-task/2026-12-01-profile-warning-tests-and-final-check.md`
@@ -24,15 +25,15 @@ Mocked profile evaluations keep the tests deterministic and avoid additional TMB
 
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter = "profile", reporter = "summary", stop_on_failure = TRUE); cat("PROFILE_WARNING_TESTS_OK\\n")'` -> exit 0 after correction; focused tests passed and printed `PROFILE_WARNING_TESTS_OK`.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("PROFILE_TESTS_FROZEN_CANDIDATE_OK\\n")'` -> exit 0; full tests `DONE`; source check `Status: OK`, zero errors, warnings, or notes, R 4.6.0 macOS arm64.
-- `R CMD build --no-manual /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS` -> archive built from candidate `3a8088f986f34afab6af66518d0d120935dd9d3c` at `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`.
+- `R CMD build --no-manual /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS` -> archive built from candidate `1d5b9f5570f8a251cca4a5c551756368be6b9436` at `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/freqTLS_0.2.0.tar.gz`.
 - `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` -> exit 0; `Status: OK`, zero errors, warnings, or notes; full package tests and vignette rebuild passed.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown(); cat("PKGDOWN_EXACT_CANDIDATE_OK\\n")' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'` -> exit 0; pkgdown reported no problems and both package load orders passed.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/build-site.R . && python3 tools/check-generated-site.py` -> exit 0; 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK` on the current package-source candidate.
 - `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py` -> `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`; network requests were blocked during local captures.
 - Bounded site stale-wording search with the patterns in `.unlazy/GATES-followup.md` -> `SITE_STALE_WORDING_NONE`.
 - `git diff --check` -> exit 0.
-- The tests, report, gate ledger, and check-log entry were committed as `3a8088f986f34afab6af66518d0d120935dd9d3c`. A source archive built from that commit passed `R CMD check --as-cran --no-manual`, zero errors, warnings, or notes. Archive SHA-256: `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`.
-- `pkgdown::check_pkgdown()` reported `No problems found`. Fresh-process S3 load-order smoke passed in both orders with bayesTLS 1.0.0. The archive and logs are private under `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/`.
+- The initial regression set and ledger were committed as `3a8088f986f34afab6af66518d0d120935dd9d3c`; review then caught and corrected one negative-deviance fixture in `1d5b9f5570f8a251cca4a5c551756368be6b9436`. The corrected candidate archive passed `R CMD check --as-cran --no-manual`, zero errors, warnings, or notes. Archive SHA-256: `20e169eafd4ffd5eac841e79323acae1e1698214bea82ca6d4542ae729388bfb`.
+- `pkgdown::check_pkgdown()` reported `No problems found`. Fresh-process S3 load-order smoke passed in both orders with bayesTLS 1.0.0. The corrected archive and logs are private under `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/`.
 
 ## 6. Tests of the Tests
 
@@ -44,7 +45,7 @@ No new issue. The existing profile calibration question (Bates–Watts profile-t
 
 ## 8. Consistency Audit
 
-The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed for the preceding exact candidate; the corrected test requires a new full-candidate check before the package candidate SHA is refreshed. The regenerated site passed the all-page link/accessibility scan and visual capture. Current DRAC coverage run remains active and private; latest observed progress was 52/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
+The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The corrected profile test and complete candidate checks passed on package source SHA `1d5b9f5570f8a251cca4a5c551756368be6b9436`. The full site build and visual capture are from `3a8088f`; the later source change only touched a test fixture, so page content is identical. The exact-source pkgdown check and installed S3 smoke were rerun and passed. Current DRAC coverage remains active and private; at 2026-12-01 19:41 UTC it had reached 69/220 datasets in the five-group stratum, with latest fits reporting `fitted=TRUE` and `pdHess=TRUE`.
 
 ## 9. What Did Not Go Smoothly
 

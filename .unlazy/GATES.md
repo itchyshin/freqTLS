@@ -9,7 +9,7 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CHECK: git rev-parse HEAD && git status --short --branch && LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --list freqTLS
   EXPECT: codex/freqtls-020-correctness
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: frozen package source candidate SHA `3a8088f986f34afab6af66518d0d120935dd9d3c`, based on main at `91bd21bf44b04b42a8cb8d9e9d3951216081f7b0`; the final documentation-only ledger commit is `62be7f3fdebe5e678242d4da304cbdb2a7a3be69`. The current worktree is clean. Scoped ownership covers both gate ledgers, the profile regression test, and related check/after-task evidence. Source-version inventory and paper-review evidence remain outside this repository. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; review files were excluded.
+  EVIDENCE: frozen package source candidate SHA `1d5b9f5570f8a251cca4a5c551756368be6b9436`, based on main at `91bd21bf44b04b42a8cb8d9e9d3951216081f7b0`; this candidate includes the corrected deterministic profile-warning regression fixture. The worktree was clean at this source SHA before the current evidence update. The evidence-update worktree is currently limited to both gate ledgers and the after-task report; the profile test is already committed in the candidate. Source-version inventory and paper-review evidence remain outside this repository. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; review files were excluded.
 
 - [x] G1: Reported behavioral defects have focused passing regression tests.
   CHECK: Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict|methods", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'
@@ -41,7 +41,7 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CHECK: env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FINAL_FROZEN_CANDIDATE_OK\n")'
   EXPECT: FINAL_FROZEN_CANDIDATE_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: Exact package source candidate SHA `3a8088f986f34afab6af66518d0d120935dd9d3c`; full test suite passed and source `devtools::check(document=FALSE)` ended `Status: OK`, 0 errors, warnings, or notes, R 4.6.0 macOS arm64. The private source archive from this SHA is `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`, SHA-256 `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`; `R CMD check --as-cran --no-manual` ended `Status: OK`, 0 errors, warnings, or notes. Full package tests and vignette rebuild passed inside archive check. Archive filename scan found no manuscript or supplement files; sole `revision` filename is the package's regression test `tests/testthat/test-revision-likelihood.R`.
+  EVIDENCE: Exact package source candidate SHA `1d5b9f5570f8a251cca4a5c551756368be6b9436`; full tests passed and source `devtools::check(document=FALSE)` ended `Status: OK`, 0 errors, warnings, or notes, R 4.6.0 macOS arm64. Testthat reported 1,583 passes and 15 skips within the source check. The private source archive from this SHA is `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/freqTLS_0.2.0.tar.gz`, SHA-256 `20e169eafd4ffd5eac841e79323acae1e1698214bea82ca6d4542ae729388bfb`; `R CMD check --as-cran --no-manual` ended `Status: OK`, 0 errors, warnings, or notes. Full package tests and vignette rebuild passed inside archive check. Archive filename scan found no manuscript or supplement files; sole `revision` filename is the package's regression test `tests/testthat/test-revision-likelihood.R`.
   ARCHIVE CHECK: `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` in the private candidate evidence directory.
   ARCHIVE EXPECT: `Status: OK`
   ARCHIVE EVIDENCE: exit=0; same full test suite and vignette rebuild passed, 0 errors, warnings, or notes.
@@ -49,19 +49,19 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   ADDITIONAL EXPECT: `INSTALLED_S3_LOAD_ORDER_SMOKE_OK`
     VISUAL COMMAND: `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py`
   VISUAL EXPECT: `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`
-  VISUAL EVIDENCE: Full-candidate recapture on 2026-12-01 reviewed all 104 generated HTML pages using local Playwright captures at 1440 px width with full-document screenshots; network requests were blocked. All pages captured successfully (document heights 1,092 to 16,425 px). Repeated after freezing package source `3a8088f986f34afab6af66518d0d120935dd9d3c`: `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`; the renewed screenshot manifest and 104 images are under `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
+  VISUAL EVIDENCE: Full-candidate recapture on 2026-12-01 reviewed all 104 generated HTML pages using local Playwright captures at 1440 px width with full-document screenshots; network requests were blocked. All pages captured successfully (document heights 1,092 to 16,425 px). Repeated after freezing package source `3a8088f986f34afab6af66518d0d120935dd9d3c`; the later `1d5b9f` change only corrected a test fixture and internal evidence, so rendered package content is unchanged: `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`; the renewed screenshot manifest and 104 images are under `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
   The 24 canonical alias pages were rendered from local redirect targets. No broken
   local content or clipping was observed. The home page repeats the experimental
   warning in a global banner and body callout. Legacy shrimp pages remain isolated
   from article navigation and search/discovery surfaces. Captures are private under
   `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
-  ADDITIONAL EVIDENCE: `pkgdown::check_pkgdown()` reported `No problems found.` on the candidate. `tools/smoke_installed_s3_load_order.R` printed `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders with bayesTLS 1.0.0. Rebuilt `tools/build-site.R .` and ran `tools/check-generated-site.py` after freezing the source: 104 pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; exact private logs are `site-build.log` and `generated-site-check.log` in the archive evidence directory. The bounded site stale-wording search found no matches.
+  ADDITIONAL EVIDENCE: `pkgdown::check_pkgdown()` reported `No problems found.` on the candidate. The exact-source installed S3 smoke and pkgdown check were rerun after the test-only correction and passed; the full site build and 104-page visual capture remain applicable because package/documentation sources did not change after `3a8088f`. `tools/smoke_installed_s3_load_order.R` printed `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders with bayesTLS 1.0.0. Rebuilt `tools/build-site.R .` and ran `tools/check-generated-site.py` after freezing the source: 104 pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; exact private logs are `site-build.log` and `generated-site-check.log` in the archive evidence directory. The bounded site stale-wording search found no matches.
 
 - [ ] G5: Offline paper notes and local release packet identify the frozen candidate and reviewed document versions.
   CHECK: python3 /Users/z3437171/.codex/private/freqtls-review-20261130/verify-local-packet.py
   EXPECT: PRIVATE_HANDOFF_PACKET_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: G4 identifies the frozen package source candidate `3a8088f986f34afab6af66518d0d120935dd9d3c`. G7 interval coverage and the offline scientific review/handoff remain unfinished, so the final packet is not closed. The gate ledger contains no attachment contents or paper-review findings. Nothing was uploaded or sent.
+  EVIDENCE: G4 identifies the frozen package source candidate `1d5b9f5570f8a251cca4a5c551756368be6b9436`. G7 interval coverage and the offline scientific review/handoff remain unfinished, so the final packet is not closed. The gate ledger contains no attachment contents or paper-review findings. Nothing was uploaded or sent.
 
 ## Historical dirty-snapshot evidence (superseded by the frozen-candidate checks below)
 
@@ -123,10 +123,10 @@ The package-source SHA-256 is `5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f7
 G7 remains open until the full 5,500-row result is complete and passes
 `tools/check-interval-coverage-results.R` against this clean exact-SHA snapshot.
 
-### Live G7 recheck, 2026-12-01 19:16 UTC
+### Live G7 recheck, 2026-12-01 19:41 UTC
 
 `ssh -o BatchMode=yes tamia 'tail -2 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846332.out; squeue -j 846332,846345,846346,846347,846348 -o "%.18i %.9T %.10M %.30R"'`
-confirmed job `846332` RUNNING at 4:46:15 elapsed, with continuation jobs
+confirmed job `846332` RUNNING at 5:11:28 elapsed, with continuation jobs
 `846345`–`846348` pending on dependencies. The five-group stratum reached
-52/220 datasets; the last observed fits had `fitted=TRUE` and `pdHess=TRUE`.
+69/220 datasets; the last observed fits had `fitted=TRUE` and `pdHess=TRUE`.
 Output remains private on DRAC. This status is progress only; G7 has not passed.
