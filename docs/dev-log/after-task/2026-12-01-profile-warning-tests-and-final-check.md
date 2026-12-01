@@ -27,6 +27,9 @@ Mocked profile evaluations keep the tests deterministic and avoid additional TMB
 - `R CMD build --no-manual /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS` -> archive built from candidate `3a8088f986f34afab6af66518d0d120935dd9d3c` at `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`.
 - `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` -> exit 0; `Status: OK`, zero errors, warnings, or notes; full package tests and vignette rebuild passed.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown(); cat("PKGDOWN_EXACT_CANDIDATE_OK\\n")' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'` -> exit 0; pkgdown reported no problems and both package load orders passed.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/build-site.R . && python3 tools/check-generated-site.py` -> exit 0; 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK` on the current package-source candidate.
+- `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py` -> `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`; network requests were blocked during local captures.
+- Bounded site stale-wording search with the patterns in `.unlazy/GATES-followup.md` -> `SITE_STALE_WORDING_NONE`.
 - `git diff --check` -> exit 0.
 - The tests, report, gate ledger, and check-log entry were committed as `3a8088f986f34afab6af66518d0d120935dd9d3c`. A source archive built from that commit passed `R CMD check --as-cran --no-manual`, zero errors, warnings, or notes. Archive SHA-256: `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`.
 - `pkgdown::check_pkgdown()` reported `No problems found`. Fresh-process S3 load-order smoke passed in both orders with bayesTLS 1.0.0. The archive and logs are private under `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/`.
@@ -41,7 +44,7 @@ No new issue. The existing profile calibration question (Bates–Watts profile-t
 
 ## 8. Consistency Audit
 
-The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed. Current DRAC coverage run remains active and private; latest observed progress was 36/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
+The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed. The regenerated site passed the all-page link/accessibility scan and visual capture. Current DRAC coverage run remains active and private; latest observed progress was 44/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
 
 ## 9. What Did Not Go Smoothly
 

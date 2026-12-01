@@ -9,7 +9,7 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CHECK: git rev-parse HEAD && git status --short --branch && LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --list freqTLS
   EXPECT: codex/freqtls-020-correctness
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: candidate base SHA `570d6a9cdc1aa9ff790d06be82a6903907453a4e`, based on main at `91bd21bf44b04b42a8cb8d9e9d3951216081f7b0`. The worktree now contains the profile-warning regression tests and validation notes; exact final candidate freeze is pending. Current scoped ownership was confirmed for `.unlazy/GATES.md`, `tests/testthat/test-profile.R`, `docs/dev-log/check-log.md`, `docs/dev-log/after-task/`, and `docs/dev-log/recovery-checkpoints/`. Source-version inventory and paper-review evidence remain outside this repository. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; review files were excluded.
+  EVIDENCE: frozen package source candidate SHA `3a8088f986f34afab6af66518d0d120935dd9d3c`, based on main at `91bd21bf44b04b42a8cb8d9e9d3951216081f7b0`; the final documentation-only ledger commit is `62be7f3fdebe5e678242d4da304cbdb2a7a3be69`. The current worktree is clean. Scoped ownership covers both gate ledgers, the profile regression test, and related check/after-task evidence. Source-version inventory and paper-review evidence remain outside this repository. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; review files were excluded.
 
 - [x] G1: Reported behavioral defects have focused passing regression tests.
   CHECK: Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict|methods", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'
@@ -49,13 +49,13 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   ADDITIONAL EXPECT: `INSTALLED_S3_LOAD_ORDER_SMOKE_OK`
     VISUAL COMMAND: `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/capture-site-pages.py`
   VISUAL EXPECT: `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`
-  VISUAL EVIDENCE: Full-candidate recapture on 2026-12-01 reviewed all 104 generated HTML pages using local Playwright captures at 1440 px width with full-document screenshots; network requests were blocked. All pages captured successfully (document heights 1,092 to 16,425 px).
+  VISUAL EVIDENCE: Full-candidate recapture on 2026-12-01 reviewed all 104 generated HTML pages using local Playwright captures at 1440 px width with full-document screenshots; network requests were blocked. All pages captured successfully (document heights 1,092 to 16,425 px). Repeated after freezing package source `3a8088f986f34afab6af66518d0d120935dd9d3c`: `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`; the renewed screenshot manifest and 104 images are under `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
   The 24 canonical alias pages were rendered from local redirect targets. No broken
   local content or clipping was observed. The home page repeats the experimental
   warning in a global banner and body callout. Legacy shrimp pages remain isolated
   from article navigation and search/discovery surfaces. Captures are private under
   `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
-  ADDITIONAL EVIDENCE: `pkgdown::check_pkgdown()` reported `No problems found.` on the candidate. `tools/smoke_installed_s3_load_order.R` printed `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders with bayesTLS 1.0.0. Existing full local site audit remains valid because no user-facing files changed since that review: 104 pages captured, 0 failures; generated-site audit checked 107 images and reported `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`.
+  ADDITIONAL EVIDENCE: `pkgdown::check_pkgdown()` reported `No problems found.` on the candidate. `tools/smoke_installed_s3_load_order.R` printed `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders with bayesTLS 1.0.0. Rebuilt `tools/build-site.R .` and ran `tools/check-generated-site.py` after freezing the source: 104 pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; exact private logs are `site-build.log` and `generated-site-check.log` in the archive evidence directory. The bounded site stale-wording search found no matches.
 
 - [ ] G5: Offline paper notes and local release packet identify the frozen candidate and reviewed document versions.
   CHECK: python3 /Users/z3437171/.codex/private/freqtls-review-20261130/verify-local-packet.py
@@ -122,3 +122,11 @@ The package-source SHA-256 is `5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f7
 
 G7 remains open until the full 5,500-row result is complete and passes
 `tools/check-interval-coverage-results.R` against this clean exact-SHA snapshot.
+
+### Live G7 recheck, 2026-12-01 19:16 UTC
+
+`ssh -o BatchMode=yes tamia 'tail -2 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846332.out; squeue -j 846332,846345,846346,846347,846348 -o "%.18i %.9T %.10M %.30R"'`
+confirmed job `846332` RUNNING at 4:46:15 elapsed, with continuation jobs
+`846345`–`846348` pending on dependencies. The five-group stratum reached
+52/220 datasets; the last observed fits had `fitted=TRUE` and `pdHess=TRUE`.
+Output remains private on DRAC. This status is progress only; G7 has not passed.
