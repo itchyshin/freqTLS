@@ -22,6 +22,22 @@ phase status is on the dashboard (`docs/dev-log/dashboard/status.json`).
 > `get_ctmax`, ...) remain as the internal engine and still work. The matrices
 > below state the current family, design, interval, and target-specific limits.
 
+The current 0.2.0 candidate evaluates explicit left-censored Beta observations
+and supports multiple additive independent `CTmax` intercepts. They remain
+experimental and unreleased until their own checks and review are complete.
+
+The current candidate fits asymptotes under caller-supplied bounds and supports
+exact constant `fixed_low` / `fixed_up` values. Fixing both produces a 2PL curve;
+the default 4PL remains unchanged. Fixed values cannot vary by predictor or
+random effect.
+
+`get_tls_est()` extracts summary quantities from any `tls()` result and returns
+paired parametric-bootstrap refits when `tls()` used bootstrap intervals. It
+does not manufacture draws for profile or Wald intervals.
+The follow-up `tls()` interface also maps legacy `mode` / `p` thresholds,
+accepts quantity vectors including `tcrit` when `lethal = TRUE`, and errors with
+guidance for recognized Bayesian-only arguments it cannot use.
+
 ## 0.2.0 family x design x interval grid
 
 For the ordinary curve parameters, the current experimental source implements the full cross-product of
@@ -46,6 +62,12 @@ may differ. The formula interface also allows independent fixed designs on
 `low`, `up`, and `log_k`, including
 continuous covariates, subject to the target-specific routing below.
 
+The Beta family supports an additional explicit left-censored observation
+mechanism: rows flagged by `left_censored` contribute the probability below the
+supplied `censor_limit`. This is an assay-specific input; exact zeros do not
+imply censoring. The pinned Snow-gum comparator has no documented detection
+limit and remains an uncensored Beta fit.
+
 ## Target-specific interval routing
 
 The family grid does not imply that every target is profiled. freqTLS reports
@@ -54,7 +76,7 @@ silently presenting a fallback as a profile interval.
 
 | Target | Point | Wald | Profile request | Bootstrap | Important boundary |
 | --- | --- | --- | --- | --- | --- |
-| `CTmax`, `z`/`log_z`, intercept or factor-level `low`, `k`/`log_k` | yes | yes | likelihood profile | yes | a non-closing profile may use the documented bootstrap fallback |
+| `CTmax`, `z`/`log_z`, intercept or factor-level `low`, `k`/`log_k` | yes | yes | likelihood profile | yes | fixed-effects profiles may use bootstrap; random-effects profiles use Wald when they do not close |
 | `phi` (beta-binomial or beta) | yes | yes | likelihood profile | yes | weak dispersion identification can make profile coverage poor; with a weak beta-binomial `phi`, default fallback routes `CTmax`/`z` to Wald |
 | upper asymptote `up` | yes | delta-method | Wald fallback (`conf.status = "wald_fallback"`) | yes | the disjoint-bounds `beta_up` coordinate is not profiled |
 | general continuous shape slopes | yes | yes | Wald fallback | yes | no universal profile coordinate for these slopes |
@@ -80,7 +102,7 @@ estimand. Bare formula/column data must already use minutes.
 | Interface | Status | Notes |
 | --- | --- | --- |
 | column (tidy-eval `y`/`n`/`time`/`temp`/`group`) | fitted (P1-P2) | the original interface; unchanged |
-| formula (`tls_bf()` -> `fit_tls()`) | fitted | brms/drmTMB-style grammar; `CTmax` and `log_z` share fixed design columns, while `low`, `up`, and `log_k` have independent fixed designs; one limited independent random intercept on `CTmax`, `log_z`, `low`, or `log_k` per coordinate |
+| formula (`tls_bf()` -> `fit_tls()`) | fitted | brms/drmTMB-style grammar; `CTmax` and `log_z` share fixed design columns, while `low`, `up`, and `log_k` have independent fixed designs; multiple additive independent intercepts on `CTmax`, one on each of `log_z`, `low`, or `log_k` |
 
 ## Implementation milestones consolidated in experimental 0.1.0
 
@@ -103,7 +125,11 @@ estimand. Bare formula/column data must already use minutes.
   the 4PL (one lethal dose -> the **relative** midpoint survival by default, or
   an **absolute** survival threshold via `target_surv`), with an optional
   damage cutoff `t_c` and an optional Sharpe-Schoolfield `repair` layer (flagged
-  as not identified by the data). This *predicts* injury from the fitted curve;
+  as not identified by the data). `bayesTLS`-style aliases accept relative/
+  absolute targets, `T_c`, trace time units, `repair_pars`, and
+  `irreversible_mortality`; Bayesian repair rates are converted from per hour to
+  per minute. Fits use minutes; the default expects minute-valued traces and an
+  explicit `trace_unit` converts to minutes. This *predicts* injury from the fitted curve;
   point prediction evaluates `low`, `up`, and `k` at each trace temperature.
   *fitting* injury/repair models stays a `bayesTLS` concern (see non-goals).
   Uncertainty: `heat_injury_envelope()` adds a prior-free parametric-bootstrap
@@ -111,6 +137,9 @@ estimand. Bare formula/column data must already use minutes.
   `bayesTLS` posterior band), and `plot_heat_injury()` draws it; both reuse the
   same dose-accumulation integrator as `predict_heat_injury()` (v0.3). The
   bootstrap envelope currently requires constant or cell-mean shape designs.
+  `plot_tdt_curve()` accepts relative/absolute target labels and supports linear,
+  log, or paired panels. Its log default preserves freqTLS behavior; bayesTLS
+  defaults to paired panels.
 - Beta (continuous-proportion) family (`family = "beta"`, `family_code = 2`):
   **fitted** -- models a response proportion in `(0, 1)` directly with
   `y ~ Beta(p * phi, (1 - p) * phi)`, no trials `n` required (a dummy is supplied
@@ -122,8 +151,9 @@ estimand. Bare formula/column data must already use minutes.
   `docs/design/02-family-registry.md`.
 - Parametric bootstrap confidence intervals: **fitted** -- prior-free, available
   as `confint(method = "bootstrap")` and as the automatic fallback for a
-  non-closing profile or a non-positive-definite Hessian (`fallback = TRUE`, the
-  default). Rendered as a distinct lens in the Confidence Eye. See
+  non-closing fixed-effects profile or a non-positive-definite fixed-effects
+  Hessian. Random-effects profiles use Wald fallback. Rendered as a distinct
+  lens in the Confidence Eye. See
   `docs/design/04-profile-likelihood.md`.
 - Canonical bayesTLS comparator cache: **built and independently published**
   from pinned bayesTLS commit `76510412` on Totoro
@@ -136,15 +166,19 @@ estimand. Bare formula/column data must already use minutes.
 - Multicore bootstrap (`cores`): **fitted** -- forked refits, reproducible
   regardless of cores.
 - `derive_ctmax()`: absolute-threshold critical temperature (closed-form inverse
-  of the 4PL; the `bayesTLS` absolute-mode analogue, with the asymmetry
-  correction). The default reproduces `CTmax`.
+  for constant or cell-mean shapes; bounded single-detected-crossing inverse over the
+  observed temperature range for temperature-varying shapes). The default
+  reproduces `CTmax`.
 - `derive_tcrit()`: the rate-multiplier critical temperature
   anchored at one hour and the selected survival target, then shifted by
-  `z * log10(rate / 100)` (the `bayesTLS` `extract_tdt()` rate-floor analogue).
-  Lethal-endpoint only; `rate` is a fixed input (freqTLS does not sample it).
+  `z * log10(rate / 100)` for constant shapes, or a bounded inverse at the
+  equivalent duration for temperature-varying shapes (the `bayesTLS`
+  `extract_tdt()` rate-floor analogue). Lethal-endpoint only; `rate` is a fixed
+  input (freqTLS does not sample it).
   Relative targets remain supported with temperature-varying shapes because the
-  midpoint correction is zero. Absolute targets with temperature-varying shapes
-  are rejected until a bounded inverse is implemented.
+  midpoint correction is zero. `extract_tdt()` reports unusable absolute
+  bootstrap inversions in its metadata and retains those draws as `NA`. The
+  201-point scan can miss crossings closer than its grid spacing.
 - Random intercepts on `CTmax`, `log_z`, `low`, and `log_k`
   (`<param> ~ <fixed> + (1 | group)`): **fitted** -- TMB Laplace, no-RE path
   byte-identical; `sigma_CTmax` (°C) / `sigma_logz` (SD on `log z`) / `sigma_low`
@@ -166,10 +200,11 @@ estimand. Bare formula/column data must already use minutes.
 
 ## Unsupported in experimental 0.1.0
 
-- Random effects beyond single intercepts on `CTmax` / `log_z` / `low` / `log_k`
-  (random slopes, a RE on the upper asymptote `up`, a second / crossed grouping
-  factor on one sub-parameter, and correlated multivariate random effects across
-  coordinates), including phylogenetic covariance terms such as
+- Random effects beyond additive independent intercepts on `CTmax` and a single
+  intercept on `log_z` / `low` / `log_k` (random slopes, a RE on the upper
+  asymptote `up`, multiple grouping terms on the other coordinates, and
+  correlated multivariate random effects across coordinates), including
+  phylogenetic covariance terms such as
   `gr(species, cov = tree)`. These need a stacked-random-vector engine redesign;
   `bayesTLS` is the path for a correlated or phylogenetic random structure. The single intercepts on `CTmax` /
   `log_z` / `low` / `log_k` -- with profile intervals for the fixed effects and a

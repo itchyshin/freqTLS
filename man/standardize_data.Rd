@@ -17,7 +17,9 @@ standardize_data(
   proportion_eps = 0.001,
   random_effects = NULL,
   duration_unit = NULL,
-  temp_mean = NULL
+  temp_mean = NULL,
+  left_censored = NULL,
+  censor_limit = NULL
 )
 }
 \arguments{
@@ -42,8 +44,7 @@ via \code{n_surv = n_total - n_dead}.}
 Converted to integer counts via \code{n_total}.}
 
 \item{mortality}{Column name for mortality proportions in \verb{[0, 1]}.
-Converted by reconstructing \code{n_dead = round(mortality * n_total)}
-then setting \code{n_surv = n_total - n_dead}.}
+Converted to \code{n_surv = round((1 - mortality) * n_total)}.}
 
 \item{proportion}{Column name for a continuous proportion response in
 \verb{[0, 1]} with no denominator (modelled with a Beta
@@ -52,12 +53,17 @@ arguments above.}
 
 \item{proportion_eps}{Boundary clamp applied to \code{proportion} so values sit
 strictly inside \verb{(0, 1)} (the Beta density is undefined
-at exactly 0 or 1). Default \code{0.001}.}
+at exactly 0 or 1). Must be one finite value in
+\verb{(0, 0.5)}. Default \code{0.001}.}
 
 \item{random_effects}{Optional character vector of grouping variables for
 random effects, e.g. \code{c("Date", "Tank")}. These
-columns are converted to factors and stored in
-metadata for the fitter to read.}
+columns are converted to factors and recorded in the
+standardization metadata; this argument does not add
+model effects. Specify supported random intercepts in
+the \code{ctmax}, \code{z}, \code{low}, or \code{k} formula passed to
+\code{\link[=fit_4pl]{fit_4pl()}}. Group names cannot collide with columns
+created by standardization.}
 
 \item{duration_unit}{Unit of the input \code{duration} column. A recognised value
 (\code{"seconds"}, \code{"minutes"}, \code{"hours"}, or \code{"days"},
@@ -68,14 +74,25 @@ minutes and the one-hour default is \code{60}. This argument is required.}
 \item{temp_mean}{Value to subtract from \code{temp} to form \code{temp_c}.
 \code{NULL} (default) uses \code{mean(temp)}. Supply a fixed
 value to align multiple datasets to a common centre.}
+
+\item{left_censored}{Optional column name containing non-missing logical
+indicators for measurements known only to lie below a
+detection limit. Must be paired with \code{censor_limit};
+zero values are not inferred to be censored.}
+
+\item{censor_limit}{Optional numeric column name with one lower detection
+limit per observation. Values must be finite and
+strictly inside \verb{(0, 1)}.}
 }
 \value{
 A tibble with the standardised columns plus a \code{"tdt_meta"} attribute
 storing \code{temp_mean}, \code{duration_unit} (always \code{"minutes"}),
 \code{input_duration_unit}, \code{random_effects},
 \code{response_type} (\code{"count"} or \code{"proportion"}), \code{response_var}
-(the response column name for a proportion fit, else \code{NULL}), and
-\code{proportion_eps} (the clamp used for a proportion fit, else \code{NULL}).
+(the response column name for a proportion fit, else \code{NULL}),
+\code{proportion_eps} (the clamp used for a proportion fit, else \code{NULL}),
+and \code{has_left_censoring} (whether censoring columns were explicitly
+requested for a proportion response).
 }
 \description{
 Rewrites user column names into a single project-standard schema and attaches
@@ -95,8 +112,10 @@ are derived and the standardised columns include \code{n_total}, \code{n_surv},
 count arguments. The value is stored in \code{survival} (clamped into the open
 interval \verb{(proportion_eps, 1 - proportion_eps)} so the Beta likelihood is
 finite). A warning reports the affected count and epsilon whenever values
-are changed; no \code{n_total}/\code{n_surv} columns are created. \code{response_type} is
-recorded as \code{"proportion"}.
+are changed; no \code{n_total}/\code{n_surv} columns are created. For left-censored
+measurements, provide both censoring column names below; flagged boundary
+values are retained as placeholders and are not clamped. \code{response_type}
+is recorded as \code{"proportion"}.
 }
 
 If the dataset spans multiple categories (life stages, species, populations,

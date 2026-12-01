@@ -123,12 +123,15 @@ interval for `up`, request the bootstrap: `confint(fit, "up", method = "bootstra
 ## Recovery when a profile does not close
 
 The headline value-add over the Bayesian path is that `freqTLS` tells you when the
-data do not identify a parameter, instead of letting a prior quietly fill the gap. When a
-profile does not rise above the cutoff on one side — because the data are too sparse to
-pin the parameter down — the default `fallback = TRUE` first attempts a parametric
-bootstrap. A successful bootstrap returns a prior-free percentile interval and labels
-its `method` as `"bootstrap"`; too few stable or non-degenerate refits still leave an
-unavailable interval. Set `fallback = FALSE` when you specifically need to inspect the
+data do not identify a parameter, instead of letting a prior quietly fill the gap.
+For fixed-effects fits, when a profile does not rise above the cutoff on one side,
+the default `fallback = TRUE` attempts a parametric bootstrap. A successful
+bootstrap returns a prior-free percentile interval and labels its `method` as
+`"bootstrap"`; too few stable or non-degenerate refits still leave an unavailable
+interval. Random-effects fits use Wald intervals when profiles do not close;
+request `method = "bootstrap"` to redraw random effects and refit. General
+continuous shape coefficients use Wald intervals because they are not profile
+coordinates. Set `fallback = FALSE` when you specifically need to inspect the
 unmodified profile geometry. In that strict mode `freqTLS`:
 
 * emits a warning that the parameter is **weakly identified** ("consider `bayesTLS` or a
@@ -137,8 +140,8 @@ unmodified profile geometry. In that strict mode `freqTLS`:
 * sets a `conf.status` marker (`open_lower`, `open_upper`, or `open_both`).
 
 Here is a deliberately sparse design — few temperatures and little mortality contrast —
-that does not identify `CTmax`. We fit it live, then show the user-facing bootstrap
-recovery recipe separately. A 1,000-refit bootstrap is intentionally not executed
+that does not identify `CTmax`. This fixed-effects example uses the bootstrap
+recovery recipe below. A 1,000-refit bootstrap is intentionally not executed
 during package checks; run that displayed chunk interactively when you need the
 fallback interval.
 

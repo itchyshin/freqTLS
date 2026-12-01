@@ -100,11 +100,20 @@ tiny separating gap, at the midpoint), so any `(beta_low, beta_up)` gives a vali
 ordered pair `lower < low < up < upper`. This adopts the bayesTLS disjoint-bounds
 choice (`low < midpoint < up`), so the two packages share the asymptote contract
 exactly. (Earlier freqTLS builds used a nested gap
-`up = low + (1 - low) * plogis(beta_gap)`; P1 switched to disjoint bounds — see
+`up = low + (1 - low) * plogis(beta_gap)`; P1 switched to disjoint bounds; see
 `docs/dev-log/decisions.md`.) Under disjoint bounds `up` has its own coordinate
 `beta_up`; freqTLS nonetheless uses the Wald/delta interval for `up` because its
 profile path is not yet wired for `beta_up`. See
 `docs/design/04-profile-likelihood.md`.
+
+The fit facade accepts a custom ordered `bounds = c(lower, upper)` inside
+`[0, 1]`; the default remains `c(0, 1)`. `fixed_low` and `fixed_up` can hold
+constant natural-scale asymptotes at exact values, including 0 and 1. A fixed
+lower asymptote must remain below the estimated upper band, and a fixed upper
+asymptote must remain above the estimated lower band, so `low < up` holds over
+the full parameter space. Fixing both gives a 2PL curve. Fixed asymptotes cannot
+vary by predictor or random effect. These options are follow-up development and
+do not alter the frozen 0.2.0 comparator configuration.
 
 ## Internal coordinates and links
 
@@ -129,6 +138,49 @@ both `CTmax` and `log_z`, so each group `g` has its own direct `CTmax_g` and
 `dCTmax:A-B` and `dlog_z:A-B` use the written direction, group A minus group B,
 and are obtained by reference-plus-contrast recoding; the thermal-sensitivity
 ratio is `z_A / z_B = exp(dlog_z:A-B)`.
+
+The formula interface may specify multiple additive independent random
+intercepts on `CTmax`, for example `(1 | plant) + (1 | meas_day)`. Each term
+contributes its own zero-mean Gaussian deviation and standard deviation to
+`CT_i`; the other supported coordinates (`log_z`, `low`, `log_k`) accept one
+random-intercept grouping factor each. No correlations among these deviations
+are estimated. The Snow-gum comparator keeps its documented plant-only grouping;
+multiple-term behavior is assessed with synthetic crossed data.
+
+### Absolute thresholds with temperature-varying shapes
+
+When a shape formula depends on temperature, an absolute target is not a closed
+form transform of `CTmax` and `z`. At duration `d`, the reported temperature is
+the unique solution inside the observed temperature range to
+
+```
+survival(T, d) = low(T) + (up(T) - low(T)) *
+  plogis(-k(T) * (log10(d) - mid(T))) = target_surv.
+```
+
+The implementation scans the bounded interval on a 201-point grid and applies
+`uniroot()` only when it detects one crossing. Crossings closer than the grid
+spacing may not be distinguished. `derive_ctmax()` permits explicit bounds;
+`extract_tdt()` uses the fitted observed temperature range and retains unusable
+bootstrap inversions as `NA`, with requested/converged counts in its metadata.
+For an absolute `T_crit` at damage-rate floor `r`, the corresponding exposure is
+`d = 60 * 100 / r` minutes, so the same fitted survival function is inverted at
+that duration. This reduces to the closed-form one-hour expression when shapes
+are constant. Relative thresholds still use the midpoint and require no shape
+inversion.
+
+### Heat-injury input units and compatibility names
+
+`predict_heat_injury()` expects minute-valued trace time by default. Both
+`fit_4pl()` and direct `fit_tls()` fits use minutes. A supplied `trace_unit`
+converts hours, seconds, or days to minutes before forward-Euler integration.
+The deterministic
+predictor also accepts `bayesTLS`-style `target_surv = "relative"` and
+`target_surv = "absolute"` labels, `T_c`, `irreversible_mortality`, and
+`repair_pars` aliases. Bayesian repair parameters use uppercase names and
+`r_ref` in doses per hour; freqTLS maps these to its parameter names and converts
+the rate to doses per minute. Repair remains an external scenario input, not a
+fitted model component.
 
 ## Time unit (R-UNITS)
 

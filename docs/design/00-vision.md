@@ -52,8 +52,8 @@ The package supports:
 - count response data (`binomial`, `beta_binomial` with overdispersion `phi`) and
   continuous proportions (`beta`);
 - ungrouped fits, fixed-effect groups via `~ 0 + group`, per-sub-parameter fixed
-  predictors and a formula DSL (`tls_bf()`), and single random intercepts on
-  `CTmax` / `log_z` / `low` / `log_k`;
+  predictors and a formula DSL (`tls_bf()`), additive independent random
+  intercepts on `CTmax`, and one random intercept on `log_z` / `low` / `log_k`;
 - Wald, profile-likelihood, and parametric-bootstrap confidence intervals, with the
   Bates–Watts profile-t small-sample calibration;
 - derived heat-injury / `T_crit` quantities and the Confidence-Eye uncertainty plot.
@@ -66,9 +66,8 @@ The package does not currently support (non-goals):
 - a fit-time absolute-threshold option (the fit is on the relative threshold;
   absolute / p-survival quantities come from `extract_tdt()`) or non-default
   asymptote `bounds`;
-- correlated, crossed, or random-slope random effects, or a random effect /
-  profile coordinate for the upper asymptote `up`;
-- correlated, random-slope, crossed, nested, or `up` random effects;
+- correlated or random-slope random effects, nested random-effect syntax, or a
+  random effect / profile coordinate for the upper asymptote `up`;
 - universal profile support for `up`, variance components, or continuous shape
   slopes.
 

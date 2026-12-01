@@ -30,7 +30,8 @@ link (\code{"identity"}, \code{"log"}, or \code{"logit"}) for general coefficien
 General \code{low}, \code{up}, and \code{k} coefficients and their Wald limits are both on
 the fitted link scale. Covariate-model \code{z} rows are exponentiated
 multipliers and are reported on the natural scale.
-\code{interval_type} is \code{"wald"} or \code{"profile"}.
+\code{interval_type} is \code{"wald"}, \code{"profile"}, \code{"fixed"} for exact fitted
+asymptotes, or \code{"none"} when confidence intervals were not requested.
 }
 \description{
 \code{tidy_parameters()} returns a broom-style tibble with one row for each

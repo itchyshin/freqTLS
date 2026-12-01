@@ -30,8 +30,9 @@ implementation slice.
   `bayesTLS` benchmark remains matched. Optional independent fixed-effect
   designs may model `low`, `up`, and `log_k` outside that benchmark.
 - Support column and `tls_bf()` formula interfaces, fixed effects on direct
-  coordinates, and one independent random intercept per supported coordinate
-  (`CTmax`, `log_z`, `low`, `log_k`).
+  coordinates, additive independent random intercepts on `CTmax`, and one
+  independent random intercept on each other supported coordinate (`log_z`,
+  `low`, `log_k`).
 - Benchmark freqTLS against `bayesTLS` (Bayesian) and the classical two-stage
   estimator on shared, vendored datasets, using a version-stamped cache.
 
@@ -54,8 +55,8 @@ These capabilities are not implemented and must not be described as available:
 - Fitting heat-injury or repair-rate sub-models. Deterministic heat-injury
   prediction from a fitted 4PL and user-supplied repair scenarios are supported.
 - Absolute-threshold default (the default is the **relative** threshold).
-- Correlated, random-slope, crossed, nested, or multiple random effects per
-  coordinate; any random effect on `up`.
+- Correlated, random-slope, nested, or `up` random effects. Multiple additive
+  independent intercepts are supported on `CTmax` only.
 - Universal profile support for `up`, variance components, or general
   continuous shape slopes.
 - Submission remains subject to the exact-candidate checks and rights ledger.

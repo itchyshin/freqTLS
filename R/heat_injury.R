@@ -1,3 +1,59 @@
+tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
+                                            irreversible, T_c,
+                                            irreversible_mortality,
+                                            repair_pars,
+                                            irreversible_missing = TRUE) {
+  if (!is.null(T_c) && !is.null(t_c)) {
+    cli::cli_abort("Supply {.arg T_c} or {.arg t_c}; they cannot both be supplied.")
+  }
+  if (!is.null(T_c)) t_c <- T_c
+  if (!is.null(irreversible_mortality)) {
+    if (!is.logical(irreversible_mortality) || length(irreversible_mortality) != 1L ||
+        is.na(irreversible_mortality)) {
+      cli::cli_abort("{.arg irreversible_mortality} must be one non-missing logical value.")
+    }
+    if (!irreversible_missing &&
+        !identical(irreversible, irreversible_mortality)) {
+      cli::cli_abort("{.arg irreversible} and {.arg irreversible_mortality} disagree.")
+    }
+    irreversible <- irreversible_mortality
+  }
+  if (!is.logical(irreversible) || length(irreversible) != 1L ||
+      is.na(irreversible)) {
+    cli::cli_abort("{.arg irreversible} must be one non-missing logical value.")
+  }
+  if (!is.null(repair_pars)) {
+    if (is.logical(repair) && length(repair) == 1L && !is.na(repair) &&
+        identical(repair, FALSE)) {
+      cli::cli_abort("{.arg repair_pars} cannot be supplied when {.arg repair} is FALSE.")
+    }
+    if (!is.null(repair) && !(is.logical(repair) && length(repair) == 1L &&
+                              !is.na(repair) && identical(repair, TRUE))) {
+      cli::cli_abort("Supply {.arg repair_pars} or {.arg repair}; they cannot both be supplied.")
+    }
+    repair <- tls_resolve_repair_parameters(repair_pars, hourly = TRUE)
+  } else if (is.logical(repair)) {
+    if (length(repair) != 1L || is.na(repair)) {
+      cli::cli_abort("{.arg repair} must be one logical switch or a named parameter list.")
+    }
+    if (isTRUE(repair)) {
+      cli::cli_abort("{.arg repair} is TRUE; supply the Bayesian parameter list with {.arg repair_pars}.")
+    }
+    repair <- NULL
+  } else if (!is.null(repair)) {
+    repair <- tls_resolve_repair_parameters(repair, hourly = FALSE)
+  }
+  if (is.character(target_surv)) {
+    if (length(target_surv) != 1L || is.na(target_surv) ||
+        !target_surv %in% c("relative", "absolute")) {
+      cli::cli_abort("Character {.arg target_surv} must be {.val relative} or {.val absolute}.")
+    }
+    target_surv <- if (target_surv == "relative") NULL else 0.5
+  }
+  list(target_surv = target_surv, t_c = t_c, repair = repair,
+       irreversible = irreversible)
+}
+
 #' Predict cumulative heat injury under a temperature trace
 #'
 #' `predict_heat_injury()` is the deterministic, maximum-likelihood **prediction**
@@ -32,8 +88,9 @@
 #' `target_surv` is supplied.
 #'
 #' The trace `time` and the fit's duration / `tref` **must share a time unit**.
-#' `fit_4pl()` standardizes durations and `tref` to minutes, so its trace time
-#' must also be in minutes. With `irreversible = TRUE` (default)
+#' Supported fits use minutes, so `trace_unit = NULL` means that trace time is
+#' already in minutes. Supply `trace_unit` to convert hours, seconds, or days to
+#' minutes. With `irreversible = TRUE` (default)
 #' survival is monotone non-increasing. A damage cutoff `t_c` (for example from
 #' [derive_tcrit()]) sets the damage rate to zero at or below `t_c`.
 #' `low`, `up`, and `k` formulas are evaluated at each trace temperature.
@@ -51,7 +108,9 @@
 #' they are not identified by the survival data the model was fitted to, so
 #' `predict_heat_injury()` warns when they are used. `repair` is a named list with
 #' `r_ref`, `t_a`, `t_al`, `t_ah`, `t_l`, `t_h`, `t_ref`, with the four reference
-#' temperatures in **Kelvin**.
+#' temperatures in **Kelvin**. The freqTLS `repair` list expresses `r_ref` per
+#' fitted time unit. Compatibility `repair_pars` treats `r_ref` as doses per
+#' hour and converts it to the fitted minute scale.
 #'
 #' @param object A `profile_tls` fit from [fit_tls()], or a `freq_tls` workflow
 #'   from [fit_4pl()].
@@ -69,9 +128,21 @@
 #' @param t_c Optional damage-cutoff temperature (degrees C): at or below it the
 #'   damage rate is zero. `NULL` (default) applies no cutoff.
 #' @param repair Optional named list of Sharpe-Schoolfield repair parameters (see
-#'   Details); `NULL` (default) means no repair.
+#'   Details); `NULL` (default) or `FALSE` means no repair. `TRUE` requires
+#'   `repair_pars`.
 #' @param irreversible Logical; if `TRUE` (default) survival is monotone
 #'   non-increasing (mortality does not reverse even if dose is repaired).
+#' @param T_c,trace_unit,irreversible_mortality,repair_pars Compatibility
+#'   aliases for `t_c`, trace time units, `irreversible`, and `repair`. `T_c`
+#'   and `t_c` cannot both be supplied. `trace_unit` accepts the same unit
+#'   labels as [standardize_data()] and converts trace times to minutes when
+#'   supplied. `NULL` (default) means the trace time is already in minutes. In
+#'   `repair = TRUE, repair_pars = ...`, the Bayesian `r_ref` is converted from
+#'   doses per hour to doses per minute.
+#'   `irreversible_mortality` sets the same behavior as `irreversible`.
+#'   `target_surv = "relative"` selects the default relative midpoint and
+#'   `target_surv = "absolute"` selects 0.5. `repair_pars` accepts either
+#'   freqTLS parameter names or the uppercase names used by bayesTLS.
 #'
 #' @return A data frame with columns `time`, `temp`, `dose` (cumulative, as a
 #'   fraction of the lethal dose), `injury` (`dose * 100`, percent), and
@@ -80,7 +151,8 @@
 #' @seealso [derive_lt()] for the lethal time, [derive_tcrit()] for a damage
 #'   cutoff temperature.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' trace <- data.frame(time = seq(0, 2, by = 0.05),
@@ -88,7 +160,19 @@
 #' head(predict_heat_injury(fit, trace))
 #' @export
 predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
-                                t_c = NULL, repair = NULL, irreversible = TRUE) {
+                                t_c = NULL, repair = NULL, irreversible = TRUE,
+                                T_c = NULL, trace_unit = NULL,
+                                irreversible_mortality = NULL,
+                                repair_pars = NULL) {
+  irreversible_missing <- missing(irreversible)
+  options <- tls_resolve_heat_injury_options(
+    target_surv, t_c, repair, irreversible, T_c,
+    irreversible_mortality, repair_pars, irreversible_missing
+  )
+  target_surv <- options$target_surv
+  t_c <- options$t_c
+  repair <- options$repair
+  irreversible <- options$irreversible
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls} (or a {.cls freq_tls} workflow from {.fn fit_4pl}).")
@@ -105,6 +189,7 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
   if (!is.numeric(time) || !is.numeric(temp)) {
     cli::cli_abort("{.code trace$time} and {.code trace$temp} must be numeric.")
   }
+  if (!is.null(trace_unit)) time <- time * tls_minutes_multiplier(trace_unit)
   if (anyNA(time) || anyNA(temp)) {
     cli::cli_abort("{.arg trace} must not contain missing values.")
   }
@@ -170,6 +255,42 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     time = time, temp = temp, dose = traj$dose,
     injury = traj$dose * 100, survival = traj$survival
   )
+}
+
+tls_resolve_repair_parameters <- function(repair, hourly = FALSE) {
+  if (!is.list(repair) || is.null(names(repair)) || anyNA(names(repair)) ||
+      any(!nzchar(names(repair)))) {
+    cli::cli_abort("{.arg repair} must be a named list of Sharpe-Schoolfield parameters.")
+  }
+  aliases <- c(TA = "t_a", TAL = "t_al", TAH = "t_ah", TL = "t_l",
+               TH = "t_h", TREF = "t_ref")
+  if (!isTRUE(hourly) && any(names(repair) %in% names(aliases))) {
+    cli::cli_abort("Uppercase Bayesian repair names belong in {.arg repair_pars}; use lowercase names in {.arg repair}.")
+  }
+  if (any(names(repair) %in% names(aliases)) &&
+      any(names(repair) %in% unname(aliases))) {
+    cli::cli_abort("{.arg repair} cannot mix uppercase Bayesian and lowercase freqTLS parameter names.")
+  }
+  hit <- intersect(names(repair), names(aliases))
+  mapped <- unname(aliases[hit])
+  if (any(mapped %in% names(repair))) {
+    cli::cli_abort("{.arg repair} contains duplicate Bayesian and freqTLS parameter names.")
+  }
+  names(repair)[match(hit, names(repair))] <- mapped
+  if (isTRUE(hourly)) {
+    kelvin <- unlist(repair[c("t_l", "t_h", "t_ref")], use.names = TRUE)
+    suspicious <- names(kelvin)[!is.finite(kelvin) | kelvin < 150]
+    if (length(suspicious)) {
+      cli::cli_abort(c(
+        "Bayesian repair temperatures must be supplied in Kelvin; {.val {suspicious}} is below 150.",
+        i = "Add 273.15 to a Celsius value before passing {.arg repair_pars}."
+      ))
+    }
+  }
+  if (isTRUE(hourly) && "r_ref" %in% names(repair)) {
+    repair$r_ref <- repair$r_ref / 60
+  }
+  repair
 }
 
 #' Integrate one heat-injury survival trajectory
@@ -276,7 +397,8 @@ tls_repair_rate_schoolfield <- function(temp_c, pars) {
 #' @seealso [predict_heat_injury()] for the point trajectory, [plot_heat_injury()]
 #'   to draw the band.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' trace <- data.frame(time = seq(0, 2, by = 0.1),
@@ -285,7 +407,11 @@ tls_repair_rate_schoolfield <- function(temp_c, pars) {
 #' @export
 heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL,
                                  t_c = NULL, repair = NULL, irreversible = TRUE,
-                                 nboot = 1000L, conf.level = 0.95, seed = NULL) {
+                                 nboot = 1000L, conf.level = 0.95, seed = NULL,
+                                 T_c = NULL, trace_unit = NULL,
+                                 irreversible_mortality = NULL,
+                                 repair_pars = NULL) {
+  irreversible_missing <- missing(irreversible)
   if (inherits(object, "freq_tls")) object <- object$fit
   varying_shapes <- tls_bootstrap_varying_shapes(object)
   if (length(varying_shapes)) {
@@ -300,11 +426,21 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
   }
   # The point trajectory also validates object / trace / group / target_surv and
   # emits the single repair warning (suppressed below for the per-draw refits).
-  point <- predict_heat_injury(object, trace, group = group,
-                               target_surv = target_surv, t_c = t_c,
-                               repair = repair, irreversible = irreversible)
-  time <- trace$time
-  temp <- trace$temp
+  options <- tls_resolve_heat_injury_options(
+    target_surv, t_c, repair, irreversible, T_c,
+    irreversible_mortality, repair_pars, irreversible_missing
+  )
+  target_surv <- options$target_surv
+  t_c <- options$t_c
+  repair <- options$repair
+  irreversible <- options$irreversible
+  point <- predict_heat_injury(
+    object, trace, group = group, target_surv = target_surv, t_c = t_c,
+    repair = repair, irreversible = irreversible, trace_unit = trace_unit
+  )
+  trace$time <- point$time
+  time <- point$time
+  temp <- point$temp
   # The repair rate depends only on temperature + the user scenario (not the
   # curve parameters), so it is the same for every bootstrap draw.
   rep_rate <- rep(0, length(time))
@@ -383,35 +519,66 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
 #' band, never a posterior or credible band.
 #'
 #' @inheritParams heat_injury_envelope
-#' @param time_div Optional positive divisor applied to `time` on the x-axis (for
-#'   example `24` to show days when the trace is in hours); default `1`.
-#' @param xlab,ylab Axis labels.
+#' @param time_div Optional positive divisor applied to returned time on the
+#'   x-axis. For a `fit_4pl()` fit, use `60` to show hours or `1440` to show days.
+#'   Default `1`.
+#' @param xlab,ylab Axis labels. `xlab = NULL` (default) labels the known
+#'   standardized scale in minutes, hours, or days according to `time_div`;
+#'   direct `profile_tls` fits without unit metadata use "input units".
 #'
 #' @return A `ggplot` object.
 #' @seealso [heat_injury_envelope()] for the band data, [predict_heat_injury()]
 #'   for the point trajectory.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-#' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-#'                family = "binomial", tref = 60)
-#' trace <- data.frame(time = seq(0, 2, by = 0.1),
-#'                     temp = 34 + 6 * sin(seq(0, 2, by = 0.1)))
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
+#' dat <- standardize_data(raw, temp = "temp", duration = "duration",
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes")
+#' fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+#'   method = "wald", quiet = TRUE)
+#' trace <- data.frame(time = seq(0, 120, by = 5),
+#'                     temp = 34 + 6 * sin(seq(0, 2 * pi, length.out = 25)))
 #' plot_heat_injury(fit, trace, nboot = 50, seed = 1)
 #' @export
 plot_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
                              t_c = NULL, repair = NULL, irreversible = TRUE,
                              nboot = 1000L, conf.level = 0.95, seed = NULL,
-                             time_div = 1, xlab = "Time", ylab = "Survival") {
+                             time_div = 1, xlab = NULL, ylab = "Survival",
+                             T_c = NULL, trace_unit = NULL,
+                             irreversible_mortality = NULL,
+                             repair_pars = NULL) {
+  irreversible_missing <- missing(irreversible)
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     cli::cli_abort("{.pkg ggplot2} is required for {.fn plot_heat_injury}.")
   }
   if (!is.numeric(time_div) || length(time_div) != 1L || time_div <= 0) {
     cli::cli_abort("{.arg time_div} must be a single positive number.")
   }
-  env <- heat_injury_envelope(object, trace, group = group,
-                              target_surv = target_surv, t_c = t_c,
-                              repair = repair, irreversible = irreversible,
-                              nboot = nboot, conf.level = conf.level, seed = seed)
+  if (is.null(xlab)) {
+    minute_scale <- inherits(object, "freq_tls") || !is.null(trace_unit)
+    displayed_unit <- if (!minute_scale) {
+      if (time_div == 1) "input units" else sprintf("input units / %s", format(time_div))
+    } else if (time_div == 1) {
+      "minutes"
+    } else if (time_div == 60) {
+      "hours"
+    } else if (time_div == 1440) {
+      "days"
+    } else {
+      sprintf("minutes / %s", format(time_div))
+    }
+    xlab <- sprintf("Time (%s)", displayed_unit)
+  }
+  options <- tls_resolve_heat_injury_options(
+    target_surv, t_c, repair, irreversible, T_c,
+    irreversible_mortality, repair_pars, irreversible_missing
+  )
+  env <- heat_injury_envelope(
+    object, trace, group = group, target_surv = options$target_surv,
+    t_c = options$t_c, repair = options$repair,
+    irreversible = options$irreversible, nboot = nboot,
+    conf.level = conf.level, seed = seed, trace_unit = trace_unit
+  )
   env$x <- env$time / time_div
   pct <- round(100 * conf.level)
   ggplot2::ggplot(env, ggplot2::aes(x = .data$x)) +

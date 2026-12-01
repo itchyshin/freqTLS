@@ -134,7 +134,15 @@ test_that("derive_lt and plot_tdt_curve use the shape at each temperature", {
                tolerance = 1e-6)
   expect_equal(derive_ctmax(fit), fit$estimates$estimate[
     fit$estimates$parameter == "CTmax"], tolerance = 1e-8)
-  expect_error(derive_ctmax(fit, surv = target), "temperature-varying shape")
+  absolute_ctmax <- derive_ctmax(
+    fit, surv = target, duration = c(1, 2, 4),
+    temp_bounds = range(d$temp)
+  )
+  expect_equal(
+    predict(fit, data.frame(temp = absolute_ctmax, duration = c(1, 2, 4)),
+            type = "survival"),
+    rep(target, 3L), tolerance = 1e-6
+  )
   plot <- plot_tdt_curve(fit, p = target, temps = temps)
   expect_equal(plot$data$lt, lt, tolerance = 1e-8)
   relative <- plot_tdt_curve(fit, temps = temps)

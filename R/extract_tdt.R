@@ -16,15 +16,25 @@
 #' frequentist estimate, not a posterior draw. `*_median` is the
 #' maximum-likelihood point estimate and `*_lower` / `*_upper` are bootstrap
 #' percentiles.
+#' For temperature-varying shape formulas, each absolute-threshold bootstrap
+#' draw is inverted over the observed temperature range. A draw without exactly
+#' one detected crossing is retained as `NA` with `.valid = FALSE`; counts by
+#' quantity and fitted group are returned in `meta$inversion_counts`, including
+#' requested and converged bootstrap refits. For temperature-varying shapes,
+#' percentile limits are withheld when fewer than 20 bootstrap inversions remain
+#' usable for a quantity and fitted group. Reported percentiles condition on
+#' successful crossings over the pooled fitted temperature range.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
 #' @param target_surv `"relative"` (curve midpoint, default), `"absolute"`
 #'   (50% survival), or a numeric survival level in `(0, 1)` for an LTx CTmax.
-#'   An absolute target must lie strictly between the fitted asymptotes for every
-#'   reported group; otherwise no finite crossing exists.
+#'   An absolute target must have one crossing inside the observed temperature
+#'   range for every fitted group. Constant or cell-mean shapes use the closed
+#'   form; temperature-varying shapes use a bounded inverse.
 #' @param lethal If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
-#'   temperature, `CTmax + z * log10(rate / 100)`, `rate` log-uniform over
-#'   `TC_rate_range`), using the lethal temperature at one hour.
+#'   temperature, using a one-hour anchor for constant shapes and a bounded
+#'   inverse at the equivalent duration for temperature-varying shapes. `rate`
+#'   is log-uniform over `TC_rate_range`.
 #' @param TC_rate_range Damage-rate floor range (percent of lethal dose per hour)
 #'   for `T_crit`. Default `c(0.1, 1)`.
 #' @param nboot Number of bootstrap replicates (default 1000; smaller is faster).
@@ -129,12 +139,16 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   }
 
   varying_shapes <- tls_bootstrap_varying_shapes(fit)
+  temperature_shapes <- tls_temperature_varying_shapes(
+    fit, allowed_vars = c("temp", "temp_c", "group", by_names)
+  )
   if (identical(mode, "absolute") && length(varying_shapes)) {
-    cli::cli_abort(c(
-      "Absolute-threshold or {.code T_crit} extraction is unavailable when {.val {varying_shapes}} has a varying fixed-effect shape design.",
-      i = "These transforms require shape parameters at an unknown target temperature.",
-      i = "Use constant shapes, or wait for bounded temperature-varying inversion support."
-    ))
+    if (length(setdiff(varying_shapes, temperature_shapes))) {
+      cli::cli_abort(c(
+        "Absolute-threshold extraction cannot invert shape predictors other than temperature.",
+        i = "Use shared/cell-mean shapes or formulas based only on {.code temp} / {.code temp_c}."
+      ))
+    }
   }
 
   if (identical(mode, "absolute")) {
@@ -153,6 +167,12 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     matched <- vapply(names(shape_designs), function(role) {
       X <- shape_designs[[role]]
       if (tls_is_constant_design(X)) return(TRUE)
+      rhs <- fit$shape_terms[[role]] %||% NULL
+      shape_vars <- if (is.null(rhs)) character() else
+        all.vars(tls_formula_rhs(rhs))
+      temp_curve <- role %in% temperature_shapes &&
+        all(shape_vars %in% c("temp", "temp_c", "group", by_names))
+      if (temp_curve) return(TRUE)
       grouped && identical(unname(X), unname(fit$tmb_inputs$data$X_CT)) &&
         same_rhs(fit$shape_terms[[role]], fixed_rhs)
     }, logical(1))
@@ -165,6 +185,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   }
 
   alpha <- (1 - level) / 2; qs <- c(alpha, 1 - alpha)
+  min_usable_inversions <- 20L
   boot <- tls_bootstrap_replicates(fit, nboot = nboot, seed = seed)
   R <- boot$replicates[boot$converged, , drop = FALSE]
   if (nrow(R) < 2L)
@@ -173,6 +194,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   # Grouped iff coefficients are level-tagged ("CTmax:lvl"); an ungrouped fit's
   # single "all"/intercept level is not surfaced as a group column.
   z_d <- z_s <- c_d <- c_s <- t_d <- t_s <- vector("list", nrow(ct_rows))
+  inversion_counts <- list()
   for (i in seq_len(nrow(ct_rows))) {
     g  <- ct_rows$group[i]; gl <- label_for(g)
     zi <- if (is.na(g)) 1L else match(g, z_rows$group)
@@ -184,35 +206,84 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
                         c("z_median", "z_lower", "z_upper"))
 
     if (identical(mode, "absolute")) {
-      shape_col <- function(name) {
-        if (name %in% colnames(R)) name else {
-          cell_name <- paste0(name, ":", g)
-          if (cell_name %in% colnames(R)) cell_name else
-            cli::cli_abort(c(
-              "Absolute-threshold extraction cannot match {.code {name}} to group {.val {g}}.",
-              i = "Use shared shapes or cell-mean shape formulas on the same group labels."
-            ))
+      if (length(temperature_shapes)) {
+        cell <- gl %||% list()
+        ct_v <- vapply(seq_len(nrow(R)), function(j) {
+          draw_fit <- tls_fit_with_boot_draw(fit, R[j, ])
+          if (is.null(draw_fit)) return(NA_real_)
+          tls_absolute_threshold_root(draw_fit, p, duration = fit$tref,
+                                      group = g, bounds = tls_observed_temp_bounds(fit),
+                                      cell = cell)
+        }, numeric(1))
+        ct_mle <- tls_absolute_threshold_root(
+          fit, p, duration = fit$tref, group = g,
+          bounds = tls_observed_temp_bounds(fit), cell = cell
+        )
+        if (!is.finite(ct_mle)) {
+          cli::cli_abort(c(
+            "The bounded scan did not find one fitted absolute-threshold crossing for group {.val {g}} inside the observed temperature range.",
+            i = "Check the target and temperature-varying shape fit."
+          ))
         }
+        valid_ct <- is.finite(ct_v)
+        inversion_counts[[length(inversion_counts) + 1L]] <- data.frame(
+          quantity = "CTmax", group = as.character(g),
+          n_requested = boot$nboot, n_converged = length(ct_v),
+          n_usable = sum(valid_ct),
+          n_unusable = sum(!valid_ct), stringsAsFactors = FALSE
+        )
+        if (any(!valid_ct)) {
+          cli::cli_warn(c(
+            "{sum(!valid_ct)} of {length(ct_v)} converged bootstrap refits had no single detected absolute-threshold crossing for group {.val {g}}.",
+            i = "Those draws are retained as {.code NA} and counted in {.field meta$inversion_counts}."
+          ))
+        }
+        if (sum(valid_ct) < min_usable_inversions) {
+          cli::cli_warn(c(
+            "Only {sum(valid_ct)} usable bootstrap inversions are available for CTmax group {.val {g}}.",
+            i = "At least {min_usable_inversions} are required for percentile limits; returning {.val NA} limits."
+          ))
+        }
+      } else {
+        shape_col <- function(name) {
+          if (name %in% colnames(R)) name else {
+            cell_name <- paste0(name, ":", g)
+            if (cell_name %in% colnames(R)) cell_name else
+              cli::cli_abort(c(
+                "Absolute-threshold extraction cannot match {.code {name}} to group {.val {g}}.",
+                i = "Use shared shapes or cell-mean shape formulas on the same group labels."
+              ))
+          }
+        }
+        low_col <- shape_col("low"); up_col <- shape_col("up"); k_col <- shape_col("k")
+        low_v <- R[, low_col]; up_v <- R[, up_col]; k_v <- R[, k_col]
+        low_mle <- est$estimate[est$parameter == low_col]
+        up_mle <- est$estimate[est$parameter == up_col]
+        k_mle <- est$estimate[est$parameter == k_col]
+        valid_target <- is.finite(low_v) & is.finite(up_v) & p > low_v & p < up_v
+        if (!all(valid_target) || !(p > low_mle && p < up_mle)) {
+          cli::cli_abort(c(
+            "The absolute {.arg target_surv} {.val {p}} is not attainable in the fitted curve or {sum(!valid_target)} bootstrap refits for group {.val {gl}}.",
+            i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
+          ))
+        }
+        ct_v   <- ctr_v   - z_v   * stats::qlogis((p - low_v)  / (up_v  - low_v))  / k_v
+        ct_mle <- ctr_mle - z_mle * stats::qlogis((p - low_mle) / (up_mle - low_mle)) / k_mle
       }
-      low_col <- shape_col("low"); up_col <- shape_col("up"); k_col <- shape_col("k")
-      low_v <- R[, low_col]; up_v <- R[, up_col]; k_v <- R[, k_col]
-      low_mle <- est$estimate[est$parameter == low_col]
-      up_mle <- est$estimate[est$parameter == up_col]
-      k_mle <- est$estimate[est$parameter == k_col]
-      valid_target <- is.finite(low_v) & is.finite(up_v) & p > low_v & p < up_v
-      if (!all(valid_target) || !(p > low_mle && p < up_mle)) {
-        cli::cli_abort(c(
-          "The absolute {.arg target_surv} {.val {p}} is not attainable in the fitted curve or {sum(!valid_target)} bootstrap refits for group {.val {gl}}.",
-          i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
-        ))
-      }
-      ct_v   <- ctr_v   - z_v   * stats::qlogis((p - low_v)  / (up_v  - low_v))  / k_v
-      ct_mle <- ctr_mle - z_mle * stats::qlogis((p - low_mle) / (up_mle - low_mle)) / k_mle
     } else {
       ct_v <- ctr_v; ct_mle <- ctr_mle
     }
-    c_d[[i]] <- mk_draws(gl, ct_v, "temp")
-    c_s[[i]] <- mk_summ(gl, ct_mle, stats::quantile(ct_v, qs, names = FALSE),
+    ct_valid <- is.finite(ct_v)
+    c_d[[i]] <- mk_draws(gl, ct_v, "temp",
+                         extra = if (identical(mode, "absolute") &&
+                                     length(temperature_shapes))
+                           list(.valid = ct_valid) else NULL)
+    ct_minimum <- if (identical(mode, "absolute") && length(temperature_shapes))
+      min_usable_inversions else 2L
+    ct_q <- if (sum(ct_valid) >= ct_minimum) {
+      stats::quantile(ct_v[ct_valid], qs, names = FALSE)
+    } else c(NA_real_, NA_real_)
+    c_s[[i]] <- mk_summ(gl, ct_mle, ct_q,
                         c("temp_median", "temp_lower", "temp_upper"))
 
     if (isTRUE(lethal)) {
@@ -231,7 +302,46 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
           draw_rate()
         })
       }
-      if (identical(mode, "absolute")) {
+      rate_mid <- sqrt(prod(TC_rate_range))
+      if (identical(mode, "absolute") && length(temperature_shapes)) {
+        cell <- gl %||% list()
+        tc_v <- vapply(seq_len(nrow(R)), function(j) {
+          draw_fit <- tls_fit_with_boot_draw(fit, R[j, ])
+          if (is.null(draw_fit)) return(NA_real_)
+          tls_absolute_threshold_root(draw_fit, p,
+            duration = 60 * 100 / rate[j], group = g,
+            bounds = tls_observed_temp_bounds(fit), cell = cell)
+        }, numeric(1))
+        tc_mle <- tls_absolute_threshold_root(
+          fit, p, duration = 60 * 100 / rate_mid, group = g,
+          bounds = tls_observed_temp_bounds(fit), cell = cell
+        )
+        if (!is.finite(tc_mle)) {
+          cli::cli_abort(c(
+            "The bounded scan did not find one fitted absolute T_crit crossing for group {.val {g}} inside the observed temperature range.",
+            i = "Check the target, rate range, and temperature-varying shape fit."
+          ))
+        }
+        valid_tc <- is.finite(tc_v)
+        inversion_counts[[length(inversion_counts) + 1L]] <- data.frame(
+          quantity = "T_crit", group = as.character(g),
+          n_requested = boot$nboot, n_converged = length(tc_v),
+          n_usable = sum(valid_tc),
+          n_unusable = sum(!valid_tc), stringsAsFactors = FALSE
+        )
+        if (any(!valid_tc)) {
+          cli::cli_warn(c(
+            "{sum(!valid_tc)} of {length(tc_v)} converged bootstrap refits had no single detected absolute T_crit crossing for group {.val {g}}.",
+            i = "Those draws are retained as {.code NA} and counted in {.field meta$inversion_counts}."
+          ))
+        }
+        if (sum(valid_tc) < min_usable_inversions) {
+          cli::cli_warn(c(
+            "Only {sum(valid_tc)} usable bootstrap inversions are available for T_crit group {.val {g}}.",
+            i = "At least {min_usable_inversions} are required for percentile limits; returning {.val NA} limits."
+          ))
+        }
+      } else if (identical(mode, "absolute")) {
         ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref) -
           z_v * stats::qlogis((p - low_v) / (up_v - low_v)) / k_v
         ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref) -
@@ -240,11 +350,22 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
         ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref)
         ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref)
       }
-      tc_v <- ctmax_1h + z_v * log10(rate / 100)
-      rate_mid <- sqrt(prod(TC_rate_range))
-      tc_mle <- ctmax_1h_mle + z_mle * log10(rate_mid / 100)
-      t_d[[i]] <- mk_draws(gl, tc_v, "temp", extra = list(log10_rate = log10(rate)))
-      t_s[[i]] <- mk_summ(gl, tc_mle, stats::quantile(tc_v, qs, names = FALSE),
+      if (!(identical(mode, "absolute") && length(temperature_shapes))) {
+        tc_v <- ctmax_1h + z_v * log10(rate / 100)
+        tc_mle <- ctmax_1h_mle + z_mle * log10(rate_mid / 100)
+      }
+      tc_valid <- is.finite(tc_v)
+      t_d[[i]] <- mk_draws(gl, tc_v, "temp", extra = c(
+        list(log10_rate = log10(rate)),
+        if (identical(mode, "absolute") && length(temperature_shapes))
+          list(.valid = tc_valid) else list()
+      ))
+      tc_minimum <- if (identical(mode, "absolute") &&
+                        length(temperature_shapes)) min_usable_inversions else 2L
+      tc_q <- if (sum(tc_valid) >= tc_minimum) {
+        stats::quantile(tc_v[tc_valid], qs, names = FALSE)
+      } else c(NA_real_, NA_real_)
+      t_s[[i]] <- mk_summ(gl, tc_mle, tc_q,
                           c("temp_median", "temp_lower", "temp_upper"))
     }
   }
@@ -258,9 +379,14 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
       target_surv = if (identical(mode, "relative")) "relative" else sprintf("p=%.3f", p),
       mode = mode, p = p, lethal = lethal, TC_rate_range = TC_rate_range,
       by = if (grouped) by_names else NULL,
-      nboot = nrow(R), level = level, tref = fit$tref,
+      nboot = nrow(R), nboot_requested = boot$nboot,
+      n_converged = nrow(R), level = level, tref = fit$tref,
       duration_unit = meta$duration_unit %||% NULL,
-      input_duration_unit = meta$input_duration_unit %||% NULL
+      input_duration_unit = meta$input_duration_unit %||% NULL,
+      inversion_counts = if (length(inversion_counts))
+        do.call(rbind, inversion_counts) else NULL,
+      n_unusable_inversions = if (length(inversion_counts))
+        sum(vapply(inversion_counts, function(x) x$n_unusable, numeric(1))) else 0L
     )
   )
   class(out) <- c("freq_tdt", "list")
@@ -270,11 +396,16 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
 #' @export
 print.freq_tdt <- function(x, ...) {
   unit <- x$meta$duration_unit %||% "time units"
-  cat(sprintf("<freq_tdt> %s threshold; %d bootstrap replicates; CTmax at tref = %g %s%s\n",
-              x$meta$target_surv, x$meta$nboot,
+  cat(sprintf("<freq_tdt> %s threshold; %d of %d bootstrap refits converged; CTmax at tref = %g %s%s\n",
+              x$meta$target_surv, x$meta$n_converged,
+              x$meta$nboot_requested,
               x$meta$tref, unit,
               if (isTRUE(x$meta$lethal)) "; T_crit included" else ""))
   cat("  $z, $CTmax", if (!is.null(x$T_crit)) ", $T_crit" else "", " (each $draws + $summary)\n", sep = "")
+  if (x$meta$n_unusable_inversions > 0L) {
+    cat(sprintf("  %d bootstrap threshold inversions were unusable; see $meta$inversion_counts\n",
+                x$meta$n_unusable_inversions))
+  }
   invisible(x)
 }
 

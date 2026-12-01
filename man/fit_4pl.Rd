@@ -21,7 +21,11 @@ fit_4pl(
   start = NULL,
   control = list(),
   trace = FALSE,
-  quiet = FALSE
+  quiet = FALSE,
+  ...,
+  fixed_low = NULL,
+  fixed_up = NULL,
+  fix_asymptotes = NULL
 )
 }
 \arguments{
@@ -48,9 +52,8 @@ in minutes. When \code{NULL} (the default), it is \code{60} minutes (one hour).
 \code{\link[=standardize_data]{standardize_data()}} converts the input duration to minutes; supply a
 numeric value such as \code{240} for a non-hour reference.}
 
-\item{bounds}{Asymptote range. Only \code{c(0, 1)} is currently accepted. Supply
-survival as a probability in \verb{[0, 1]} and let the model estimate \code{low} and
-\code{up} within that range; non-default bounds stop with an error.}
+\item{bounds}{Finite ordered range for estimated asymptotes, contained in
+\verb{[0, 1]}. Defaults to \code{c(0, 1)}.}
 
 \item{family}{\code{"beta_binomial"} (default for counts), \code{"binomial"}, or
 \code{"beta"}. \code{NULL} picks beta for a proportion response, else beta-binomial.}
@@ -59,6 +62,24 @@ survival as a probability in \verb{[0, 1]} and let the model estimate \code{low}
 (\code{"profile"}, \code{"wald"}, or \code{"bootstrap"}); stored in the object.}
 
 \item{start, control, trace, quiet}{Passed to the engine \code{\link[=fit_tls]{fit_tls()}}.}
+
+\item{...}{Recognized bayesTLS-only fitting arguments are rejected with
+guidance because freqTLS does not run Bayesian sampling. Use formulas for
+random-intercept structure and \code{start}, \code{control}, and \code{quiet} for the
+maximum-likelihood optimizer.}
+
+\item{fixed_low}{Optional exact value for the constant lower asymptote. It
+must lie in \code{bounds} and remain below the estimated upper band. This and
+the other asymptote controls are trailing named arguments, preserving the
+existing positional interface.}
+
+\item{fixed_up}{Optional exact value for the constant upper asymptote. It
+must lie in \code{bounds} and remain above the estimated lower band. Fix both to
+fit a two-parameter logistic curve.}
+
+\item{fix_asymptotes}{Bayesian-style asymptote pinning. \code{TRUE} fixes both
+to the padded edges of the disjoint bands; \code{"low"} or \code{"up"} fixes one,
+and a named numeric vector fixes selected values within their bands.}
 }
 \value{
 A \code{freq_tls} object: a list with \verb{$fit} (the engine fit), \verb{$data},
@@ -88,7 +109,7 @@ make both packages agree.
 
 Run \code{\link[=check_tls]{check_tls()}} before interpreting the fit. It gives a concrete recovery
 action for each data-adequacy warning; \code{vignette("profile-likelihood")}
-explains open profiles and the bootstrap fallback.
+explains open profiles and the fit-specific bootstrap / Wald fallback.
 }
 
 \examples{
@@ -101,6 +122,10 @@ fit <- fit_4pl(
   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE
 )
 coef(fit)
+fit_2pl <- fit_4pl(
+  dat, family = "binomial", t_ref = 60, fixed_low = 0, fixed_up = 1,
+  quiet = TRUE
+)
 }
 \seealso{
 \code{\link[=standardize_data]{standardize_data()}}, \code{\link[=make_4pl_formula]{make_4pl_formula()}}, \code{\link[=fit_tls]{fit_tls()}}, \code{\link[=check_tls]{check_tls()}}

@@ -75,6 +75,33 @@ test_that("grouped shape coordinates get profile and bootstrap intervals", {
   expect_true(is.finite(bl$conf.low) && is.finite(bl$conf.high))
 })
 
+test_that("profiled shape groups follow their own design order", {
+  d <- simulate_tls(
+    family = "binomial", group = c("B", "A"),
+    CTmax = c(35, 38), z = c(4, 4), low = c(0.02, 0.16),
+    temps = seq(30, 42, by = 2), times = c(1, 2, 4, 8, 16),
+    reps = 3, n = 40, tref = 1, seed = 812
+  )
+  d$group <- factor(d$group, levels = c("B", "A"))
+  d$site <- factor(ifelse(d$group == "B", "A", "B"), levels = c("A", "B"))
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ 0 + group, log_z ~ 0 + group, low ~ 0 + site),
+    data = d, family = "binomial", tref = 1, quiet = TRUE
+  ))
+
+  estimate_a <- fit$estimates$estimate[fit$estimates$parameter == "low:A"]
+  estimate_b <- fit$estimates$estimate[fit$estimates$parameter == "low:B"]
+  expect_length(estimate_a, 1L)
+  expect_length(estimate_b, 1L)
+  expect_gt(abs(estimate_a - estimate_b), 0.03)
+
+  ci_a <- suppressMessages(confint(
+    fit, "low:A", method = "profile", fallback = FALSE, npoints = 8L
+  ))
+  expect_equal(ci_a$estimate, estimate_a, tolerance = 1e-10)
+})
+
 test_that("a shape may be grouped while the others stay shared", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3), low = 0.02, up = 0.98,
@@ -87,4 +114,35 @@ test_that("a shape may be grouped while the others stay shared", {
     data = d, family = "binomial", tref = 1))
   expect_identical(fit$convergence$code, 0L)
   expect_true(all(c("k:A", "k:B") %in% fit$estimates$parameter))
+})
+
+test_that("direct profile rejects general shape regression coefficients", {
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, k = 6, seed = 912)
+  d$temp_c <- d$temp - mean(d$temp)
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ 1, log_z ~ 1, log_k ~ temp_c), data = d,
+    family = "binomial", tref = 1,
+    quiet = TRUE
+  ))
+  expect_error(profile(fit, "k:temp_c", npoints = 8L),
+               "Direct profiling is not supported")
+})
+
+test_that("direct profile accepts one-hot interaction shape cell means", {
+  d <- simulate_tls(
+    family = "binomial", group = c("A", "B"), CTmax = c(35, 38),
+    z = 4, low = c(0.02, 0.12), seed = 913
+  )
+  d$site <- factor(ifelse(seq_len(nrow(d)) %% 2L, "X", "Y"))
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ group, log_z ~ group, low ~ 0 + group:site),
+    data = d, family = "binomial", tref = 1, quiet = TRUE
+  ))
+  parameter <- "low:groupA:siteX"
+  expected <- fit$estimates$estimate[fit$estimates$parameter == parameter]
+  expect_length(expected, 1L)
+  profiled <- suppressMessages(profile(fit, parameter, npoints = 8L))
+  expect_equal(profiled$estimate, expected, tolerance = 1e-10)
 })

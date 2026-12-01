@@ -32,7 +32,8 @@
 #'   General `low`, `up`, and `k` coefficients and their Wald limits are both on
 #'   the fitted link scale. Covariate-model `z` rows are exponentiated
 #'   multipliers and are reported on the natural scale.
-#'   `interval_type` is `"wald"` or `"profile"`.
+#'   `interval_type` is `"wald"`, `"profile"`, `"fixed"` for exact fitted
+#'   asymptotes, or `"none"` when confidence intervals were not requested.
 #'
 #' @examples
 #' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
@@ -73,6 +74,17 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
     conf.high <- ci$conf.high[idx]
     # Per-row honesty: `up` falls back to Wald/delta even under method="profile".
     interval_type <- ci$method[idx]
+  }
+
+  if (isTRUE(conf.int)) {
+    fixed_value <- vapply(est$parameter, function(p) {
+      value <- tls_fixed_asymptote_value(fit, p)
+      if (is.null(value)) NA_real_ else value
+    }, numeric(1L))
+    fixed_rows <- is.finite(fixed_value)
+    conf.low[fixed_rows] <- fixed_value[fixed_rows]
+    conf.high[fixed_rows] <- fixed_value[fixed_rows]
+    interval_type[fixed_rows] <- "fixed"
   }
 
   tibble::tibble(
@@ -233,8 +245,26 @@ tls_wald_natural <- function(fit, conf.level) {
   conf.low <- rep(NA_real_, nrow(est))
   conf.high <- rep(NA_real_, nrow(est))
 
+  fixed_value <- vapply(est$parameter, function(p) {
+    value <- tls_fixed_asymptote_value(fit, p)
+    if (is.null(value)) NA_real_ else value
+  }, numeric(1L))
+  fixed_rows <- is.finite(fixed_value)
+  conf.low[fixed_rows] <- fixed_value[fixed_rows]
+  conf.high[fixed_rows] <- fixed_value[fixed_rows]
+
   sdr <- fit$sdreport
   if (is.null(sdr)) {
+    return(data.frame(
+      parameter = est$parameter, conf.low = conf.low, conf.high = conf.high,
+      stringsAsFactors = FALSE
+    ))
+  }
+
+  # A finite covariance approximation is not usable when the optimizer's
+  # Hessian failed the positive-definiteness check. Keep point estimates
+  # available, but withhold every Wald limit across extractors and summaries.
+  if (!isTRUE(fit$convergence$pdHess)) {
     return(data.frame(
       parameter = est$parameter, conf.low = conf.low, conf.high = conf.high,
       stringsAsFactors = FALSE
@@ -328,8 +358,18 @@ tls_wald_natural <- function(fit, conf.level) {
   # scale, exp() of log_sd_* +/- z * se, so the interval stays positive. The
   # profile / bootstrap paths are the RE-aware alternatives for the fixed effects;
   # the variance components themselves keep this log-scale Wald interval.
-  for (sg in list(c("sigma_CTmax", "log_sd_CT"), c("sigma_logz", "log_sd_logz"),
-                  c("sigma_low", "log_sd_low"), c("sigma_logk", "log_sd_logk"))) {
+  ct_blocks <- Filter(function(bk) identical(bk$param, "CTmax"), tls_re_blocks(fit))
+  for (bk in ct_blocks) {
+    sig_row <- which(est$parameter == bk$sigma_label)
+    sd_rows <- grep("^log_sd_CT", rownames(fixed))
+    if (length(sig_row) == 1L && length(sd_rows) >= bk$sd_idx) {
+      ls <- fixed[sd_rows[bk$sd_idx], ]
+      conf.low[sig_row] <- exp(ls["Estimate"] - zq * ls["Std. Error"])
+      conf.high[sig_row] <- exp(ls["Estimate"] + zq * ls["Std. Error"])
+    }
+  }
+  for (sg in list(c("sigma_logz", "log_sd_logz"), c("sigma_low", "log_sd_low"),
+                  c("sigma_logk", "log_sd_logk"))) {
     sig_row <- which(est$parameter == sg[1L])
     if (length(sig_row) == 1L) {
       rows <- which(rownames(fixed) == sg[2L])

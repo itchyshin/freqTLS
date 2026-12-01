@@ -48,9 +48,21 @@ print.profile_tls <- function(x, digits = 4, ...) {
     "{tls_fmt(ds$time_range[2], digits)}]"
   )
   if (identical(x$family$family, "beta")) {
-    cli::cli_text(
-      "      mean observed proportion {tls_fmt(ds$total_successes / ds$n_obs, digits)}"
-    )
+    if (ds$n_left_censored > 0L) {
+      if (ds$n_exact > 0L) {
+        cli::cli_text(
+          "      Exact-row mean proportion {tls_fmt(ds$mean_exact_proportion, digits)} from {ds$n_exact} rows; {ds$n_left_censored} left-censored rows"
+        )
+      } else {
+        cli::cli_text(
+          "      {ds$n_left_censored} left-censored rows; no exact-row mean proportion"
+        )
+      }
+    } else {
+      cli::cli_text(
+        "      mean observed proportion {tls_fmt(ds$total_successes / ds$n_obs, digits)}"
+      )
+    }
   } else {
     cli::cli_text(
       "      {ds$total_successes} survivor{?s} of {ds$total_trials} trial{?s}"
@@ -296,6 +308,7 @@ ranef.profile_tls <- function(object, ...) {
   sm <- summary(sdr, select = "random")
   parts <- lapply(blocks, function(bk) {
     rows <- which(rownames(sm) == bk$b_name)
+    rows <- rows[bk$b_idx]
     if (length(rows) != bk$spec$n) {
       cli::cli_abort("Internal: expected {bk$spec$n} {bk$term} random intercept{?s}, found {length(rows)}.")
     }

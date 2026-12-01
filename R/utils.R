@@ -97,7 +97,14 @@ tls_cellmean_labels <- function(X, data, by) {
       if (length(u) != 1L || is.na(u)) NA_character_ else u
     }, character(1))
     if (anyNA(vals)) return(NULL)
-    out[[nm]] <- vals
+    # Preserve fitted factor levels when a single cell is later rebuilt with
+    # model.matrix(); dropping unused levels would make valid crossed-cell
+    # predictions fail with a one-level contrasts error.
+    out[[nm]] <- if (is.factor(data[[nm]])) {
+      factor(vals, levels = levels(data[[nm]]), ordered = is.ordered(data[[nm]]))
+    } else {
+      vals
+    }
   }
   # Each fitted cell must be identified by one unique requested label tuple.
   # Otherwise a request such as `by = "group"` on group-by-site coefficients
@@ -137,32 +144,42 @@ tls_has_re <- function(fit) {
 #' @noRd
 tls_re_blocks <- function(fit) {
   blocks <- list()
-  if (!is.null(fit$re)) {
-    blocks[[length(blocks) + 1L]] <- list(
-      param = "CTmax", b_name = "b_CT", sd_name = "log_sd_CT",
-      sigma_report = "sigma_CT", sigma_label = "sigma_CTmax",
-      term = "CTmax", spec = fit$re
-    )
+  ct_terms <- fit$re_ct_terms %||% tls_re_terms(fit$re)
+  if (length(ct_terms)) {
+    offset <- 0L
+    for (j in seq_along(ct_terms)) {
+      spec <- ct_terms[[j]]
+      sigma_label <- if (length(ct_terms) == 1L) "sigma_CTmax" else
+        paste0("sigma_CTmax:", spec$group_var)
+      blocks[[length(blocks) + 1L]] <- list(
+        param = "CTmax", b_name = "b_CT", sd_name = "log_sd_CT",
+        sd_idx = j, b_idx = seq.int(offset + 1L, offset + spec$n),
+        sigma_report = "sigma_CT", sigma_label = sigma_label,
+        term = if (length(ct_terms) == 1L) "CTmax" else paste0("CTmax:", spec$group_var),
+        spec = spec
+      )
+      offset <- offset + spec$n
+    }
   }
   if (!is.null(fit$re_logz)) {
     blocks[[length(blocks) + 1L]] <- list(
       param = "log_z", b_name = "b_logz", sd_name = "log_sd_logz",
       sigma_report = "sigma_logz", sigma_label = "sigma_logz",
-      term = "log_z", spec = fit$re_logz
+      term = "log_z", spec = fit$re_logz, b_idx = seq_len(fit$re_logz$n), sd_idx = 1L
     )
   }
   if (!is.null(fit$re_low)) {
     blocks[[length(blocks) + 1L]] <- list(
       param = "low", b_name = "b_low", sd_name = "log_sd_low",
       sigma_report = "sigma_low", sigma_label = "sigma_low",
-      term = "low", spec = fit$re_low
+      term = "low", spec = fit$re_low, b_idx = seq_len(fit$re_low$n), sd_idx = 1L
     )
   }
   if (!is.null(fit$re_logk)) {
     blocks[[length(blocks) + 1L]] <- list(
       param = "log_k", b_name = "b_logk", sd_name = "log_sd_logk",
       sigma_report = "sigma_logk", sigma_label = "sigma_logk",
-      term = "log_k", spec = fit$re_logk
+      term = "log_k", spec = fit$re_logk, b_idx = seq_len(fit$re_logk$n), sd_idx = 1L
     )
   }
   blocks

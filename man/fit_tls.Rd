@@ -17,7 +17,12 @@ fit_tls(
   control = list(),
   trace = FALSE,
   quiet = FALSE,
-  data = NULL
+  data = NULL,
+  left_censored = NULL,
+  censor_limit = NULL,
+  bounds = c(0, 1),
+  fixed_low = NULL,
+  fixed_up = NULL
 )
 }
 \arguments{
@@ -75,6 +80,25 @@ Default \code{FALSE}.}
 \item{data}{Used only in the formula interface: the data frame the
 \code{\link[=tls_bf]{tls_bf()}} columns are resolved against. Ignored in the column interface
 (where the data frame is \code{x}).}
+
+\item{left_censored}{Optional non-missing logical vector marking Beta
+observations known only to lie below a detection limit. Supply it together
+with \code{censor_limit}; zero responses are never treated as censored
+automatically. On flagged rows \code{y} is a finite placeholder and the fit
+uses the probability below the limit.}
+
+\item{censor_limit}{Numeric scalar or one value per observation giving the
+explicit lower detection limit for \code{left_censored} Beta observations.
+Values must be finite and strictly between 0 and 1.}
+
+\item{bounds}{Finite ordered lower and upper limits for the asymptotes.
+Defaults to \code{c(0, 1)}.}
+
+\item{fixed_low}{Optional exact natural-scale value for the constant lower
+asymptote. It must stay below the estimated upper band.}
+
+\item{fixed_up}{Optional exact natural-scale value for the constant upper
+asymptote. It must stay above the estimated lower band. Fix both for a 2PL.}
 }
 \value{
 An object of class \code{c("profile_tls", "tls_fit")}: a list with the
@@ -122,8 +146,9 @@ make both packages agree.
 
 Run \code{\link[=check_tls]{check_tls()}} on the fitted object. Its help page maps every
 data-adequacy warning to a concrete design or analysis response.
-\code{vignette("profile-likelihood")} explains strict open profiles and the
-default bootstrap recovery attempt.
+\code{vignette("profile-likelihood")} explains open profiles and their method-
+specific fallbacks: bootstrap for fixed-effects fits and Wald for random-
+effects fits.
 }
 
 \examples{

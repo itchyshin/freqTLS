@@ -251,11 +251,11 @@ head(ranef(fit_re))
 The intercept is integrated out by a Laplace approximation; `sigma_CTmax` is its
 standard deviation and `ranef()` returns the per-colony BLUPs. The population
 `CTmax` interval is profiled under the random effect (`confint(fit_re, "CTmax")`,
-the default), which propagates the variance-component uncertainty that a Wald
-interval would understate. Single random intercepts are supported on `CTmax`,
-`log_z`, `low`, and `log_k`; see `vignette("random-effects")` for the full
-hierarchical workflow and the few-groups caveats (the variance components are
-biased low when fewer than about eight groups are sampled).
+the default), so uncertainty in the variance component is included. Independent
+random intercepts are supported on `CTmax`, `log_z`, `low`, and `log_k`, with
+multiple additive grouping terms on `CTmax`; see `vignette("random-effects")`
+for the hierarchical workflow. Interpret variance components and intervals
+cautiously with few groups; small-sample interval coverage is under evaluation.
 
 ## The core workflow at a glance
 
@@ -264,10 +264,11 @@ workflow used in `bayesTLS`, while keeping its own maximum-likelihood API. The
 map below shows the main freqTLS workflow and selected analogous roles, not a
 one-to-one map of current `bayesTLS` functions. `extract_tdt()` remains an
 optional compatibility-oriented bootstrap bundle; `tls()` is the primary
-quantity extractor in this package. The
-**"freqTLS extras"** box (gold, upper right) is the frequentist-only addition —
-Wald / profile / bootstrap intervals and the Confidence Eye — and the dashed
-**"trace & repair helpers — planned"** box is the one piece not yet ported.
+quantity extractor in this package. The **"freqTLS extras"** box (gold, upper
+right) is the frequentist-only addition: Wald, profile, and bootstrap intervals
+plus the Confidence Eye. The diagram's dashed panel marks user-supplied
+temperature traces and repair scenarios. `predict_heat_injury()` evaluates
+those scenarios, but freqTLS does not fit a heat-injury or repair sub-model.
 
 ```{r function-map, echo = FALSE, results = "asis"}
 # Inline the SVG rather than include_graphics() so the figure does not depend on
@@ -305,5 +306,5 @@ cat(
 
 Before interpreting any fitted model, run `check_tls(fit)`. The recovery guide in
 `?check_tls` maps each warning to the next design or analysis action; the profile
-article shows both the default bootstrap recovery attempt and the strict
-`fallback = FALSE` open-profile diagnostic.
+article explains bootstrap fallback for fixed-effects fits, Wald fallback for
+random-effects fits, and the strict `fallback = FALSE` open-profile diagnostic.

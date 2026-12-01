@@ -4,7 +4,7 @@
 \alias{derive_tcrit}
 \title{Derive the critical temperature at a damage-rate floor (T_crit)}
 \usage{
-derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL)
+derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
@@ -17,6 +17,9 @@ fit is grouped).}
 
 \item{target_surv}{One survival probability strictly between the fitted
 asymptotes. \code{NULL} (default) selects the relative midpoint.}
+
+\item{cell}{Optional named list of one-row predictor values for a general
+formula design whose CTmax cells combine source columns.}
 }
 \value{
 A numeric vector of critical temperatures (degrees C), one per \code{rate}.
@@ -31,7 +34,10 @@ survival threshold at one hour, then applies the rate floor:
 z\,\mathrm{qlogis}((target\_surv-low)/(up-low))/k +
 z\log_{10}(rate/100).}
 At \code{rate = 100}, the result is the one-hour temperature at \code{target_surv}.
-Lower rates place \code{T_crit} below that one-hour threshold.
+Lower rates place \code{T_crit} below that one-hour threshold for constant shapes.
+For temperature-varying shapes, freqTLS instead solves for a unique crossing
+at the equivalent exposure \code{60 * 100 / rate} minutes inside the observed
+temperature range.
 It is the temperature cutoff that a heat-injury accumulation model treats as
 negligible damage.
 }
@@ -50,8 +56,8 @@ Apply the delta method to the joint covariance matrix of every parameter in
 the selected expression; separate marginal confidence intervals do not
 combine into a valid interval for \code{T_crit}.
 Relative \code{T_crit} remains defined for temperature-varying shapes because the
-midpoint correction is zero. An explicit absolute target is rejected for a
-temperature-varying shape because its inverse requires a bounded root search.
+midpoint correction is zero. An explicit absolute target uses a bounded root
+search and errors when the observed range does not contain exactly one crossing.
 For a random-effects fit this is a population-level derived quantity; it does
 not add a group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
 

@@ -93,6 +93,30 @@ test_that("tidy_parameters returns the documented eight-column contract", {
   expect_true(all(is.na(tp0$conf.high)))
 })
 
+test_that("tidy_parameters withholds Wald intervals for an invalid Hessian", {
+  fit <- fit_one()
+  fit$convergence$code <- 0L
+  fit$convergence$pdHess <- FALSE
+
+  out <- tidy_parameters(fit, method = "wald")
+  expect_true(all(is.finite(out$estimate)))
+  expect_true(all(is.na(out$conf.low)))
+  expect_true(all(is.na(out$conf.high)))
+
+  public_extractors <- list(
+    get_ctmax(fit, method = "wald"),
+    get_z(fit, method = "wald"),
+    get_shape(fit, method = "wald")
+  )
+  expect_true(all(vapply(public_extractors, function(x) {
+    all(is.na(x$conf.low)) && all(is.na(x$conf.high))
+  }, logical(1))))
+
+  table <- tdt_parameter_table(fit, method = "wald")
+  expect_true(all(is.na(table$lower)))
+  expect_true(all(is.na(table$upper)))
+})
+
 test_that("get_ctmax, get_z, and get_shape subset the tidy table", {
   fit <- fit_one(family = "beta_binomial", phi = 30)
   expect_identical(get_ctmax(fit)$parameter, "CTmax")

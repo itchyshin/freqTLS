@@ -1,21 +1,68 @@
-# freqTLS 0.2.0
+# freqTLS 0.2.0 candidate (not yet released)
+
+## Compatibility and paper-model follow-up
+
+* Accept legacy `tls(mode, p)` threshold aliases, quantity vectors including
+  `tcrit` (with explicit `lethal = TRUE`), and report recognized bayesTLS
+  tuning arguments that freqTLS cannot honor.
+
+* Support an explicit left-censored observation mechanism for the Beta family.
+  Supply both a censor flag and an assay detection limit; zero values are not
+  automatically censored. The pinned Snow-gum comparator remains an ordinary
+  Beta fit and is not treated as evidence for a detection limit.
+* Support multiple additive independent random intercepts on `CTmax`, with a
+  separate variance per grouping factor. The crossed plant/day implementation
+  is tested on synthetic data; the Snow-gum comparator remains plant-only.
+* Allow custom ordered asymptote bounds and fixed natural-scale values for
+  `low` and `up`, including the exact fixed-asymptote 2PL. The default 4PL
+  bounds and estimated asymptotes remain unchanged.
+* Add `get_tls_est()` for `tls()` summaries and paired parametric-bootstrap
+  refits. Draw-level values are returned only when a bootstrap path was used
+  and are labeled as frequentist estimates.
+* Add `bayesTLS`-style aliases to deterministic heat-injury prediction for
+  relative/absolute targets, `T_c`, trace time units, repair parameters, and
+  irreversible mortality. Fits use minutes; an explicit trace unit converts to
+  minutes, while the default expects minute-valued trace time. Bayesian repair rates convert from
+  doses per hour to doses per minute.
+* Extend `plot_tdt_curve()` with target labels, linear/log/both panels, and an
+  optional fixed colour while preserving its existing log-scale default.
+* Invert absolute survival thresholds for temperature-varying shape formulas
+  over the observed temperature range. Bootstrap draws with no single detected crossing
+  remain as `NA` and are counted in `extract_tdt()` metadata; percentile limits
+  for these inversions are withheld unless at least 20 usable draws remain per
+  fitted group.
+* Match independent shape profiles to each shape formula's own factor order and
+  route general continuous shape coefficients to link-scale Wald intervals;
+  direct response-scale profiles for those coefficients now error clearly.
+  Exact fixed asymptotes retain exact limits and are labeled as fixed.
+* Require exact Beta responses to respect declared detection limits, use censor
+  bounds in data-adequacy checks, and reserve the binomial-limit warning for
+  beta-binomial fits.
+* Validate `tls()` interval methods before choosing relative, absolute, or
+  lethal extraction paths; correct profile-fallback and 0.2.0 capability
+  descriptions across the help, vignettes, README, and design notes.
+
+## Correctness fixes from the initial 0.2.0 candidate
 
 * Corrected the beta-binomial normalizing term to use the same floored shapes as the rest of the likelihood, and surface a non-positive-definite Hessian through `check_tls()` and `tls()`.
 * Reject missing formula predictors in R before `model.matrix()` can drop rows, including the issue #67 failure path.
 * Require an explicit `duration_unit` in `standardize_data()`. Standardized durations and reference times use minutes; `fit_4pl()` converts legacy standardized data with a recorded non-minute unit and informs the user.
-* Define `T_crit` at the one-hour reference and allow an explicit `target_surv` in `derive_tcrit()`. Evaluate temperature-varying shapes row by row in lethal-time and heat-injury predictions; reject unsupported absolute `derive_ctmax()` inversions for bent curves.
+* Define `T_crit` at the one-hour reference and allow an explicit `target_surv` in `derive_tcrit()`. Evaluate temperature-varying shapes row by row in lethal-time and heat-injury predictions. `derive_ctmax()` remains a straight-curve inverse; `extract_tdt()` also supports absolute-threshold extraction with temperature-varying shapes using a bounded search over observed temperatures.
 * Keep covariate shape coefficients and their Wald limits on the link scale, preserve response-scale summaries for constant or cell-mean shapes, and identify exponentiated `z` coefficients as natural-scale multipliers.
 * Evaluate extrapolation diagnostics from the CTmax design matrix so contrast-coded interaction coefficients are not mistaken for fitted cell values.
 * Preserve separate shape predictors in new-data predictions, reject ambiguous absolute-threshold extraction and mislabeled group summaries, and label the displayed estimate scale in `tidy_parameters()`.
 * Give `tls()` results a dedicated `freq_tls_summary` print method and include the effective `low`, `up`, and `k` formulas in `fit_4pl()` output.
 * Keep the default constant-shape model for matched comparisons.
-
+* Validate `proportion_eps` as one finite number in `(0, 0.5)` before clamping
+  continuous proportions. Convert mortality proportions by rounding survivors
+  directly, matching the pinned bayesTLS rule at half-integer ties; the
+  R-SHRIMP reconstruction retains its observed 0–11 deaths (738 total).
 # freqTLS 0.1.0 (experimental release candidate)
 
 * Updated citation to the bayesTLS framework preprint. Publications should now
-  cite the paper freqTLS implements — Noble DWA, Arnold PA, Nakagawa S & Pottier P
+  cite the paper freqTLS implements: Noble DWA, Arnold PA, Nakagawa S & Pottier P
   (2026), *A flexible modelling framework for estimating thermal tolerance and
-  sensitivity*, bioRxiv, doi:10.64898/2026.07.16.738378 — rather than a separate
+  sensitivity*, bioRxiv, doi:10.64898/2026.07.16.738378, rather than a separate
   freqTLS R-package self-citation. Shinichi Nakagawa is now credited as a
   co-author of that framework across `DESCRIPTION`, the package documentation,
   and `inst/CITATION`.
@@ -74,28 +121,28 @@ fits the four-parameter logistic thermal-load-sensitivity (thermal death-time)
 model by maximum likelihood via TMB, parameterised directly in CTmax and thermal
 sensitivity (z). Under the matched relative-threshold, constant-shape
 configuration, it targets the same fitted curve as `bayesTLS`; uncertainty is
-reported through a frequentist trio — Wald (delta), profile-likelihood, and
-bootstrap — instead of a posterior. Forked from **profileTLS** (commit
+reported through three frequentist methods: Wald (delta), profile-likelihood,
+and bootstrap, instead of a posterior. Forked from **profileTLS** (commit
 `6f963a9`, v0.3.3), which it supersedes.
 
 ## bayesTLS-analogue API (historical 0.1 surface)
 
-* `standardize_data()` — the shared raw-data entry point for count or
+* `standardize_data()`: the shared raw-data entry point for count or
   continuous-proportion responses (adopted from bayesTLS).
-* `fit_4pl()` + `make_4pl_formula()` — the direct CTmax/z formula interface
+* `fit_4pl()` + `make_4pl_formula()`: the direct CTmax/z formula interface
   (`ctmax`/`z`/`up`/`low`/`k`/`by`, plus `threshold`, `t_ref`, `bounds`,
   `family`), fitted by maximum likelihood through the TMB engine; returns a
   `freq_tls` workflow object.
-* `tls()` / `tls_z()` / `tls_ctmax()` / `tls_tcrit()` — z, CTmax, and T_crit with
+* `tls()` / `tls_z()` / `tls_ctmax()` / `tls_tcrit()`: z, CTmax, and T_crit with
   confidence intervals at the relative midpoint, the absolute (LT50) threshold,
   or any LTx.
-* `extract_tdt()` with `get_z_*` / `get_ctmax_*` / `get_tcrit_*` accessors — the
+* `extract_tdt()` with `get_z_*` / `get_ctmax_*` / `get_tcrit_*` accessors: the
   nested z / CTmax / T_crit structure, with parametric-bootstrap replicates as
   the frequentist analogue of posterior draws.
-* `predict_survival_curves()` — the fitted survival surface with bootstrap bands.
-* `diagnose_tdt_fit()` and `tdt_parameter_table()` — convergence diagnostics
+* `predict_survival_curves()`: the fitted survival surface with bootstrap bands.
+* `diagnose_tdt_fit()` and `tdt_parameter_table()`: convergence diagnostics
   (optimiser/Hessian/gradient) and the 4PL parameter table.
-* `two_stage` (`ts_stage1()` / `ts_stage2()` / `ts_ci()` / `ts_curve()`) — the
+* `two_stage` (`ts_stage1()` / `ts_stage2()` / `ts_ci()` / `ts_curve()`): the
   classical two-stage comparator, reporting both normal and small-sample t
   intervals.
 * The plots (`plot_confidence_eye()`, `plot_survival_curves()`, `plot_tdt_curve()`,
@@ -122,7 +169,7 @@ bootstrap — instead of a posterior. Forked from **profileTLS** (commit
 * `confint()`, `summary()`, `ranef()`, and `coef()`/`logLik()`/`vcov()`/`nobs()`,
   the heat-injury functions (`predict_heat_injury()` / `plot_heat_injury()` /
   `heat_injury_envelope()`), and `check_tls()` all accept the `freq_tls` workflow
-  object — this listed post-fit surface works on the `fit_4pl()` result.
+  object. This listed post-fit surface works on the `fit_4pl()` result.
 * `fit_4pl(by = "g")` now labels groups by the bare factor levels
   (`CTmax:young_embryos`), identical to the column interface, end to end.
 

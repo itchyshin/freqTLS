@@ -212,6 +212,21 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
   ng <- length(levels_g)
   n_row <- nrow(newdata)
   shape_vars <- unique(unlist(lapply(fit$shape_terms %||% list(), all.vars)))
+  X_CT_fit <- fit$tmb_inputs$data$X_CT
+  X_logz_fit <- fit$tmb_inputs$data$X_logz
+  general_fixed <- ncol(X_CT_fit) > 1L && is.null(fit$diag_data$group)
+  if (!general_fixed && "group" %in% shape_vars && "group" %in% names(newdata) &&
+      length(fit$group_levels) > 1L) {
+    group_value <- as.character(newdata$group)
+    unknown <- setdiff(unique(group_value), fit$group_levels)
+    if (length(unknown)) {
+      cli::cli_abort(c(
+        "Prediction {.code newdata$group} has levels absent from the fit: {.val {unknown}}.",
+        i = "Use one of the fitted levels: {.val {fit$group_levels}}."
+      ))
+    }
+    newdata$group <- factor(group_value, levels = fit$group_levels)
+  }
   if ("temp_c" %in% shape_vars && !"temp_c" %in% names(newdata)) {
     center <- fit$prediction_meta$temp_center %||% NULL
     if (!"temp" %in% names(newdata) || is.null(center) || !is.finite(center)) {
@@ -222,10 +237,6 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
     }
     newdata$temp_c <- as.numeric(newdata$temp) - center
   }
-  X_CT_fit <- fit$tmb_inputs$data$X_CT
-  X_logz_fit <- fit$tmb_inputs$data$X_logz
-  general_fixed <- ncol(X_CT_fit) > 1L && is.null(fit$diag_data$group)
-
   # Per-row group index: 1 for an ungrouped fit, else resolved and validated
   # from newdata$group.
   if (ng == 1L || general_fixed) {
@@ -637,6 +648,124 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
   10^log_dur
 }
 
+#' Find a single threshold crossing inside explicit temperature bounds
+#'
+#' A varying shape can make the temperature response non-linear. Search a fixed
+#' grid first; a missing or multiple detected crossing is reported as unusable.
+#' Crossings closer than the grid spacing may not be distinguished.
+#' @keywords internal
+#' @noRd
+tls_bounded_root <- function(fn, target = 0, bounds, grid_n = 201L) {
+  if (!is.numeric(bounds) || length(bounds) != 2L || any(!is.finite(bounds)) ||
+      bounds[1L] >= bounds[2L] || length(grid_n) != 1L || grid_n < 3L) {
+    return(NA_real_)
+  }
+  grid <- seq(bounds[1L], bounds[2L], length.out = as.integer(grid_n))
+  vals <- vapply(grid, function(x) fn(x) - target, numeric(1))
+  if (any(!is.finite(vals))) return(NA_real_)
+  exact <- which(vals == 0)
+  crossings <- which(vals[-length(vals)] * vals[-1L] < 0)
+  if (length(exact) + length(crossings) != 1L) return(NA_real_)
+  if (length(exact)) return(grid[exact])
+  i <- crossings[1L]
+  tryCatch(
+    stats::uniroot(function(x) fn(x) - target,
+                   interval = grid[c(i, i + 1L)], tol = 1e-10)$root,
+    error = function(e) NA_real_
+  )
+}
+
+tls_observed_temp_bounds <- function(fit) {
+  fit$data_summary$temp_range %||% fit$diag_data$temp_range %||% NULL
+}
+
+tls_absolute_threshold_root <- function(fit, target, duration, group = NULL,
+                                         bounds = tls_observed_temp_bounds(fit),
+                                         cell = list()) {
+  cell <- tls_validate_derived_cell(cell)
+  value <- function(temp) {
+    nd <- as.data.frame(c(list(temp = temp), cell), stringsAsFactors = FALSE)
+    if (!is.null(group) && is.null(cell$group)) {
+      nd$group <- as.character(group)
+    }
+    pars <- tls_predict_pars(fit, nd)
+    mid <- log10(fit$tref) - (temp - pars$CTmax) / pars$z
+    pars$low + (pars$up - pars$low) *
+      stats::plogis(-pars$k * (log10(duration) - mid))
+  }
+  tls_bounded_root(value, target = target, bounds = bounds)
+}
+
+tls_validate_derived_cell <- function(cell) {
+  if (is.null(cell)) return(list())
+  if (is.data.frame(cell)) {
+    if (nrow(cell) != 1L) {
+      cli::cli_abort("{.arg cell} must have exactly one row of fitted predictor values.")
+    }
+    cell <- as.list(cell[1L, , drop = FALSE])
+  }
+  if (is.list(cell) && !length(cell)) return(list())
+  if (!is.list(cell) || is.null(names(cell)) ||
+      anyNA(names(cell)) || any(!nzchar(names(cell))) || anyDuplicated(names(cell)) ||
+      any(lengths(cell) != 1L) || any(vapply(cell, anyNA, logical(1)))) {
+    cli::cli_abort(c(
+      "{.arg cell} must be {.code NULL} or a named list of single predictor values.",
+      i = "For a crossed CTmax design, supply every source column needed by the fitted CTmax and shape formulas, using factor values with their fitted levels when appropriate."
+    ))
+  }
+  cell
+}
+
+tls_temperature_varying_shapes <- function(
+    fit, allowed_vars = c("temp", "temp_c", "group")) {
+  varying <- tls_bootstrap_varying_shapes(fit)
+  varying[vapply(varying, function(role) {
+    rhs <- fit$shape_terms[[role]] %||% NULL
+    if (is.null(rhs)) return(FALSE)
+    vars <- all.vars(tls_formula_rhs(rhs))
+    any(vars %in% c("temp", "temp_c")) &&
+      all(vars %in% allowed_vars)
+  }, logical(1))]
+}
+
+tls_validate_derived_group <- function(fit, group) {
+  if (is.null(group)) return(NULL)
+  if (!isTRUE(fit$data_summary$grouped)) {
+    cli::cli_abort("{.arg group} is only available for a grouped fit.")
+  }
+  group <- as.character(group)
+  if (length(group) != 1L || is.na(group) || !nzchar(group)) {
+    cli::cli_abort("{.arg group} must be one non-missing fitted group level.")
+  }
+  if (!group %in% fit$group_levels) {
+    cli::cli_abort(c(
+      "{.arg group} must be one fitted group level.",
+      i = "Fitted levels: {.val {fit$group_levels}}."
+    ))
+  }
+  group
+}
+
+tls_fit_with_boot_draw <- function(fit, draw) {
+  out <- fit
+  at <- match(out$estimates$parameter, names(draw))
+  if (anyNA(at)) return(NULL)
+  out$estimates$estimate <- as.numeric(draw[at])
+  for (spec in list(
+    list(role = "low", beta = "beta_low", natural = "low", X = fit$tmb_inputs$data$X_low),
+    list(role = "up", beta = "beta_up", natural = "up", X = fit$tmb_inputs$data$X_up),
+    list(role = "log_k", beta = "beta_logk", natural = "k", X = fit$tmb_inputs$data$X_logk)
+  )) {
+    if (tls_is_constant_design(spec$X) || tls_is_onehot(spec$X)) next
+    labels <- paste0(spec$natural, ":", colnames(spec$X))
+    ix <- which(names(out$par) == spec$beta)
+    vals <- draw[labels]
+    if (length(ix) != length(vals) || any(!is.finite(vals))) return(NULL)
+    out$par[ix] <- vals
+  }
+  out
+}
+
 #' Derive the temperature giving a target survival at a fixed exposure
 #'
 #' `derive_ctmax()` inverts the fitted 4PL for **temperature**: it returns the
@@ -647,6 +776,10 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
 #' threshold critical temperature (the analogue of the `bayesTLS`
 #' `extract_tdt()` absolute mode), with the asymmetry correction
 #' `qlogis((surv - low) / (up - low)) / k` built in.
+#' If a shape varies with temperature, `derive_ctmax()` instead uses a 201-point
+#' bounded scan and refines one detected crossing inside `temp_bounds` (the
+#' observed range by default). Crossings closer than the scan spacing may not be
+#' distinguished.
 #'
 #' @details
 #' Solving `surv = low + (up - low) * plogis(-k (log10(duration) - mid))` with
@@ -654,6 +787,8 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
 #' \deqn{temp = CTmax - z\Big(\log_{10} duration - \log_{10} t_{ref} +
 #'   \mathrm{qlogis}\!\big(\tfrac{surv - low}{up - low}\big) / k\Big).}
 #' The target `surv` must lie strictly between `low` and `up`.
+#' A temperature-varying shape uses bounded numerical inversion and requires
+#' one crossing detected by the fixed grid inside the search interval.
 #' For a random-effects fit this is a population-level derived quantity; it does
 #' not add a group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
@@ -663,6 +798,15 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
 #' @param duration Exposure duration(s) (native time unit; strictly positive).
 #'   Defaults to the fit's `tref`.
 #' @param group Optional single group level (grouped fits only).
+#' @param cell Optional named list of one-row predictor values for a general
+#'   formula design. Use this when CTmax cells combine predictors and a shape
+#'   formula uses one of the source columns, for example
+#'   `cell = list(group = factor("A", levels = c("A", "B")),
+#'   site = factor("north", levels = c("north", "south")))` for
+#'   `CTmax ~ group:site`.
+#' @param temp_bounds Optional finite increasing temperature bounds for the
+#'   numerical inverse used when a fitted shape depends on temperature. The
+#'   default is the fitted data's observed temperature range.
 #' @return A numeric vector of temperatures (degrees C), one per `duration`.
 #' @examples
 #' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
@@ -671,11 +815,14 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
 #' derive_ctmax(fit)                                  # ~ CTmax (relative, at tref)
 #' derive_ctmax(fit, surv = 0.5, duration = c(1, 4))  # absolute 50% survival
 #' @export
-derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
+derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
+                         temp_bounds = NULL, cell = NULL) {
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
+  group <- tls_validate_derived_group(object, group)
+  cell <- tls_validate_derived_cell(cell)
   if (is.null(duration)) duration <- object$tref
   if (!is.numeric(duration) || length(duration) == 0L) {
     cli::cli_abort("{.arg duration} must be a non-empty numeric vector.")
@@ -684,14 +831,42 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
     cli::cli_abort("{.arg duration} must be strictly positive (it is log10-transformed).")
   }
   absolute_target <- !is.null(surv)
-  if (absolute_target && length(tls_bootstrap_varying_shapes(object))) {
-    cli::cli_abort(c(
-      "Absolute-threshold {.fn derive_ctmax} is unavailable with temperature-varying shape formulas.",
-      i = "The inverse depends on the asymptote and steepness at the requested temperature; use {.fn derive_lt} for a fixed-temperature quantity."
-    ))
+  varying_shapes <- tls_bootstrap_varying_shapes(object)
+  temperature_shapes <- tls_temperature_varying_shapes(object)
+  if (absolute_target && length(varying_shapes)) {
+    if (length(setdiff(varying_shapes, temperature_shapes))) {
+      cli::cli_abort(c(
+        "Absolute-threshold {.fn derive_ctmax} cannot invert non-temperature shape predictors without their values.",
+        i = "Use a shape formula based on {.code temp} or {.code temp_c}, or supply a model with shared shapes."
+      ))
+    }
+    bounds <- temp_bounds %||% tls_observed_temp_bounds(object)
+    if (!is.numeric(bounds) || length(bounds) != 2L || any(!is.finite(bounds)) ||
+        bounds[1L] >= bounds[2L]) {
+      cli::cli_abort("For a temperature-varying shape, {.arg temp_bounds} must contain two finite increasing temperatures.")
+    }
+    if (!is.numeric(surv) || length(surv) != 1L || !is.finite(surv) ||
+        surv <= 0 || surv >= 1) {
+      cli::cli_abort("With a temperature-varying shape, {.arg surv} must be one finite probability in (0, 1).")
+    }
+    if (any(!is.finite(duration)) || any(duration <= 0)) {
+      cli::cli_abort("{.arg duration} must contain finite, strictly positive values.")
+    }
+    return(vapply(duration, function(d) {
+      root <- tls_absolute_threshold_root(object, surv, d, group = group,
+                                          bounds = bounds, cell = cell)
+      if (!is.finite(root)) {
+        cli::cli_abort(c(
+          "The bounded scan did not find one absolute survival crossing inside {.arg temp_bounds}.",
+          i = "Use bounds that contain one detected crossing or fit a monotone temperature response."
+        ))
+      }
+      root
+    }, numeric(1)))
   }
   if (!absolute_target) {
-    nd <- data.frame(temp = rep(NA_real_, length(duration)))
+    nd <- as.data.frame(c(list(temp = rep(NA_real_, length(duration))), cell),
+                        stringsAsFactors = FALSE)
     if (!is.null(group)) {
       group <- as.character(group)
       if (length(group) != 1L) cli::cli_abort("{.arg group} must be a single group level.")
@@ -704,7 +879,8 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 
   # Resolve per-row CTmax/z and the group's shape via the same resolver
   # predict()/derive_lt() use.
-  nd <- data.frame(temp = rep(NA_real_, length(duration)))
+  nd <- as.data.frame(c(list(temp = rep(NA_real_, length(duration))), cell),
+                      stringsAsFactors = FALSE)
   if (!is.null(group)) {
     group <- as.character(group)
     if (length(group) != 1L) cli::cli_abort("{.arg group} must be a single group level.")
@@ -740,7 +916,10 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #' z\,\mathrm{qlogis}((target\_surv-low)/(up-low))/k +
 #' z\log_{10}(rate/100).}
 #' At `rate = 100`, the result is the one-hour temperature at `target_surv`.
-#' Lower rates place `T_crit` below that one-hour threshold.
+#' Lower rates place `T_crit` below that one-hour threshold for constant shapes.
+#' For temperature-varying shapes, freqTLS instead solves for a unique crossing
+#' at the equivalent exposure `60 * 100 / rate` minutes inside the observed
+#' temperature range.
 #' It is the temperature cutoff that a heat-injury accumulation model treats as
 #' negligible damage.
 #'
@@ -759,8 +938,8 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #' the selected expression; separate marginal confidence intervals do not
 #' combine into a valid interval for `T_crit`.
 #' Relative `T_crit` remains defined for temperature-varying shapes because the
-#' midpoint correction is zero. An explicit absolute target is rejected for a
-#' temperature-varying shape because its inverse requires a bounded root search.
+#' midpoint correction is zero. An explicit absolute target uses a bounded root
+#' search and errors when the observed range does not contain exactly one crossing.
 #' For a random-effects fit this is a population-level derived quantity; it does
 #' not add a group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
@@ -775,6 +954,8 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #'   fit is grouped).
 #' @param target_surv One survival probability strictly between the fitted
 #'   asymptotes. `NULL` (default) selects the relative midpoint.
+#' @param cell Optional named list of one-row predictor values for a general
+#'   formula design whose CTmax cells combine source columns.
 #' @return A numeric vector of critical temperatures (degrees C), one per `rate`.
 #' @seealso [derive_ctmax()] for the absolute-threshold critical temperature.
 #' @examples
@@ -783,19 +964,17 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL) {
 #'                family = "binomial", tref = 60)
 #' derive_tcrit(fit, rate = c(0.1, 1)) # lower thermal thresholds
 #' @export
-derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL) {
+derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL,
+                         cell = NULL) {
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
   varying_shapes <- tls_bootstrap_varying_shapes(object)
+  temperature_shapes <- tls_temperature_varying_shapes(object)
+  group <- tls_validate_derived_group(object, group)
+  cell <- tls_validate_derived_cell(cell)
   absolute_target <- !is.null(target_surv)
-  if (absolute_target && length(varying_shapes)) {
-    cli::cli_abort(c(
-      "{.fn derive_tcrit} requires a straight temperature response, but {.val {varying_shapes}} varies with temperature.",
-      i = "Use constant or cell-mean shapes; bounded inversion for temperature-varying shapes is planned separately."
-    ))
-  }
   if (!is.numeric(rate) || length(rate) == 0L || anyNA(rate) ||
       any(!is.finite(rate)) || any(rate <= 0)) {
     cli::cli_abort(c(
@@ -804,9 +983,39 @@ derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL) {
     ))
   }
 
+  if (absolute_target && length(varying_shapes)) {
+    if (length(setdiff(varying_shapes, temperature_shapes))) {
+      cli::cli_abort(c(
+        "Absolute {.code T_crit} cannot invert shape predictors other than temperature.",
+        i = "Use constant/cell-mean shapes or temperature-only shape formulas."
+      ))
+    }
+    if (!is.numeric(target_surv) || length(target_surv) != 1L ||
+        !is.finite(target_surv) || target_surv <= 0 || target_surv >= 1) {
+      cli::cli_abort("{.arg target_surv} must be one finite probability in (0, 1).")
+    }
+    cli::cli_inform(
+      "{.code T_crit} assumes a lethal endpoint; for sublethal data its steeper {.code z} makes it implausibly low."
+    )
+    bounds <- tls_observed_temp_bounds(object)
+    out <- vapply(rate, function(r) {
+      tls_absolute_threshold_root(
+        object, target_surv, duration = 60 * 100 / r, group = group,
+        bounds = bounds, cell = cell
+      )
+    }, numeric(1))
+    if (any(!is.finite(out))) {
+      cli::cli_abort(c(
+        "The bounded scan did not find one absolute {.code T_crit} crossing inside the observed temperature range for every {.arg rate}.",
+        i = "Check the fitted shape and threshold, or use {.code target_surv = NULL} for the relative midpoint."
+      ))
+    }
+    return(out)
+  }
+
   # Resolve CTmax and z for the requested group via the same resolver predict()
   # and derive_ctmax() use; one row is enough since T_crit varies only with rate.
-  nd <- data.frame(temp = NA_real_)
+  nd <- as.data.frame(c(list(temp = NA_real_), cell), stringsAsFactors = FALSE)
   if (!is.null(group)) {
     group <- as.character(group)
     if (length(group) != 1L) cli::cli_abort("{.arg group} must be a single group level.")

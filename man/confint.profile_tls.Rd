@@ -36,10 +36,12 @@ for \code{method = "wald"} and \code{method = "bootstrap"}.}
 
 \item{trace}{Logical; print inner-optimisation progress (profile/bootstrap).}
 
-\item{fallback}{Logical; when \code{method = "profile"} (the default), fall back to
-the parametric bootstrap for any parameter whose profile does not close, and
-for all parameters when the fit's Hessian is not positive definite
-(\code{pdHess = FALSE}). Default \code{TRUE}.}
+\item{fallback}{Logical; when \code{method = "profile"} (the default), use the
+parametric bootstrap for fixed-effect targets whose profile does not close
+or when \code{pdHess = FALSE}. For random-effects fits, non-closing profiles use
+Wald intervals because the bootstrap fallback is not implemented for that
+profile route. General shape-regression coefficients are reported on the
+link scale by Wald intervals. Default \code{TRUE}.}
 
 \item{nboot}{Number of bootstrap replicates for \code{method = "bootstrap"} or the
 fallback (default \code{1000}).}
@@ -86,10 +88,13 @@ resampling interval, not a posterior or credible interval. It returns a finite i
 only when enough stable, non-degenerate refits remain.
 }
 
-When a profile does not close on one side, or the fitted Hessian is not
-positive definite (\code{pdHess = FALSE}), \code{confint()} falls back to the parametric
-bootstrap for the affected parameters (with a message). The fallback can still
-return \code{NA} when too few valid refits remain. Set \code{fallback = FALSE} to keep
+When a fixed-effects profile does not close on one side, or the fitted Hessian
+is not positive definite (\code{pdHess = FALSE}), \code{confint()} attempts a parametric
+bootstrap for the affected parameters (with a message). For random-effects
+fits, these conditions route profiled fixed effects to Wald intervals; variance
+components also use Wald intervals. The explicit \code{method = "bootstrap"} option
+performs random-effects-aware refits. Either fallback can still return \code{NA}
+when its interval is unavailable. Set \code{fallback = FALSE} to keep
 the strict profile behaviour, which returns \code{NA} on
 the open side (never a fabricated bound) with a warning that the parameter is
 weakly identified (see \code{vignette("profile-likelihood")}). The upper asymptote \code{up} has its own
@@ -100,8 +105,10 @@ with a message.
 For a fit with a random intercept (\verb{CTmax ~ <fixed> + (1 | group)}),
 \code{method = "profile"} profiles the fixed-effect coordinates by re-running the
 Laplace approximation at each grid point, which is slower than a fixed-effects
-profile. Variance components keep their log-scale Wald intervals under the
-profile method, and a non-closing random-effects profile falls back to Wald.
+profile. General continuous shape coefficients are reported with their Wald
+intervals because they are not profile coordinates. Variance components keep
+their log-scale Wald intervals under the profile method, and a non-closing
+random-effects profile falls back to Wald.
 \code{method = "bootstrap"} instead redraws every active random-intercept block and
 refits with the Laplace approximation, returning percentile intervals when
 enough stable refits remain.

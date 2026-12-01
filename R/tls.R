@@ -16,8 +16,11 @@
 #'   from [fit_tls()]).
 #' @param by Optional name or names of the grouping columns in `$summary`; defaults
 #'   to the fit's moderator (e.g. the `ctmax`/`z`/`by` factor).
-#' @param params `"all"` (z and CTmax, the default), `"z"`, or `"ctmax"`.
-#'   This selects only the returned headline quantities; use
+#' @param params `"all"` (z and CTmax, the default), or any combination of
+#'   `"z"`, `"ctmax"`, and `"tcrit"`. Selecting `"tcrit"` requests the
+#'   bootstrap-derived T_crit quantity, but requires lethal = TRUE because
+#'   T_crit assumes a lethal endpoint. This selects the returned headline
+#'   quantities; use
 #'   [tdt_parameter_table()] or [get_shape()] for `low`, `up`, and `k`.
 #' @param target_surv Survival threshold for CTmax: `"relative"` (the curve
 #'   midpoint, the default), `"absolute"` (50% survival), or a number in `(0, 1)`
@@ -32,9 +35,15 @@
 #' @param level Confidence level (default 0.95).
 #' @param nboot,TC_rate_range,seed Passed to [extract_tdt()] for the bootstrap
 #'   path (absolute / LTx / `lethal`).
-#' @param ... Passed from [tls_z()] / [tls_ctmax()] / [tls_tcrit()] to [tls()].
-#' @return A `tls` object: a list with `$summary` (a tibble of
-#'   `[<group>,] quantity, median, lower, upper`) and `$meta`.
+#' @param mode,p Legacy bayesTLS aliases. mode = "relative" maps to the relative
+#'   target and cannot be combined with p; mode = "absolute" maps to p or 0.5.
+#'   If mode is omitted, p alone supplies the absolute target. Do not combine
+#'   these aliases with target_surv.
+#' @param ... Recognized Bayesian-only arguments are rejected with guidance
+#'   when freqTLS cannot honor them. Unknown names also raise an explicit error.
+#' @return A `tls` object with `$summary` (`[<group>,] quantity, median, lower,
+#'   upper`), `$meta`, and `$draws` when a parametric bootstrap runs. Bootstrap
+#'   rows are frequentist refits, not posterior draws.
 #' @seealso [fit_4pl()], [tls_z()], [tls_ctmax()], [confint.profile_tls()]
 #' @examples
 #' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
@@ -49,10 +58,44 @@
 #' tls_z(fit)
 #' tls_ctmax(fit)
 #' @export
-tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
+tls <- function(object, by = NULL, params = "all",
                 target_surv = "relative", lethal = FALSE, method = NULL,
                 level = 0.95, nboot = 1000L, TC_rate_range = c(0.1, 1),
-                seed = NULL) {
+                seed = NULL, mode = NULL, p = NULL, ...) {
+  target_surv_missing <- missing(target_surv)
+  dots <- list(...)
+  if (length(dots)) {
+    dot_names <- names(dots)
+    if (is.null(dot_names)) dot_names <- rep("", length(dots))
+    recognised <- c("t_ref", "time_multiplier", "temp", "temp_mean",
+                    "temp_grid", "re_formula", "lower", "upper", "nlpars",
+                    "ndraws", "newdata", "probs")
+    supplied_recognised <- unique(dot_names[nzchar(dot_names) &
+                                               dot_names %in% recognised])
+    if (length(supplied_recognised)) {
+      cli::cli_abort(c(
+        "Recognized bayesTLS arguments are not used by freqTLS: {.val {supplied_recognised}}.",
+        i = "freqTLS summarizes an already-fitted maximum-likelihood model. Set model structure when calling fit_4pl() or fit_tls(), and use level, nboot, and seed for confidence intervals."
+      ))
+    }
+    unknown <- unique(dot_names[!nzchar(dot_names) | !dot_names %in% recognised])
+    if (length(unknown)) {
+      unknown[!nzchar(unknown)] <- "<unnamed>"
+      cli::cli_abort("Argument{?s} {.val {unknown}} not recognized by freqTLS.")
+    }
+  }
+  if ((!is.null(mode) || !is.null(p)) && !target_surv_missing) {
+    cli::cli_abort("Supply target_surv or its legacy mode/p aliases, not both.")
+  }
+  if (!is.null(mode)) {
+    mode <- match.arg(mode, c("absolute", "relative"))
+    if (mode == "relative" && !is.null(p)) {
+      cli::cli_abort("p has no effect with mode = \"relative\"; omit p or use mode = \"absolute\".")
+    }
+    target_surv <- if (mode == "relative") "relative" else (p %||% 0.5)
+  } else if (!is.null(p)) {
+    target_surv <- p
+  }
   if (inherits(object, "freq_tls")) {
     fit <- object$fit; meta <- object$meta
   } else if (inherits(object, "profile_tls")) {
@@ -60,9 +103,37 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
   } else {
     cli::cli_abort("{.arg object} must be a {.cls freq_tls} fit from {.fn fit_4pl} (or a {.cls profile_tls} fit).")
   }
-  params <- match.arg(params)
+  if (!is.character(params) || !length(params) || anyNA(params) ||
+      any(!nzchar(params))) {
+    cli::cli_abort("{.arg params} must be a non-empty character vector.")
+  }
+  params_lower <- tolower(params)
+  if ("all" %in% params_lower) {
+    if (length(params_lower) != 1L) {
+      cli::cli_abort("{.arg params} = {.val all} cannot be combined with individual quantities.")
+    }
+    qsel <- c("z", "CTmax")
+  } else {
+    unsupported <- setdiff(params_lower, c("z", "ctmax", "tcrit"))
+    if (length(unsupported)) {
+      cli::cli_abort("Unsupported {.arg params}: {.val {unsupported}}. Choose z, CTmax, Tcrit, or all.")
+    }
+    qsel <- c(if ("z" %in% params_lower) "z",
+              if ("ctmax" %in% params_lower) "CTmax")
+    if ("tcrit" %in% params_lower && !isTRUE(lethal)) {
+      cli::cli_abort(c(
+        "Selecting {.val tcrit} requires {.arg lethal = TRUE}.",
+        i = "{.code T_crit} assumes a lethal endpoint; see {.fn derive_tcrit}."
+      ))
+    }
+  }
   method <- method %||% meta$method %||% "profile"
-  qsel <- switch(params, all = c("z", "CTmax"), z = "z", ctmax = "CTmax")
+  method <- tryCatch(
+    match.arg(method, c("profile", "wald", "bootstrap")),
+    error = function(e) {
+      cli::cli_abort("{.arg method} must be one of {.val profile}, {.val wald}, or {.val bootstrap}.")
+    }
+  )
   pd_hessian <- isTRUE(fit$convergence$pdHess)
   if (!pd_hessian) {
     cli::cli_warn(c(
@@ -97,16 +168,20 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
     ))
   }
 
-  # Absolute / LTx thresholds and T_crit are derived per bootstrap replicate;
-  # delegate to extract_tdt() and flatten its nested summaries into the flat
-  # tls() shape. The fast relative path below uses the profile/Wald coordinate CIs.
-  if (!identical(target_surv, "relative") || isTRUE(lethal)) {
+  # Absolute / LTx thresholds, T_crit, requested bootstrap intervals, and a
+  # non-positive-definite Hessian use the draw-level bootstrap extractor.
+  use_bootstrap <- !identical(target_surv, "relative") || isTRUE(lethal) ||
+    identical(method, "bootstrap") ||
+    (!pd_hessian && identical(method, "profile"))
+  bootstrap_output <- function() {
     et <- extract_tdt(object, target_surv = target_surv, lethal = lethal,
                       TC_rate_range = TC_rate_range, nboot = nboot,
                       level = level, seed = seed, by = by)
     summ <- tls_flatten_tdt(et, qsel, lethal)
+    draws <- tls_flatten_tdt_draws(et, qsel, lethal)
     out <- list(
       summary = summ,
+      draws = draws,
       meta = list(params = c(qsel, if (isTRUE(lethal)) "Tcrit"),
                   mode = et$meta$target_surv, method = "bootstrap", level = level,
                   by = et$meta$by, tref = fit$tref,
@@ -116,8 +191,9 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
                   temp_mean = meta$temp_mean)
     )
     class(out) <- c("freq_tls_summary", "tls", "list")
-    return(out)
+    out
   }
+  if (use_bootstrap) return(bootstrap_output())
 
   est <- fit$estimates
   pat <- paste0("^(", paste(qsel, collapse = "|"), ")(:|$)")
@@ -130,6 +206,9 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
     ))
   }
   ci <- confint(fit, parm = rows$parameter, level = level, method = method)
+  if (any(grepl("bootstrap", as.character(ci$method)))) {
+    return(bootstrap_output())
+  }
   idx <- match(rows$parameter, ci$parameter)
 
   quantity <- sub(":.*$", "", rows$parameter)
@@ -155,6 +234,7 @@ tls <- function(object, by = NULL, params = c("all", "z", "ctmax"),
   method_used <- if (length(methods_used) == 1L) methods_used else "mixed"
   out <- list(
     summary = summ,
+    draws = NULL,
     meta = list(params = qsel, mode = target_surv, method = method_used,
                 methods = stats::setNames(as.character(ci$method), ci$parameter),
                 level = level, by = if (grouped) by_name else NULL,
@@ -180,6 +260,9 @@ tls_ctmax <- function(object, ...) tls(object, params = "ctmax", ...)
 tls_tcrit <- function(object, ...) {
   r <- tls(object, params = "ctmax", lethal = TRUE, ...)
   r$summary <- r$summary[r$summary$quantity == "Tcrit", , drop = FALSE]
+  if (!is.null(r$draws)) {
+    r$draws <- r$draws[r$draws$quantity == "Tcrit", , drop = FALSE]
+  }
   r$meta$params <- "Tcrit"
   r
 }
@@ -202,6 +285,85 @@ tls_flatten_tdt <- function(et, qsel, lethal) {
   if ("CTmax" %in% qsel) parts <- c(parts, list(one(et$CTmax$summary, "CTmax", "temp")))
   if (isTRUE(lethal))    parts <- c(parts, list(one(et$T_crit$summary, "Tcrit", "temp")))
   tibble::as_tibble(do.call(rbind, parts))
+}
+
+tls_flatten_tdt_draws <- function(et, qsel, lethal) {
+  group_cols <- et$meta$by %||% character()
+  has_valid <- any(vapply(
+    Filter(Negate(is.null), list(et$CTmax$draws, et$T_crit$draws)),
+    function(d) ".valid" %in% names(d), logical(1)
+  ))
+  one <- function(d, label, column) {
+    cols <- lapply(group_cols, function(nm) d[[nm]])
+    names(cols) <- group_cols
+    cols$.draw <- d$.draw
+    cols$value <- d[[column]]
+    cols$quantity <- label
+    if (has_valid) {
+      cols$.valid <- if (".valid" %in% names(d)) d$.valid else rep(TRUE, nrow(d))
+    }
+    as.data.frame(cols, stringsAsFactors = FALSE)
+  }
+  parts <- list()
+  if ("z" %in% qsel) parts <- c(parts, list(one(et$z$draws, "z", "z")))
+  if ("CTmax" %in% qsel) {
+    parts <- c(parts, list(one(et$CTmax$draws, "CTmax", "temp")))
+  }
+  if (isTRUE(lethal)) {
+    parts <- c(parts, list(one(et$T_crit$draws, "Tcrit", "temp")))
+  }
+  tibble::as_tibble(do.call(rbind, parts))
+}
+
+#' Extract TLS summaries or bootstrap replicates
+#'
+#' Return the summary or long-format parametric-bootstrap replicates from a
+#' tls() result. Draw-level values are available when tls() used
+#' method = "bootstrap" or an absolute threshold / lethal = TRUE path.
+#' These are frequentist bootstrap refits, not posterior draws.
+#'
+#' @param x A `freq_tls_summary` result returned by `freqTLS::tls()`.
+#' @param what "summary" (default) or "draws".
+#' @param params Optional case-insensitive quantity names such as "z",
+#'   "CTmax", or "Tcrit". Every requested name must be present in the result.
+#' @return A tibble. Summary output contains quantity, median, lower, and
+#'   upper, plus grouping columns. Draw output contains grouping columns,
+#'   .draw, value, quantity, and .valid when bounded inversions were requested.
+#' @examples
+#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' std <- standardize_data(d, temp = "temp", duration = "duration",
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes")
+#' fit <- fit_4pl(std, family = "binomial", method = "bootstrap", quiet = TRUE)
+#' estimates <- tls(fit, nboot = 20, seed = 1)
+#' get_tls_est(estimates, what = "draws", params = "CTmax")
+#' @export
+get_tls_est <- function(x, what = c("summary", "draws"), params = NULL) {
+  if (!inherits(x, "freq_tls_summary")) {
+    cli::cli_abort("{.arg x} must be a {.cls freq_tls_summary} result from {.fn tls}.")
+  }
+  what <- match.arg(what)
+  out <- if (identical(what, "summary")) x$summary else x$draws
+  if (is.null(out)) {
+    cli::cli_abort(c(
+      "This {.fn tls} result has no bootstrap draws.",
+      i = "Call {.fn tls} with {.code method = \"bootstrap\"} to return draw-level estimates."
+    ))
+  }
+  if (!is.null(params)) {
+    if (!is.character(params) || anyNA(params) || !length(params)) {
+      cli::cli_abort("{.arg params} must be a non-empty character vector or NULL.")
+    }
+    available <- unique(as.character(out$quantity))
+    requested <- unique(tolower(params))
+    available_lower <- tolower(available)
+    unmatched <- params[!tolower(params) %in% available_lower]
+    if (length(unmatched)) {
+      cli::cli_abort("Unknown {.arg params}: {.val {unique(unmatched)}}. Available quantities: {.val {available}}.")
+    }
+    selected <- available[available_lower %in% requested]
+    out <- out[out$quantity %in% selected, , drop = FALSE]
+  }
+  tibble::as_tibble(out)
 }
 
 #' @export

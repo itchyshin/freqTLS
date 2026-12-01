@@ -53,6 +53,26 @@ form `lchoose(n,y) + lbeta(y+a,yf+b) - lbeta(a,b)`, including at extreme `phi`.
 `y` and `n` are `DATA_VECTOR` (Type), not IVECTOR, because the beta-binomial needs
 `lgamma(y + a)` with `a` a `Type`.
 
+## Beta likelihood with explicit left censoring (family_code 2)
+
+For an uncensored continuous proportion, the contribution remains
+`-dbeta(y_i, a_i, b_i, log = TRUE)`. A row marked by the explicit logical
+`left_censored` input contributes the probability that the latent proportion
+falls at or below its supplied detection limit `L_i`:
+
+```
+nll_i = -log F_Beta(L_i; a_i, b_i),
+```
+
+where `a_i = max(p_i * phi, 1e-8)` and
+`b_i = max((1 - p_i) * phi, 1e-8)`, matching the exact-density path. The
+likelihood evaluates the regularized incomplete-beta CDF in log space, with a
+continued-fraction tail calculation and a central large-shape Edgeworth
+approximation; the compiled value and `log_phi` derivative are checked against
+R's `pbeta()`. Both inputs are required together, and zero responses are never
+automatically interpreted as censored. Bootstrap replicates redraw latent Beta
+values and apply each row's limit to generate new censor flags.
+
 ## REPORT and ADREPORT
 
 The engine reports the natural-scale parameters for `print`/`summary` (`REPORT`)

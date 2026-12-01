@@ -116,21 +116,34 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #'   in minutes. When `NULL` (the default), it is `60` minutes (one hour).
 #'   [standardize_data()] converts the input duration to minutes; supply a
 #'   numeric value such as `240` for a non-hour reference.
-#' @param bounds Asymptote range. Only `c(0, 1)` is currently accepted. Supply
-#'   survival as a probability in `[0, 1]` and let the model estimate `low` and
-#'   `up` within that range; non-default bounds stop with an error.
+#' @param bounds Finite ordered range for estimated asymptotes, contained in
+#'   `[0, 1]`. Defaults to `c(0, 1)`.
+#' @param fixed_low Optional exact value for the constant lower asymptote. It
+#'   must lie in `bounds` and remain below the estimated upper band. This and
+#'   the other asymptote controls are trailing named arguments, preserving the
+#'   existing positional interface.
+#' @param fixed_up Optional exact value for the constant upper asymptote. It
+#'   must lie in `bounds` and remain above the estimated lower band. Fix both to
+#'   fit a two-parameter logistic curve.
+#' @param fix_asymptotes Bayesian-style asymptote pinning. `TRUE` fixes both
+#'   to the padded edges of the disjoint bands; `"low"` or `"up"` fixes one,
+#'   and a named numeric vector fixes selected values within their bands.
 #' @param family `"beta_binomial"` (default for counts), `"binomial"`, or
 #'   `"beta"`. `NULL` picks beta for a proportion response, else beta-binomial.
 #' @param method Default interval method for downstream extraction
 #'   (`"profile"`, `"wald"`, or `"bootstrap"`); stored in the object.
 #' @param start,control,trace,quiet Passed to the engine [fit_tls()].
+#' @param ... Recognized bayesTLS-only fitting arguments are rejected with
+#'   guidance because freqTLS does not run Bayesian sampling. Use formulas for
+#'   random-intercept structure and `start`, `control`, and `quiet` for the
+#'   maximum-likelihood optimizer.
 #' @return A `freq_tls` object: a list with `$fit` (the engine fit), `$data`,
 #'   `$formula`, and `$meta` (threshold, t_ref, bounds, temp_mean, response_type,
 #'   family, grouped, moderators, method).
 #' @section Before interpretation:
 #' Run [check_tls()] before interpreting the fit. It gives a concrete recovery
 #' action for each data-adequacy warning; `vignette("profile-likelihood")`
-#' explains open profiles and the bootstrap fallback.
+#' explains open profiles and the fit-specific bootstrap / Wald fallback.
 #'
 #' @seealso [standardize_data()], [make_4pl_formula()], [fit_tls()], [check_tls()]
 #' @examples
@@ -143,6 +156,10 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #'   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE
 #' )
 #' coef(fit)
+#' fit_2pl <- fit_4pl(
+#'   dat, family = "binomial", t_ref = 60, fixed_low = 0, fixed_up = 1,
+#'   quiet = TRUE
+#' )
 #' @export
 fit_4pl <- function(data,
                     ctmax = NULL, z = NULL, up = NULL, low = NULL, k = NULL,
@@ -152,7 +169,31 @@ fit_4pl <- function(data,
                     family = NULL,
                     method = c("profile", "wald", "bootstrap"),
                     start = NULL, control = list(), trace = FALSE,
-                    quiet = FALSE) {
+                    quiet = FALSE, ...,
+                    fixed_low = NULL, fixed_up = NULL,
+                    fix_asymptotes = NULL) {
+  dots <- list(...)
+  if (length(dots)) {
+    dot_names <- names(dots)
+    if (is.null(dot_names)) dot_names <- rep("", length(dots))
+    recognised <- c("random_effects", "temp_effects", "lower", "upper",
+                    "prior", "chains", "iter", "warmup", "cores",
+                    "seed", "backend", "init", "file", "file_refit",
+                    "fit", "data2", "mid", "censored")
+    supplied_recognised <- unique(dot_names[nzchar(dot_names) &
+                                               dot_names %in% recognised])
+    if (length(supplied_recognised)) {
+      cli::cli_abort(c(
+        "Recognized bayesTLS fitting arguments are not used by freqTLS: {.val {supplied_recognised}}.",
+        i = "freqTLS fits by maximum likelihood. Put supported random intercepts inside the ctmax, z, low, or k formulas; use bounds and fixed_low/fixed_up for asymptotes; use start and control for optimization."
+      ))
+    }
+    unknown <- unique(dot_names[!nzchar(dot_names) | !dot_names %in% recognised])
+    if (length(unknown)) {
+      unknown[!nzchar(unknown)] <- "<unnamed>"
+      cli::cli_abort("Argument{?s} {.val {unknown}} not recognized by freqTLS.")
+    }
+  }
   threshold <- match.arg(threshold)
   method <- match.arg(method)
   if (!is.numeric(p) || length(p) != 1L || !is.finite(p) || p <= 0 || p >= 1) {
@@ -190,23 +231,52 @@ fit_4pl <- function(data,
       "{.code threshold = \"absolute\"} is not yet wired into the TMB backbone.",
       i = "Fit with {.code threshold = \"relative\"} (the default), then use {.fn extract_tdt} with {.code target_surv = \"absolute\"} for post-fit absolute-threshold quantities."
     ))
-  if (!isTRUE(all.equal(as.numeric(bounds), c(0, 1))))
-    cli::cli_abort(c(
-      "Non-default {.arg bounds} are not yet wired through the engine.",
-      i = "Use the default {.code bounds = c(0, 1)} for now."
-    ))
+
+  fixed_from_compat <- tls_resolve_fix_asymptotes(fix_asymptotes, bounds)
+  if ((!is.null(fixed_from_compat$low) || !is.null(fixed_from_compat$up)) &&
+      (!is.null(fixed_low) || !is.null(fixed_up))) {
+    cli::cli_abort("{.arg fix_asymptotes} cannot be combined with {.arg fixed_low} or {.arg fixed_up}.")
+  }
+  if (!is.null(fixed_from_compat$low)) fixed_low <- fixed_from_compat$low
+  if (!is.null(fixed_from_compat$up)) fixed_up <- fixed_from_compat$up
+  has_censor_flag <- "left_censored" %in% names(data)
+  has_censor_limit <- "censor_limit" %in% names(data)
+  censoring_requested <- meta_in$has_left_censoring
+  if (is.null(censoring_requested)) {
+    if (has_censor_flag || has_censor_limit) {
+      cli::cli_abort(c(
+        "Standardized data contain censoring-named columns but no censoring metadata.",
+        i = "Recreate the data with the current {.fn standardize_data} and supply {.arg left_censored} and {.arg censor_limit} explicitly."
+      ))
+    }
+    censoring_requested <- FALSE
+  }
+  if (!is.logical(censoring_requested) || length(censoring_requested) != 1L ||
+      is.na(censoring_requested)) {
+    cli::cli_abort("Standardized data have invalid {.field has_left_censoring} metadata; recreate them with {.fn standardize_data}.")
+  }
+  if (isTRUE(censoring_requested) &&
+      (!has_censor_flag || !has_censor_limit)) {
+    cli::cli_abort("Standardized data record left-censoring but are missing {.field left_censored} or {.field censor_limit}.")
+  }
+  left_censored_arg <- if (isTRUE(censoring_requested)) data$left_censored else NULL
+  censor_limit_arg <- if (isTRUE(censoring_requested)) data$censor_limit else NULL
 
   ff <- make_4pl_formula(ctmax = ctmax, z = z, up = up, low = low, k = k,
                          by = by, family = fam_name)
   fit <- fit_tls(ff, data = data, family = fam_name, tref = t_ref,
-                 start = start, control = control, trace = trace, quiet = quiet)
+                 start = start, control = control, trace = trace, quiet = quiet,
+                 left_censored = left_censored_arg,
+                 censor_limit = censor_limit_arg,
+                 bounds = bounds, fixed_low = fixed_low,
+                 fixed_up = fixed_up)
 
   moderators <- by
   if (is.null(moderators) && !is.null(ctmax)) {
-    random_vars <- vapply(Filter(Negate(is.null),
-      list(fit$re, fit$re_logz, fit$re_low, fit$re_logk)),
-      function(spec) spec$group_var, character(1))
-    moderators <- setdiff(all.vars(ctmax), c("temp_c", "temp", random_vars))
+    ctmax_fixed <- fit$fixed_terms$CTmax %||% NULL
+    moderators <- if (is.null(ctmax_fixed)) character() else
+      setdiff(all.vars(ctmax_fixed), c("temp_c", "temp"))
+    if (!length(moderators)) moderators <- NULL
   }
   out <- list(
     fit = fit,
@@ -217,6 +287,12 @@ fit_4pl <- function(data,
       p             = p,
       t_ref         = t_ref,
       bounds        = bounds,
+      fixed_low     = fixed_low,
+      fixed_up      = fixed_up,
+      fix_asymptotes = c(
+        if (!is.null(fixed_low)) c(low = fixed_low),
+        if (!is.null(fixed_up)) c(up = fixed_up)
+      ),
       temp_mean     = meta_in$temp_mean,
       duration_unit = meta_in$duration_unit,
       input_duration_unit = meta_in$input_duration_unit,

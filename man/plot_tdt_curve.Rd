@@ -4,10 +4,19 @@
 \alias{plot_tdt_curve}
 \title{Plot the thermal death-time (TDT) curve: survival-threshold time vs temperature}
 \usage{
-plot_tdt_curve(fit, p = NULL, temps = NULL, ...)
+plot_tdt_curve(
+  fit,
+  p = NULL,
+  temps = NULL,
+  panels = c("log", "linear", "both"),
+  colour = NULL,
+  target_surv = NULL,
+  ...
+)
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
+\code{\link[=fit_4pl]{fit_4pl()}}. Workflow objects retain the standardized duration unit.}
 
 \item{p}{\code{NULL} (default) for the fitted relative midpoint, or an absolute
 target survival probability in \verb{(0, 1)}.}
@@ -15,10 +24,22 @@ target survival probability in \verb{(0, 1)}.}
 \item{temps}{Numeric vector of temperatures. Defaults to a sequence over the
 observed temperature range.}
 
+\item{panels}{Which duration scale to draw: "log" (default), "linear", or
+"both". The log default preserves prior freqTLS behavior; bayesTLS defaults
+to both panels.}
+
+\item{colour}{Optional fixed line colour. When NULL (default), grouped fits
+use the group colour aesthetic.}
+
+\item{target_surv}{Alias for p. Accepts a numeric survival probability,
+"relative", or "absolute" (which means 0.5).}
+
 \item{...}{Reserved; must be empty.}
 }
 \value{
-A \code{ggplot} object.
+A ggplot for one panel. For panels = both, returns a patchwork object
+when patchwork is installed, or a named list of linear and log ggplots
+otherwise.
 }
 \description{
 \code{plot_tdt_curve()} draws the duration at which survival crosses a target
@@ -30,9 +51,12 @@ survival. Supply a numeric \code{p} for an absolute survival threshold. Time is
 shown on a log10 axis. For a grouped fit a line is drawn per group.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-               family = "binomial", tref = 60)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
+dat <- standardize_data(d, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes")
+fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+  method = "wald", quiet = TRUE)
 plot_tdt_curve(fit)
 
 }

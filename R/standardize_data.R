@@ -16,8 +16,10 @@
 #'   count arguments. The value is stored in `survival` (clamped into the open
 #'   interval `(proportion_eps, 1 - proportion_eps)` so the Beta likelihood is
 #'   finite). A warning reports the affected count and epsilon whenever values
-#'   are changed; no `n_total`/`n_surv` columns are created. `response_type` is
-#'   recorded as `"proportion"`.
+#'   are changed; no `n_total`/`n_surv` columns are created. For left-censored
+#'   measurements, provide both censoring column names below; flagged boundary
+#'   values are retained as placeholders and are not clamped. `response_type`
+#'   is recorded as `"proportion"`.
 #'
 #' If the dataset spans multiple categories (life stages, species, populations,
 #' etc.), retain the grouping column. Use `fit_4pl(by = "group")` or grouped
@@ -38,19 +40,30 @@
 #' @param survival       Column name for survival proportions in `[0, 1]`.
 #'                       Converted to integer counts via `n_total`.
 #' @param mortality      Column name for mortality proportions in `[0, 1]`.
-#'                       Converted by reconstructing `n_dead = round(mortality * n_total)`
-#'                       then setting `n_surv = n_total - n_dead`.
+#'                       Converted to `n_surv = round((1 - mortality) * n_total)`.
 #' @param proportion     Column name for a continuous proportion response in
 #'                       `[0, 1]` with no denominator (modelled with a Beta
 #'                       likelihood). Mutually exclusive with the count
 #'                       arguments above.
 #' @param proportion_eps Boundary clamp applied to `proportion` so values sit
 #'                       strictly inside `(0, 1)` (the Beta density is undefined
-#'                       at exactly 0 or 1). Default `0.001`.
+#'                       at exactly 0 or 1). Must be one finite value in
+#'                       `(0, 0.5)`. Default `0.001`.
+#' @param left_censored Optional column name containing non-missing logical
+#'                       indicators for measurements known only to lie below a
+#'                       detection limit. Must be paired with `censor_limit`;
+#'                       zero values are not inferred to be censored.
+#' @param censor_limit Optional numeric column name with one lower detection
+#'                       limit per observation. Values must be finite and
+#'                       strictly inside `(0, 1)`.
 #' @param random_effects Optional character vector of grouping variables for
 #'                       random effects, e.g. `c("Date", "Tank")`. These
-#'                       columns are converted to factors and stored in
-#'                       metadata for the fitter to read.
+#'                       columns are converted to factors and recorded in the
+#'                       standardization metadata; this argument does not add
+#'                       model effects. Specify supported random intercepts in
+#'                       the `ctmax`, `z`, `low`, or `k` formula passed to
+#'                       [fit_4pl()]. Group names cannot collide with columns
+#'                       created by standardization.
 #' @param duration_unit  Unit of the input `duration` column. A recognised value
 #'                       (`"seconds"`, `"minutes"`, `"hours"`, or `"days"`,
 #'                       with common abbreviations) is required. Durations are
@@ -63,8 +76,10 @@
 #'         storing `temp_mean`, `duration_unit` (always `"minutes"`),
 #'         `input_duration_unit`, `random_effects`,
 #'         `response_type` (`"count"` or `"proportion"`), `response_var`
-#'         (the response column name for a proportion fit, else `NULL`), and
-#'         `proportion_eps` (the clamp used for a proportion fit, else `NULL`).
+#'         (the response column name for a proportion fit, else `NULL`),
+#'         `proportion_eps` (the clamp used for a proportion fit, else `NULL`),
+#'         and `has_left_censoring` (whether censoring columns were explicitly
+#'         requested for a proportion response).
 #' @examples
 #' # Count data
 #' raw <- data.frame(
@@ -104,7 +119,9 @@ standardize_data <- function(data,
                              proportion_eps = 0.001,
                              random_effects = NULL,
                              duration_unit  = NULL,
-                             temp_mean      = NULL) {
+                             temp_mean      = NULL,
+                             left_censored  = NULL,
+                             censor_limit   = NULL) {
 
   response_args <- list(n_surv = n_surv, n_dead = n_dead, survival = survival,
                         mortality = mortality, proportion = proportion)
@@ -113,6 +130,27 @@ standardize_data <- function(data,
          "proportion.", call. = FALSE)
   }
   is_proportion <- !is.null(proportion)
+  has_censor_flag <- !is.null(left_censored)
+  has_censor_limit <- !is.null(censor_limit)
+  if (!identical(has_censor_flag, has_censor_limit)) {
+    cli::cli_abort("Supply {.arg left_censored} and {.arg censor_limit} together.")
+  }
+  if (has_censor_flag && !is_proportion) {
+    cli::cli_abort("Left-censoring columns are supported only with {.arg proportion}.")
+  }
+  for (nm in c("left_censored", "censor_limit")) {
+    value <- get(nm)
+    if (!is.null(value) && (!is.character(value) || length(value) != 1L ||
+                            is.na(value) || !nzchar(value))) {
+      cli::cli_abort("{.arg {nm}} must be one non-missing input column name.")
+    }
+  }
+  if (is_proportion &&
+      (!is.numeric(proportion_eps) || length(proportion_eps) != 1L ||
+       !is.finite(proportion_eps) || proportion_eps <= 0 ||
+       proportion_eps >= 0.5)) {
+    cli::cli_abort("{.arg proportion_eps} must be one finite numeric value in {.code (0, 0.5)}.")
+  }
   if (!is_proportion && is.null(n_total)) {
     stop("Count responses (n_surv/n_dead/survival/mortality) require `n_total`.",
          call. = FALSE)
@@ -121,8 +159,26 @@ standardize_data <- function(data,
     cli::cli_abort("Supply {.arg duration_unit} so durations can be converted to minutes explicitly.")
   }
 
+  standardized_names <- c("temp", "duration", "logd", "temp_c", "survival")
+  if (!is_proportion) {
+    standardized_names <- c(standardized_names, "n_total", "n_surv", "n_dead")
+  }
+  if (has_censor_flag) {
+    standardized_names <- c(standardized_names, "left_censored", "censor_limit")
+  }
+  grouping_collisions <- intersect(
+    tdt_random_effect_variables(random_effects), standardized_names
+  )
+  if (length(grouping_collisions)) {
+    cli::cli_abort(c(
+      "{.arg random_effects} cannot use column names that collide with standardized output: {.val {grouping_collisions}}.",
+      i = "Rename the grouping columns before calling {.fn standardize_data}."
+    ))
+  }
+
   needed <- c(temp, duration, n_total, n_surv, n_dead, survival, mortality,
-              proportion, tdt_random_effect_variables(random_effects))
+              proportion, left_censored, censor_limit,
+              tdt_random_effect_variables(random_effects))
   tdt_check_columns(data, needed, "input columns")
   duration_multiplier <- tls_minutes_multiplier(duration_unit)
 
@@ -133,7 +189,7 @@ standardize_data <- function(data,
   # supplied as sources and are recomputed to a consistent representation.
   reserved  <- c("temp", "duration", "logd", "temp_c")
   sources   <- unlist(list(temp, duration, n_total, n_surv, n_dead, survival,
-                           mortality, proportion))
+                           mortality, proportion, left_censored, censor_limit))
   clobbered <- setdiff(intersect(reserved, names(data)), sources)
   if (length(clobbered))
     warning("standardize_data() overwrites existing column(s) with standardised ",
@@ -141,9 +197,10 @@ standardize_data <- function(data,
             ". Rename them in the raw data to keep their original contents.",
             call. = FALSE)
 
-  out          <- as.data.frame(data)
-  out$temp     <- as.numeric(out[[temp]])
-  out$duration <- as.numeric(out[[duration]]) * duration_multiplier
+  source       <- as.data.frame(data)
+  out          <- source
+  out$temp     <- as.numeric(source[[temp]])
+  out$duration <- as.numeric(source[[duration]]) * duration_multiplier
   out$logd     <- log10(out$duration)
 
   if (is_proportion) {
@@ -153,12 +210,32 @@ standardize_data <- function(data,
       warning("standardize_data() overwrites the existing `survival` column with ",
               "the clamped proportion response. Rename it in the raw data to keep ",
               "its original contents.", call. = FALSE)
-    p             <- as.numeric(out[[proportion]])
+    p             <- as.numeric(source[[proportion]])
     if (any(p > 1 + 1e-6, na.rm = TRUE) || any(p < -1e-6, na.rm = TRUE))
       stop("`proportion` has values outside [0, 1]. A continuous-proportion ",
            "response must be a fraction in [0, 1] (e.g. post/pre Fv/Fm).",
            call. = FALSE)
-    clamped <- is.finite(p) &
+    if (has_censor_flag) {
+      left_censored_v <- source[[left_censored]]
+      censor_limit_v <- source[[censor_limit]]
+      if (!is.logical(left_censored_v) || length(left_censored_v) != nrow(out) ||
+          anyNA(left_censored_v)) {
+        cli::cli_abort("Column {.arg {left_censored}} must contain non-missing logical values.")
+      }
+      if (!is.numeric(censor_limit_v) || length(censor_limit_v) != nrow(out) ||
+          any(!is.finite(censor_limit_v)) ||
+          any(censor_limit_v <= 0 | censor_limit_v >= 1)) {
+        cli::cli_abort("Column {.arg {censor_limit}} must contain finite numeric values strictly in (0, 1).")
+      }
+      if (any(left_censored_v & (!is.finite(p) | p > censor_limit_v))) {
+        cli::cli_abort("Flagged proportions must be finite placeholders at or below their {.arg censor_limit}.")
+      }
+      out$left_censored <- left_censored_v
+      out$censor_limit <- as.numeric(censor_limit_v)
+    } else {
+      left_censored_v <- rep(FALSE, length(p))
+    }
+    clamped <- is.finite(p) & !left_censored_v &
       (p < proportion_eps | p > 1 - proportion_eps)
     if (any(clamped)) {
       warning(
@@ -171,35 +248,40 @@ standardize_data <- function(data,
         call. = FALSE
       )
     }
-    out$survival  <- pmin(pmax(p, proportion_eps), 1 - proportion_eps)
+    out$survival <- ifelse(
+      left_censored_v, p,
+      pmin(pmax(p, proportion_eps), 1 - proportion_eps)
+    )
     keep <- is.finite(out$survival) & is.finite(out$temp) &
             is.finite(out$duration) & out$duration > 0
   } else {
     response_type <- "count"
     response_var  <- NULL
-    out$n_total   <- as.integer(round(as.numeric(out[[n_total]])))
+    out$n_total   <- as.integer(round(as.numeric(source[[n_total]])))
 
     if (!is.null(n_surv)) {
-      out$n_surv <- as.integer(round(as.numeric(out[[n_surv]])))
+      out$n_surv <- as.integer(round(as.numeric(source[[n_surv]])))
     } else if (!is.null(n_dead)) {
-      out$n_surv <- out$n_total - as.integer(round(as.numeric(out[[n_dead]])))
+      out$n_surv <- out$n_total - as.integer(round(as.numeric(source[[n_dead]])))
     } else if (!is.null(survival)) {
-      sv <- as.numeric(out[[survival]])
+      sv <- as.numeric(source[[survival]])
       if (any(sv > 1 + 1e-6, na.rm = TRUE))
         stop("`survival` has values > 1, which are not proportions. If these are ",
              "survivor COUNTS, pass them via `n_surv =` instead (with `n_total`).",
              call. = FALSE)
       out$n_surv <- as.integer(round(pmin(pmax(sv, 0), 1) * out$n_total))
     } else if (!is.null(mortality)) {
-      mv <- as.numeric(out[[mortality]])
+      mv <- as.numeric(source[[mortality]])
       if (any(mv > 1 + 1e-6, na.rm = TRUE))
         stop("`mortality` has values > 1, which are not proportions. If these are ",
              "death COUNTS, pass them via `n_dead =` instead (with `n_total`).",
              call. = FALSE)
-      # Reconstruct deaths directly so this count path exactly implements the
-      # published R-SHRIMP rule: deaths = round(mortality * total).
-      n_dead <- as.integer(round(pmin(pmax(mv, 0), 1) * out$n_total))
-      out$n_surv <- out$n_total - n_dead
+      # Match bayesTLS: round the survivor fraction directly. This can differ
+      # from `n_total - round(mortality * n_total)` at half-integer ties because
+      # R rounds ties to even.
+      out$n_surv <- as.integer(round(
+        (1 - pmin(pmax(mv, 0), 1)) * out$n_total
+      ))
     }
 
     # Defensive clamp to [0, n_total]. The survival/mortality paths already
@@ -242,7 +324,8 @@ standardize_data <- function(data,
     random_effects = random_effects,
     response_type  = response_type,
     response_var   = response_var,
-    proportion_eps = if (is_proportion) proportion_eps else NULL
+    proportion_eps = if (is_proportion) proportion_eps else NULL,
+    has_left_censoring = has_censor_flag
   )
 
   tibble::as_tibble(out)

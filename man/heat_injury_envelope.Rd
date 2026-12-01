@@ -14,7 +14,11 @@ heat_injury_envelope(
   irreversible = TRUE,
   nboot = 1000L,
   conf.level = 0.95,
-  seed = NULL
+  seed = NULL,
+  T_c = NULL,
+  trace_unit = NULL,
+  irreversible_mortality = NULL,
+  repair_pars = NULL
 )
 }
 \arguments{
@@ -39,7 +43,8 @@ an invalid refit's threshold.}
 damage rate is zero. \code{NULL} (default) applies no cutoff.}
 
 \item{repair}{Optional named list of Sharpe-Schoolfield repair parameters (see
-Details); \code{NULL} (default) means no repair.}
+Details); \code{NULL} (default) or \code{FALSE} means no repair. \code{TRUE} requires
+\code{repair_pars}.}
 
 \item{irreversible}{Logical; if \code{TRUE} (default) survival is monotone
 non-increasing (mortality does not reverse even if dose is repaired).}
@@ -50,6 +55,18 @@ non-increasing (mortality does not reverse even if dose is repaired).}
 
 \item{seed}{Optional integer seed; when supplied the bootstrap is reproducible
 without disturbing the caller's random stream.}
+
+\item{T_c, trace_unit, irreversible_mortality, repair_pars}{Compatibility
+aliases for \code{t_c}, trace time units, \code{irreversible}, and \code{repair}. \code{T_c}
+and \code{t_c} cannot both be supplied. \code{trace_unit} accepts the same unit
+labels as \code{\link[=standardize_data]{standardize_data()}} and converts trace times to minutes when
+supplied. \code{NULL} (default) means the trace time is already in minutes. In
+\verb{repair = TRUE, repair_pars = ...}, the Bayesian \code{r_ref} is converted from
+doses per hour to doses per minute.
+\code{irreversible_mortality} sets the same behavior as \code{irreversible}.
+\code{target_surv = "relative"} selects the default relative midpoint and
+\code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
+freqTLS parameter names or the uppercase names used by bayesTLS.}
 }
 \value{
 A \link[tibble:tibble]{tibble} with \code{time}, \code{temp}, \code{survival} (the
@@ -68,7 +85,8 @@ likelihood-path analogue of the \code{bayesTLS} posterior survival band, \strong
 credible band.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 trace <- data.frame(time = seq(0, 2, by = 0.1),

@@ -115,13 +115,14 @@ test_that("optional Sharpe-Schoolfield repair reduces injury and warns it is uni
 })
 
 test_that("heat-injury functions accept the freq_tls workflow, matching the engine fit", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    tref = 1, seed = 1)
   std <- standardize_data(d, temp = "temp", duration = "duration",
-                          n_total = "total", n_surv = "survived", duration_unit = "minutes")
-  wf <- fit_4pl(std, family = "binomial", t_ref = 1, quiet = TRUE)  # freq_tls
+                          n_total = "total", n_surv = "survived", duration_unit = "hours")
+  wf <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)  # freq_tls
   expect_s3_class(wf, "freq_tls")
-  trace <- data.frame(time = seq(0, 2, by = 0.1),
-                      temp = 34 + 4 * sin(seq(0, 2, by = 0.1)))
+  trace <- data.frame(time = seq(0, 120, by = 5),
+                      temp = 34 + 4 * sin(seq(0, 2 * pi, length.out = 25)))
 
   # predict_heat_injury: the workflow object unwraps to its engine fit, so the
   # prediction is identical to calling it on $fit directly.
@@ -132,7 +133,12 @@ test_that("heat-injury functions accept the freq_tls workflow, matching the engi
   # the fit for both the point trajectory and the bootstrap replicates).
   env <- heat_injury_envelope(wf, trace, nboot = 50, seed = 1)
   expect_true(all(c("time", "survival", "conf.low", "conf.high") %in% names(env)))
-  expect_s3_class(plot_heat_injury(wf, trace, nboot = 50, seed = 1), "ggplot")
+  plot <- plot_heat_injury(wf, trace, nboot = 50, seed = 1)
+  expect_s3_class(plot, "ggplot")
+  expect_identical(plot$labels$x, "Time (minutes)")
+  plot_hours <- plot_heat_injury(wf, trace, nboot = 10, seed = 1,
+                                 time_div = 60)
+  expect_identical(plot_hours$labels$x, "Time (hours)")
 })
 
 test_that("heat-injury prediction evaluates temperature-varying shape at each step", {

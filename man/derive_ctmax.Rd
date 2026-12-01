@@ -4,7 +4,14 @@
 \alias{derive_ctmax}
 \title{Derive the temperature giving a target survival at a fixed exposure}
 \usage{
-derive_ctmax(object, surv = NULL, duration = NULL, group = NULL)
+derive_ctmax(
+  object,
+  surv = NULL,
+  duration = NULL,
+  group = NULL,
+  temp_bounds = NULL,
+  cell = NULL
+)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
@@ -16,6 +23,16 @@ the relative midpoint \code{(low + up) / 2}, reproducing \code{CTmax} at \code{t
 Defaults to the fit's \code{tref}.}
 
 \item{group}{Optional single group level (grouped fits only).}
+
+\item{temp_bounds}{Optional finite increasing temperature bounds for the
+numerical inverse used when a fitted shape depends on temperature. The
+default is the fitted data's observed temperature range.}
+
+\item{cell}{Optional named list of one-row predictor values for a general
+formula design. Use this when CTmax cells combine predictors and a shape
+formula uses one of the source columns, for example
+\code{cell = list(group = factor("A", levels = c("A", "B")), site = factor("north", levels = c("north", "south")))} for
+\code{CTmax ~ group:site}.}
 }
 \value{
 A numeric vector of temperatures (degrees C), one per \code{duration}.
@@ -29,6 +46,10 @@ the fitted \code{CTmax}. Supplying an \strong{absolute} \code{surv} gives the ab
 threshold critical temperature (the analogue of the \code{bayesTLS}
 \code{extract_tdt()} absolute mode), with the asymmetry correction
 \code{qlogis((surv - low) / (up - low)) / k} built in.
+If a shape varies with temperature, \code{derive_ctmax()} instead uses a 201-point
+bounded scan and refines one detected crossing inside \code{temp_bounds} (the
+observed range by default). Crossings closer than the scan spacing may not be
+distinguished.
 }
 \details{
 Solving \code{surv = low + (up - low) * plogis(-k (log10(duration) - mid))} with
@@ -36,6 +57,8 @@ Solving \code{surv = low + (up - low) * plogis(-k (log10(duration) - mid))} with
 \deqn{temp = CTmax - z\Big(\log_{10} duration - \log_{10} t_{ref} +
   \mathrm{qlogis}\!\big(\tfrac{surv - low}{up - low}\big) / k\Big).}
 The target \code{surv} must lie strictly between \code{low} and \code{up}.
+A temperature-varying shape uses bounded numerical inversion and requires
+one crossing detected by the fixed grid inside the search interval.
 For a random-effects fit this is a population-level derived quantity; it does
 not add a group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
 }

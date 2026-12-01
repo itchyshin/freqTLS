@@ -82,6 +82,8 @@ articles:
       - heat-injury
       - profile-likelihood
       - random-effects
+  # Required for pkgdown's article index; the build wrapper removes this legacy
+  # notice from navigation and generated discovery surfaces.
   - title: Legacy notices
     contents:
       - case-study-shrimp
@@ -96,6 +98,7 @@ reference:
       - make_4pl_formula
       - fit_4pl
       - tls
+      - get_tls_est
       - extract_tdt
       - tdt-accessors
       - predict_survival_curves

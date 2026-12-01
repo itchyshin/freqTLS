@@ -461,3 +461,24 @@ specification is `SPEC.md`; these entries record the decisions that shaped it.
 - Consequence: every generated and reader-facing surface must be rebuilt and
   audited from this integration branch. No prior tarball hash or reviewer verdict
   is evidence for the replacement candidate.
+
+## 2026-11-30 -- Keep follow-up observation and CTmax random-effect extensions separate
+
+- Decision: support left-censored observations as an explicit observation
+  mechanism on the existing Beta family. Users must supply both a censor flag and
+  the assay's lower detection limit; the model never infers censoring from zeros.
+  The pinned Snow-gum comparator remains an ordinary Beta fit because its source
+  does not document a censoring limit.
+- Decision: allow multiple additive independent random-intercept terms on
+  `CTmax`, with one variance per grouping factor. Keep one grouping factor on each
+  of `log_z`, `low`, and `log_k`; correlated effects and random slopes remain
+  unsupported. Do not use Snow-gum's two-level measurement-day factor as evidence
+  that a separate day variance is estimable.
+- Boundary: both additions are follow-up work outside the frozen 0.2.0 candidate
+  at `549f026384cdab2039b76d6641da1f4e28e2c2df`. Keep the constant-shape
+  comparator unchanged and require independent numerical checks and synthetic
+  recovery tests before release claims.
+- Evidence: `R/fit_tls.R`, `R/formula.R`, `src/profile_tls.cpp`,
+  `src/profile_tls_numeric.h`, the censored-Beta and multiple-CTmax test files,
+  and `docs/design/02-family-registry.md`, `03-likelihoods.md`,
+  `08-random-effects.md`.

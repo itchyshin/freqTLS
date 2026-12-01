@@ -1,5 +1,57 @@
 # Check Log
 
+## 2026-11-30 -- Follow-up G2 recheck with TLS draw accessor integration
+
+- `Rscript -e 'devtools::test(filter = "followup-a-absolute-thresholds|extract-tdt|shape-continuous", stop_on_failure = TRUE); cat("FOLLOWUP_A_THRESHOLD_TESTS_OK\\n")'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 100 passed, no failures,
+  warnings, or skips; printed `FOLLOWUP_A_THRESHOLD_TESTS_OK`.
+- Added a `tls()` absolute-threshold check to verify `get_tls_est()` keeps
+  group labels and `.valid` status when bounded temperature inversions include
+  unusable draws.
+
+## 2026-11-30 -- Follow-up B `get_tls_est()` bootstrap draws
+
+- `Rscript -e 'devtools::document(); devtools::test(filter = "followup-b-get-tls-est|tls", stop_on_failure = TRUE); cat("FOLLOWUP_B_GET_TLS_EST_TESTS_OK\\n")'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 65 passed, no failures,
+  warnings, or skips; printed `FOLLOWUP_B_GET_TLS_EST_TESTS_OK`.
+- `get_tls_est()` now selects `tls()` summaries or long-format paired bootstrap
+  refits by quantity. `tls()` includes draw rows for bootstrap calls and
+  Hessian-triggered bootstrap fallback; profile and Wald-only results keep
+  `draws = NULL` and return an actionable message from the accessor.
+- The summary and draw tables preserve grouping labels and use frequentist
+  language. The pkgdown reference list includes the new accessor. Wider
+  bayesTLS API compatibility checks remain open.
+
+## 2026-11-30 -- Follow-up G3 fixed asymptotes and bounds
+
+- `Rscript -e 'devtools::test(filter = "followup-a-2pl|fit-4pl|shape-continuous"); cat("FOLLOWUP_A_2PL_TESTS_OK\\n")'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 131 passed, no failures,
+  warnings, or skips; printed `FOLLOWUP_A_2PL_TESTS_OK`.
+- Fixed values are reported on the natural scale and removed from the
+  optimized parameter count. Tests cover both fixed endpoints, either fixed
+  endpoint alone, constrained estimated asymptotes, fit summary quantities,
+  and direct predictions. The default 4PL fit remains available.
+- The release review of the supplementary 2PL reproduction remains pending;
+  the latest manuscript materials have not been opened under the user's
+  instruction to do that after package implementation.
+
+## 2026-11-30 -- Follow-up G2 bounded absolute-threshold inversions
+
+- `Rscript -e 'devtools::test(filter = "followup-a-absolute-thresholds|extract-tdt|shape-continuous"); cat("FOLLOWUP_A_THRESHOLD_TESTS_OK\\n")'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 97 passed, no failures,
+  warnings, or skips; printed `FOLLOWUP_A_THRESHOLD_TESTS_OK`.
+- The focused suite checks row/group-specific temperature-varying shape
+  inversions against direct predictions, including durations other than `tref`,
+  and counts unusable bootstrap roots separately from optimizer convergence.
+- The independent math review found no remaining mismatch in the rate-to-
+  duration conversion. Code review identified silent `group` acceptance on
+  ungrouped and one-level fits; validation and regression tests now reject
+  those unsupported or unknown values.
+- Numerical inversion uses a 201-point observed-temperature grid followed by
+  `uniroot()` for a single detected crossing. Crossings closer than one grid
+  interval can be missed; this limitation is documented. The scientific paper
+  review and frozen-candidate release checks remain outstanding.
+
 Append-only log for validation evidence, handoff notes, and important project
 state. Each dated entry records the goal, the changes, the exact checks run (with
 command text, not summaries), and an interpretation into next steps. GitHub issue
@@ -3259,3 +3311,361 @@ Interpretation:
   candidate before describing the source package as verified. The §17 aphid
   comparison and scientific revision review remain pending; Daniel's latest
   documents have not been opened. No external release or communication occurred.
+
+## 2026-11-30 -- Follow-up G1: censored Beta and additive CTmax intercepts
+
+Goal:
+
+- Implement two bounded paper-model extensions without changing the frozen
+  0.2.0 baseline or its constant-shape comparator. Keep manuscript materials
+  offline and out of the repository.
+
+Checks and evidence:
+
+- `Rscript -e 'devtools::test(filter = "followup-a|multiple-ctmax-random-intercepts|random-effects"); cat("FOLLOWUP_A_MODEL_TESTS_OK\\n")'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 228 passed, 0 failures,
+  warnings, or skips; printed `FOLLOWUP_A_MODEL_TESTS_OK`.
+- `Rscript -e 'devtools::test(filter = "revision-likelihood")'` -> exit 0;
+  11 passed, 0 failures, warnings, or skips. This reruns the current #67
+  predictor-row regression with the expanded formula parser.
+- `Rscript -e 'devtools::document()'` -> exit 0; regenerated `man/tls_bf.Rd`
+  alongside the maintained fit help pages.
+- `Rscript -e 'pkgdown::check_pkgdown(); pkgdown::build_site()'` -> exit 0;
+  `pkgdown::check_pkgdown()` reported `No problems found`, and the site build
+  finished. Quarto printed existing `--katex` / `--mathjax` deprecation warnings.
+- `git diff --check` -> exit 0, clean.
+- `python3 /Users/z3437171/shinichi-brain/tools/slop_check.py /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/README.Rmd /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/NEWS.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/dev-log/known-limitations.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/design/00-vision.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/design/01-model-and-parameterisation.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/design/02-family-registry.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/design/03-likelihoods.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/design/08-random-effects.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/design/46-capability-matrix.md /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/vignettes/random-effects.Rmd`
+  -> `FINDINGS: 0`; README, NEWS, and the random-effects article contain no
+  em dashes.
+- `rg -n 'crossed/nested grouping|second / crossed grouping|at most one intercept term is supported|single random intercepts on `CTmax`|one grouping factor per sub-parameter' pkgdown-site`
+  -> no stale match in the rendered site.
+- Read-only issue review: GitHub issue #67 remains open. No comment, mention,
+  assignment, closure, or other outside communication was made.
+
+Interpretation:
+
+- Explicitly flagged Beta rows use the log-CDF at their supplied assay limit;
+  exact rows retain the Beta density, and bootstrap refits redraw then recensor
+  latent values. Compiled values and derivatives agree with independent R
+  calculations in the tested central and tail cases.
+- `CTmax` can carry additive independent plant/day intercept terms with separate
+  SDs; the synthetic recovery estimated plant SD 0.722 (truth 1.0) and day SD
+  0.460 (truth 0.5). The pinned
+  Snow-gum comparator remains plant-only and does not identify a day variance.
+- These are follow-up changes outside the frozen 0.2.0 candidate and remain
+  unreleased. The #67 code regression passes locally, but issue communication and
+  closure are intentionally withheld under the standing no-contact instruction.
+- Full `devtools::test()`, `devtools::check()`, installed-package checks, and
+  final candidate review remain for the later integration gate. The §17
+  comparator and private manuscript review have not been performed.
+
+## 2026-11-30 -- Follow-up B3: plotting and heat-injury compatibility
+
+Goal:
+
+- Accept the requested bayesTLS-style heat-injury and TDT plotting arguments
+  while preserving established freqTLS defaults and fit semantics.
+
+Checks and evidence:
+
+- Rscript -e 'devtools::document(); devtools::test(filter = "followup-b-plot-compat|followup-b-heat-injury-compat|heat-injury|heat-injury-envelope|fit-4pl", stop_on_failure = TRUE); cat("FOLLOWUP_B_PLOT_HEAT_TESTS_OK\n")'
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 151 passed, 0 failures,
+  warnings, or skips; printed FOLLOWUP_B_PLOT_HEAT_TESTS_OK.
+- Rscript -e 'pkgdown::check_pkgdown(); cat("PKGDOWN_COMPAT_OK\n")'
+  -> exit 0; pkgdown reported No problems found and printed PKGDOWN_COMPAT_OK.
+  Pandoc emitted its existing deprecated --katex option warnings.
+- The prose slop check reported FINDINGS: 0 for NEWS.md, README.Rmd,
+  ROADMAP.md, known-limitations.md, design 01, and capability matrix 46.
+- git diff --check -> exit 0, clean.
+
+Interpretation:
+
+- Heat-injury inputs now accept relative/absolute target labels, T_c,
+  irreversible_mortality, trace_unit, repair_pars, and the bayesTLS repair
+  switch. Explicit trace units convert to minutes. repair_pars interprets
+  r_ref per hour and converts it to per minute; freqTLS repair lists retain
+  per-minute values. Conflicting flags and likely-Celsius repair temperatures
+  fail with named errors.
+- TDT plotting accepts target_surv labels, linear/log/both panels, and a fixed
+  colour while preserving the freqTLS log-panel default. Grouped curves remain
+  separated when a fixed colour is requested. patchwork is optional for paired
+  panels; the function returns a named list if it is unavailable.
+- Boole's read-only heat-injury review found no remaining blocker after the
+  flagged issues were corrected. The plotting review and broader G4/G5 checks
+  remain open. No manuscript or review files were opened or uploaded.
+
+## 2026-11-30 -- Follow-up B API compatibility gate
+
+Goal:
+
+- Verify the implemented `tls()` aliases and extraction surface together with
+  `proportion_eps`, mortality rounding, plotting, and heat-injury compatibility.
+
+Checks and evidence:
+
+- `Rscript -e 'devtools::document(); testthat::test_local(filter = "followup-b", stop_on_failure = TRUE); pkgdown::check_pkgdown(); cat("FOLLOWUP_B_API_TESTS_OK\\n")' && git diff --check`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 78 passed, 0 failures,
+  warnings, or skips; pkgdown reported no problems; `git diff --check` clean.
+  Pandoc emitted existing deprecated `--katex` option warnings.
+- `Rscript -e 'devtools::document(); testthat::test_local(filter = "followup-b-fit4pl-compat|fit-4pl", stop_on_failure = TRUE); cat("FOLLOWUP_B_FIT4PL_COMPAT_OK\\n")' && git diff --check`
+  -> exit 0; 73 passed, 0 failures, warnings, or skips; marker printed.
+  This covers the 69 existing `fit-4pl` tests plus 4 new clear-error checks.
+- `python3 /Users/z3437171/shinichi-brain/tools/slop_check.py docs/dev-log/after-task/2026-11-30-dan-followup-b-api-compat.md`
+  -> exit 0; FINDINGS: 0 (updated report; rerun after final wording).
+
+Interpretation:
+
+- Focused compatibility tests now exercise all implemented Phase B1-B3
+  behaviors in one local run. This is partial G4 evidence, not the full
+  candidate gate. The recognized-argument error path is now covered for
+  `fit_4pl()`; B4 model scope and B5 interval-method comparison remain open.
+  No manuscript or revision file was accessed or uploaded.
+
+## 2026-11-30 -- Follow-up B few-group coverage refresh
+
+Goal:
+
+- Regenerate random-intercept recovery evidence on the current 0.2.0 candidate.
+
+Checks and evidence:
+
+- `Rscript data-raw/re-recovery-study.R`
+  -> exit 0 in 16.2 minutes on R 4.6.0, aarch64-apple-darwin23; 150 fits
+  converged in each group-count cell. CTmax Wald coverage was 0.740, 0.853,
+  0.893, 0.933, and 0.920 at 3, 5, 8, 14, and 30 groups. Relative bias in
+  `sigma_CTmax` was -0.304, -0.200, -0.099, -0.047, and -0.035.
+- `Rscript -e 'x <- readRDS("inst/extdata/re_recovery_results.rds"); stopifnot(x$meta$freqTLS_version == "0.2.0", identical(x$re_recovery$n_ok, rep(150L, 5L))); cat("RE_RECOVERY_CACHE_OK\\n")' && git diff --check`
+  -> exit 0; RE_RECOVERY_CACHE_OK printed; `git diff --check` clean.
+- `python3 /Users/z3437171/shinichi-brain/tools/slop_check.py docs/dev-log/after-task/2026-11-30-dan-followup-b-few-group-coverage.md`
+  -> exit 0; FINDINGS: 0 (370 words).
+
+Interpretation:
+
+- Current code reproduces the low-group variance bias and CTmax Wald under-coverage. The study did not compare profile or bootstrap coverage, so it does not select a best interval method or justify changing an interval default. The current few-group warning remains. Follow-up B5 stays open pending the interval-method comparison.
+
+## 2026-11-30 -- Full candidate integration and package check
+
+Goal:
+
+- Fix full-suite integration defects and verify the installed 0.2.0 source package.
+
+Checks and evidence:
+
+- `Rscript -e 'testthat::test_local(filter = "followup-a-censored-beta|group|predict", stop_on_failure = TRUE); cat("CONTRAST_AND_INVERSE_REGRESSIONS_OK\\n")'`
+  -> exit 0; 167 passed, 0 failures, warnings, or skips. The added contrast
+  regression preserves fixed asymptotes under non-default bounds.
+- `Rscript -e 'testthat::test_local(filter = "group", stop_on_failure = TRUE); cat("GROUP_CONTRAST_REGRESSIONS_OK\\n")' && git diff --check`
+  -> exit 0; 30 passed, 0 failures, warnings, or skips; marker printed.
+- `Rscript -e 'devtools::check()'`
+  -> R CMD build and check completed on R 4.6.0, aarch64-apple-darwin23;
+  0 errors, 0 warnings, 0 notes. First attempt had one NOTE because `.unlazy`
+  was included; after adding `^\\.unlazy$` to `.Rbuildignore`, the rerun
+  reported no hidden files and status OK. Full testthat, examples, and
+  vignette rebuild passed.
+- `Rscript -e 'pkgdown::check_pkgdown(); pkgdown::build_site(); cat("PKGDOWN_FINAL_OK\\n")' && git diff --check`
+  -> pkgdown reported no problems; site build completed and printed marker;
+  diff check passed. Pandoc emitted existing `--katex` and `--mathjax`
+  deprecation warnings.
+- `FREQTLS_SMOKE_LIB=$(mktemp -d /tmp/freqtls-smoke-lib-XXXXXX); export FREQTLS_SMOKE_LIB; R CMD INSTALL --preclean --no-multiarch -l "$FREQTLS_SMOKE_LIB" .`
+  -> installed freqTLS 0.2.0 into a temporary library.
+- `R_LIBS="/private/tmp/freqtls-smoke-lib-ew8DAM" Rscript --vanilla -e 'library(freqTLS); raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 772); std_min <- standardize_data(raw, temp = "temp", duration = "duration", n_total = "total", n_surv = "survived", duration_unit = "minutes"); legacy_hr <- std_min; legacy_hr$duration <- legacy_hr$duration / 60; legacy_hr$logd <- log10(legacy_hr$duration); meta <- attr(legacy_hr, "tdt_meta"); meta$duration_unit <- "hours"; attr(legacy_hr, "tdt_meta") <- meta; messages <- character(); f_min <- fit_4pl(std_min, family = "binomial", t_ref = 60, quiet = TRUE); f_hr <- withCallingHandlers(fit_4pl(legacy_hr, family = "binomial", t_ref = 60, quiet = TRUE), message = function(m) {messages <<- c(messages, conditionMessage(m)); invokeRestart("muffleMessage")}); stopifnot(isTRUE(all.equal(f_hr$data$duration, f_min$data$duration)), any(grepl("Converting standardized", messages, fixed = TRUE))); printed <- capture.output(print(tls(f_min, method = "wald"))); stopifnot(inherits(tls(f_min, method = "wald"), "freq_tls_summary"), any(grepl("<tls>", printed, fixed = TRUE))); cat("INSTALLED_LEGACY_UNIT_AND_PRINT_SMOKE_OK\n")'`
+  -> exit 0; conversion to minutes matched the current minutes path, the
+  conversion message was captured, and `print.freq_tls_summary` dispatched.
+- `python3 /Users/z3437171/shinichi-brain/tools/slop_check.py /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS/docs/dev-log/after-task/2026-11-30-candidate-integration-fixes.md`
+  -> exit 0; FINDINGS: 0 (after-task report).
+
+- Dual-package print/load-order smoke used `R_LIBS="/tmp/freqtls-bayes-smoke-lib-M9jbmE:/private/tmp/freqtls-smoke-lib-ew8DAM" Rscript --vanilla -e 'suppressPackageStartupMessages(library(freqTLS)); suppressPackageStartupMessages(library(bayesTLS)); raw <- freqTLS::simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 773); std_b <- bayesTLS::standardize_data(raw, temp = "temp", duration = "duration", n_total = "total", n_surv = "survived", duration_unit = "minutes"); b <- bayesTLS::fit_4pl(std_b, fit = FALSE); std_f <- freqTLS::standardize_data(raw, temp = "temp", duration = "duration", n_total = "total", n_surv = "survived", duration_unit = "minutes"); f <- freqTLS::fit_4pl(std_f, family = "binomial", t_ref = 60, quiet = TRUE); s <- freqTLS::tls(f, method = "wald"); bo <- capture.output(print(b)); fo <- capture.output(print(s)); stopifnot(any(grepl("<bayes_tls>", bo, fixed = TRUE)), any(grepl("<tls>", fo, fixed = TRUE))); cat("DUAL_PACKAGE_PRINT_ORDER_OK\n")'`
+  -> exit 0; `DUAL_PACKAGE_PRINT_ORDER_OK` printed. Repeated in a second fresh session with package load order reversed; exit 0 and same marker. bayesTLS 1.3.0 used `fit = FALSE`, with no MCMC.
+
+Interpretation:
+
+- The source-package gate is clean on this candidate. BayesTLS load-order
+  interaction, interval-method coverage, exact supplement comparisons, and the
+  remaining package follow-up scope are not established by these checks.
+  Manuscript-related files remain unopened and offline.
+
+## 2026-11-30 -- Crossed-cell extraction and final local checks
+
+Checks and evidence:
+
+- `Rscript -e 'testthat::test_local(filter = "followup-a-absolute-thresholds", stop_on_failure = TRUE); cat("ABSOLUTE_THRESHOLD_FOCUSED_OK\\n")'`
+  -> exit 0; 33 passed, 0 failures, warnings, or skips. This covers cell-specific
+  absolute `CTmax` and `T_crit` inversions plus grouped bootstrap extraction
+  when `CTmax` and shape formulas use crossed source factors.
+- `Rscript -e 'devtools::document(); cat("DOCS_REGENERATED_OK\\n")' && git diff --check`
+  -> exit 0; help files regenerated and the diff check passed. This followed
+  removal of duplicate `fit_4pl()` asymptote argument entries reported by the
+  first full check.
+- `Rscript -e 'devtools::check()'`
+  -> exit 0 on R 4.6.0, aarch64-apple-darwin23; 0 errors, 0 warnings, 0 notes.
+- `Rscript -e 'pkgdown::check_pkgdown(); pkgdown::build_site(); cat("PKGDOWN_FINAL_OK\\n")' && git diff --check`
+  -> exit 0; no pkgdown problems, site built, and diff check passed. Pandoc
+  emitted existing deprecated `--katex` and `--mathjax` option warnings.
+- `FREQTLS_SMOKE_LIB=$(mktemp -d /tmp/freqtls-final-smoke-XXXXXX); R CMD INSTALL --preclean --no-multiarch -l "$FREQTLS_SMOKE_LIB" . && for order in freqTLS-first bayesTLS-first; do R_LIBS="$FREQTLS_SMOKE_LIB:/tmp/freqtls-bayes-smoke-lib-M9jbmE" Rscript --vanilla -e 'args <- commandArgs(TRUE); if (args[[1]] == "freqTLS-first") { suppressPackageStartupMessages(library(freqTLS)); suppressPackageStartupMessages(library(bayesTLS)) } else { suppressPackageStartupMessages(library(bayesTLS)); suppressPackageStartupMessages(library(freqTLS)) }; freq <- structure(list(summary=data.frame(quantity="CTmax", median=36, lower=35, upper=37), meta=list(mode="relative", params="CTmax", method="wald", pdHess=TRUE)), class=c("freq_tls_summary", "tls", "list")); bayes <- structure(list(summary=data.frame(quantity="CTmax", median=36, lower=35, upper=37), meta=list(mode="relative", params="CTmax")), class=c("tls", "list")); a <- capture.output(print(freq)); b <- capture.output(print(bayes)); stopifnot(any(grepl("pdHess", a)), any(grepl("<tls>", b, fixed=TRUE))); cat("INSTALLED_TLS_LOAD_ORDER_OK\\n")' "$order" || exit 1; done; git diff --check`
+  -> exit 0; candidate installed to a temporary library. Fresh sessions printed
+  synthetic freqTLS and bayesTLS `tls` summaries in both package load orders.
+
+Interpretation:
+
+- `tls_cellmean_labels()` preserves all fitted factor levels while mapping
+  crossed source rows to one-hot coefficient cells. This prevents a valid
+  single-cell absolute-threshold inversion from rebuilding a one-level model
+  matrix. The temperature-varying shape remains evaluated at the requested
+  temperature.
+- These results complete local source-package and pkgdown checks for the
+  current tree. Broader interval-method comparisons and remaining compatibility
+  decisions are still open. No manuscript or revision file was opened or
+  uploaded, and no GitHub state or external communication was changed.
+
+## 2026-11-30 -- Follow-up B1-B2 translation and bayesTLS parity
+
+Checks and evidence:
+
+- `Rscript -e 'testthat::test_local(filter = "followup-b-fit4pl-compat", stop_on_failure = TRUE); cat("FIT4PL_EXACT_TRANSLATION_OK\\n")'`
+  -> exit 0; 20 passed, 0 failures, warnings, or skips. New checks compare
+  grouped beta-binomial and left-censored Beta `fit_4pl()` calls with explicit
+  `fit_tls()` calls, including estimates, log likelihood, design matrices,
+  fixed asymptotes, and censoring inputs.
+- `R_LIBS=/tmp/freqtls-bayes-smoke-lib-M9jbmE Rscript --vanilla -e 'd <- data.frame(temp=c(30,32,34), duration=c(60,120,240), n=c(3L,5L,7L), mortality=c(0.5,0.5,0.5)); f <- freqTLS::standardize_data(d, temp="temp", duration="duration", n_total="n", mortality="mortality", duration_unit="minutes"); b <- bayesTLS::standardize_data(d, temp="temp", duration="duration", n_total="n", mortality="mortality", duration_unit="minutes"); stopifnot(identical(f$n_surv,b$n_surv), identical(f$n_dead,b$n_dead), identical(f$survival,b$survival)); p <- data.frame(temp=c(30,32,34), duration=c(60,120,240), p=c(0,0.2,1)); fp <- suppressWarnings(freqTLS::standardize_data(p,temp="temp",duration="duration",proportion="p",proportion_eps=0.02,duration_unit="minutes")); bp <- suppressWarnings(bayesTLS::standardize_data(p,temp="temp",duration="duration",proportion="p",proportion_eps=0.02,duration_unit="minutes")); stopifnot(identical(fp$survival,bp$survival), identical(attr(fp,"tdt_meta")$proportion_eps,attr(bp,"tdt_meta")$proportion_eps)); cat("BAYESTLS_ROUNDING_EPS_PARITY_OK\\n")'`
+  -> exit 0 against bayesTLS 1.3.0; survivor-first odd-count mortality
+  rounding and the clamped proportions and metadata matched exactly. Loading
+  both packages printed their existing `print.tls` S3 registration notice.
+- `Rscript data-raw/re-interval-coverage-study.R pilot`
+  -> exit 0 in 2.54 minutes on R 4.6.0, aarch64-apple-darwin23. The all-group
+  pilot used two datasets at each of 3, 5, 8, 14, and 30 groups, 49 bootstrap
+  refits, and six profile points. All 10 model fits converged with positive
+  Hessians; every requested Wald, profile, and bootstrap interval was finite.
+  Pilot output: `/tmp/freqtls-re-interval-pilot-2bc75a92303b.rds`.
+- Timing from the pilot averaged 1.468, 2.224, 3.378, 6.134, and 14.639 seconds
+  per grouped bootstrap interval batch at 3, 5, 8, 14, and 30 groups,
+  respectively. The corresponding profile times were 0.998, 1.514, 2.428,
+  4.793, and 8.874 seconds at six points. Scaling to 199 bootstrap refits and
+  20 profile points gives about 10.7 hours for intervals, plus about 1.8 hours
+  for the model fits, for an estimated 12.5-hour sequential campaign. The full
+  study is not launched; it requires explicit approval under the three-hour
+  simulation gate.
+
+Interpretation:
+
+- Exact grouped-count and censored-Beta translation behavior is now directly
+  compared with explicit engine calls. The odd-count mortality and epsilon
+  behavior match the installed bayesTLS 1.3.0 standardizer on the tested input.
+- The small timing pilot verifies feasibility and cost only; two replicates per
+  group count do not estimate coverage. The 220-replicate study remains
+  unstarted pending approval. No interval default was changed.
+- The 12.5-hour estimate is provisional and sequential. No DRAC job, output
+  directory, or full simulation was started.
+
+## 2026-11-30 -- Follow-up Unlazy G0-G6 verification
+
+Checks and evidence:
+
+- `node /Users/z3437171/.codex/skills/unlazy/scripts/gate-check.mjs --approve --timeout 900 --root "$PWD" --cwd "$PWD" .unlazy/GATES-followup.md`
+  -> exit 0 across the corrected G3-G6 runnable gates: fixed-asymptote 2PL
+  tests, the Phase B compatibility filter, full `devtools::check()` with 0
+  errors/warnings/notes, and `pkgdown::check_pkgdown()` plus site build.
+- The same exact command on the corrected ledger then ran G0-G2 and exited 0:
+  candidate SHA and live lease; left-censored Beta and crossed-intercept model
+  tests; and temperature-varying absolute-threshold extraction tests. All seven
+  runnable gates are now recorded as met by the ledger.
+- `node /Users/z3437171/.codex/skills/unlazy/scripts/gate-check.mjs --status .unlazy/GATES-followup.md`
+  -> exit 0; seven gates met, three manual gates remain open: the full interval
+  coverage comparison, the private supplement comparator, and the frozen local
+  release packet.
+- `git diff --check` -> clean. The after-task report passed
+  `python3 ~/shinichi-brain/tools/slop_check.py "$PWD/docs/dev-log/after-task/2026-11-30-dan-followup-b-api-compat.md"`
+  with 0 hits in 394 words.
+
+What did not go smoothly:
+
+- The first gate execution failed with exit 127 because CHECK commands were
+  wrapped in Markdown backticks, which made `/bin/sh` interpret test output as
+  shell commands. The ledger now stores raw shell commands. The reruns above
+  pass and the evidence records their resolved shell and worktree.
+
+Interpretation:
+
+- The current local source passes the seven runnable follow-up checks. This is
+  not the final frozen candidate: G7 still needs explicit approval for the
+  estimated 12.5-hour interval study, G8 remains deferred until package work is
+  complete and Daniel's latest revision files can be reviewed offline, and G9
+  awaits final candidate freeze and handoff evidence. No manuscript file was
+  opened or uploaded.
+
+## 2026-11-30 -- fit_4pl moderator metadata review fixes
+
+Checks and evidence:
+
+- `Rscript -e 'testthat::test_local(filter = "followup-b-fit4pl-compat", stop_on_failure = TRUE); cat("FIT4PL_EXACT_TRANSLATION_OK\\n")' && git diff --check`
+  -> exit 0; 41 passed, 0 failures, warnings, or skips. Covers random-only
+  crossed `CTmax` fits with `extract_tdt()` and bootstrap `tls()`, as well as a
+  variable used in both fixed `CTmax` and random-intercept terms.
+- `Rscript -e 'testthat::test_local(filter = "followup-b-fit4pl-compat|fit-4pl|multiple-ctmax-random-intercepts", stop_on_failure = TRUE); cat("FIT4PL_AND_CROSSED_RE_TESTS_OK\\n")' && git diff --check`
+  -> exit 0; 129 passed, 0 failures, warnings, or skips.
+- `Rscript -e 'testthat::test_local(filter = "followup-b", stop_on_failure = TRUE); cat("FOLLOWUP_B_API_TESTS_OK\\n")' && git diff --check`
+  -> exit 0; 119 passed, 0 failures, warnings, or skips, after the moderator
+  metadata fixes.
+- Boole's read-only API audit identified the two metadata edge cases and signed
+  off on the targeted code/test correction by inspection. The full Phase B
+  filter and full source-package check must be rerun after this last source edit.
+
+Interpretation:
+
+- `fit_4pl()` now takes moderator labels from the parsed fixed `CTmax` design,
+  preserving a variable that also appears in a random term. It stores `NULL`
+  for an intercept-only fixed `CTmax` design so extraction and bootstrap
+  summaries follow the established default grouping behavior.
+- The reviewer did not rerun the suites; the recorded 41- and 129-test results
+  are from this lane. The frozen-candidate checks remain stale after this edit.
+
+Reverification after the metadata fix:
+
+- `Rscript -e 'testthat::test_local(filter = "followup-b", stop_on_failure = TRUE); cat("FOLLOWUP_B_API_TESTS_OK\\n")' && git diff --check`
+  -> exit 0; 119 passed, 0 failures, warnings, or skips.
+- `node /Users/z3437171/.codex/skills/unlazy/scripts/gate-check.mjs --approve --timeout 900 --root "$PWD" --cwd "$PWD" .unlazy/GATES-followup.md`
+  -> exit 0; G4 Phase B tests, G5 full source check, and G6 pkgdown check/site
+  build all passed. The package check reported `Status: OK`, with zero errors,
+  warnings, and notes.
+- `node /Users/z3437171/.codex/skills/unlazy/scripts/gate-check.mjs --status .unlazy/GATES-followup.md`
+  -> exit 0; seven runnable gates met, with G7 interval coverage, G8 private
+  supplement comparator, and G9 frozen local packet still open.
+- `git diff --check` -> clean. The updated after-task report passed the
+  naturalness check with 0 hits.
+
+## 2026-11-30 -- B1 exact facade translation regression audit
+
+Checks and evidence:
+
+- `Rscript -e 'testthat::test_local(filter = "followup-b-fit4pl-compat", stop_on_failure = TRUE); cat("FIT4PL_EXACT_TRANSLATION_OK\\n")' && git diff --check`
+  -> exit 0; 32 passed, 0 failures, warnings, or skips. Covers grouped count
+  translation, left-censored Beta translation, crossed `CTmax` intercepts,
+  independent `low`/`up`/`k` formulas, duration conversion from raw hours to
+  minute-valued `log_time`, reference-time metadata, and bound forwarding.
+- `Rscript -e 'testthat::test_local(filter = "followup-b-fit4pl-compat|fit-4pl|multiple-ctmax-random-intercepts", stop_on_failure = TRUE); cat("FIT4PL_AND_CROSSED_RE_TESTS_OK\\n")' && git diff --check`
+  -> exit 0; 120 passed, 0 failures, warnings, or skips. Includes the facade
+  regression and the existing engine-level crossed-intercept recovery tests.
+- `Rscript -e 'testthat::test_local(filter = "followup-b", stop_on_failure = TRUE); cat("FOLLOWUP_B_API_TESTS_OK\\n")' && git diff --check && python3 ~/shinichi-brain/tools/slop_check.py "$PWD/docs/dev-log/after-task/2026-11-30-dan-followup-b-api-compat.md"`
+  -> exit 0 on R 4.6.0 aarch64-apple-darwin23; 110 passed, 0 failures,
+  warnings, or skips. The after-task report passed the slop checker with 0 hits
+  in 343 words; `git diff --check` was clean.
+
+Implementation:
+
+- `fit_4pl()` now normalizes each coordinate's random-effect descriptor with
+  `tls_re_terms()` before extracting grouping-variable names. This handles
+  both one descriptor and a list of independent intercepts without changing
+  moderator labels or the fitted likelihood.
+- The facade regression failed before the fix after a successful engine fit:
+  `vapply()` received a list of `CTmax` descriptors and tried to read
+  `group_var` from the list as if it were one descriptor. The fixed regression
+  now passes and confirms no random grouping column is reported as a fixed
+  moderator.
+
+Interpretation:
+
+- `fit_4pl()` now completes for the supported multiple-`CTmax`-intercept form,
+  and its estimates, log likelihood, and random-effect terms match direct
+  `fit_tls()` fitting on the same data.
+- This closes the identified facade failure only. The full candidate checks,
+  few-group interval comparison, Daniel's supplement comparator, and remaining
+  deferred package scopes remain open.

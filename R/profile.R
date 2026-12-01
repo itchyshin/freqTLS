@@ -21,7 +21,7 @@
 #'   `CTmax`, `CTmax:<grp>` \tab `beta_CT[g]` \tab identity \cr
 #'   `z`, `z:<grp>` \tab `beta_logz[g]` \tab `exp` \cr
 #'   `log_z`, `log_z:<grp>` \tab `beta_logz[g]` \tab identity \cr
-#'   `low` \tab `beta_low` \tab `plogis` \cr
+#'   `low` \tab `beta_low` \tab `low_min + low_w * plogis` \cr
 #'   `k` \tab `beta_logk` \tab `exp` \cr
 #'   `phi` \tab `log_phi` \tab `exp` \cr
 #'   `up` \tab (Wald/delta fallback) \tab -- \cr
@@ -34,6 +34,9 @@
 #' freqTLS falls back to the delta-method Wald interval for `up`
 #' and says so. Group contrasts (`dCTmax`, `dlog_z`) are profiled
 #' directly by recoding the design so the contrast is itself a coordinate.
+#' General continuous-regression coefficients for `low` or `k` are on the link
+#' scale and are not response-scale profile targets; use `confint()` for their
+#' link-scale Wald intervals.
 #'
 #' @param fitted A `profile_tls` fit from [fit_tls()].
 #' @param parm A single target name (see Targets).
@@ -82,6 +85,21 @@ profile.profile_tls <- function(fitted, parm, level = 0.95, npoints = 30L,
     cli::cli_abort("Profiling requires the live TMB object retained in {.code fit$obj}.")
   }
 
+  # Natural-scale profiles are defined for shared or cell-means shape values.
+  # A general shape-regression coefficient is on the link scale; routing it
+  # through the response transformation would silently report exp(beta) or
+  # plogis(beta) as though it were a fitted shape value.
+  if (grepl("^(low|k)(:|$)", parm)) {
+    role <- if (startsWith(parm, "low")) "low" else "log_k"
+    profileable <- fitted$shape_profileable[[role]] %||% TRUE
+    if (!isTRUE(profileable)) {
+      cli::cli_abort(c(
+        "Direct profiling is not supported for general {.val {role}} regression coefficients.",
+        i = "Use {.code confint(fit, method = \"wald\")} to report the coefficient and its interval on the link scale."
+      ))
+    }
+  }
+
   target <- tls_resolve_target(fitted, parm)
 
   # A random-effects fit cannot profile a group contrast: the contrast refit
@@ -91,6 +109,10 @@ profile.profile_tls <- function(fitted, parm, level = 0.95, npoints = 30L,
       "Contrast profiling under a random effect is not supported.",
       i = "The contrast refit would drop the random block; use {.code confint(fit, method = \"wald\")} for the contrast."
     ))
+  }
+
+  if (identical(target$kind, "fixed")) {
+    return(tls_fixed_profile(target, level))
   }
 
   # `up` is not yet profiled (disjoint-bounds beta_up); fall back to Wald/delta and say so.
@@ -145,6 +167,12 @@ tls_resolve_target <- function(fit, parm) {
   par_names <- names(par)
   levels_g <- fit$group_levels
   ng <- length(levels_g)
+
+  fixed_asymptote <- tls_fixed_asymptote_value(fit, parm)
+  if (!is.null(fixed_asymptote)) {
+    return(list(kind = "fixed", parm = parm, estimate = fixed_asymptote,
+                transformation = "fixed", scale = "response"))
+  }
 
   # Contrast targets: dCTmax:<a>-<b> and dlog_z:<a>-<b> (also accept dz:<a>-<b>).
   if (grepl("^d", parm)) {
@@ -201,21 +229,27 @@ tls_resolve_target <- function(fit, parm) {
 
   # low family: profile beta_low[g] on the logit scale (shared or grouped).
   if (parm == "low" || grepl("^low:", parm)) {
-    g <- tls_shape_index(parm, "low", "beta_low", par_names, levels_g)
+    g <- tls_shape_index(parm, "low", "beta_low", par_names,
+                         colnames(fit$tmb_inputs$data$X_low))
     pos <- tls_coord_position(par_names, "beta_low", g)
     theta_hat <- unname(par[pos])
+    low_min <- as.numeric(fit$tmb_inputs$data$low_min)
+    low_w <- as.numeric(fit$tmb_inputs$data$low_w)
     return(list(
       kind = "coord", parm = parm,
       tmb_parameter = "beta_low", index = g, position = pos,
-      theta_hat = theta_hat, transformation = "plogis",
+      theta_hat = theta_hat, transformation = "low_bounds",
+      low_min = low_min, low_w = low_w,
       link = "logit", scale = "logit",
-      estimate = stats::plogis(theta_hat), natural_name = parm
+      estimate = low_min + low_w * stats::plogis(theta_hat),
+      natural_name = parm
     ))
   }
 
   # k family: profile beta_logk[g], transform with exp (shared or grouped).
   if (parm == "k" || grepl("^k:", parm)) {
-    g <- tls_shape_index(parm, "k", "beta_logk", par_names, levels_g)
+    g <- tls_shape_index(parm, "k", "beta_logk", par_names,
+                         colnames(fit$tmb_inputs$data$X_logk))
     pos <- tls_coord_position(par_names, "beta_logk", g)
     theta_hat <- unname(par[pos])
     return(list(
@@ -304,10 +338,10 @@ tls_coord_position <- function(par_names, base, g) {
 #' per group. A bare name (`low`) is the shared coefficient when there is exactly
 #' one, and ambiguous when there are several; a grouped name (`low:<g>`) is the
 #' group's coefficient. `internal_base` is the TMB coordinate (`beta_low` /
-#' `beta_logk`); the shape design shares the `CTmax` / `log_z` group levels.
+#' `beta_logk`); `shape_levels` are the columns of that shape's own design.
 #' @keywords internal
 #' @noRd
-tls_shape_index <- function(parm, base, internal_base, par_names, levels_g) {
+tls_shape_index <- function(parm, base, internal_base, par_names, shape_levels) {
   n_coef <- sum(par_names == internal_base)
   if (n_coef == 1L) {
     if (!identical(parm, base)) {
@@ -318,7 +352,21 @@ tls_shape_index <- function(parm, base, internal_base, par_names, levels_g) {
     }
     return(1L)
   }
-  tls_group_index(parm, base, levels_g)
+  if (identical(parm, base)) {
+    cli::cli_abort(c(
+      "{.val {base}} has more than one fitted shape coefficient.",
+      i = "Request a coefficient by name, such as {.val {base}:{shape_levels[1]}}."
+    ))
+  }
+  shape_name <- sub(paste0("^", base, ":"), "", parm)
+  index <- match(shape_name, shape_levels)
+  if (is.na(index)) {
+    cli::cli_abort(c(
+      "Shape coefficient {.val {parm}} is not in this fit.",
+      i = "Available shape levels: {.val {shape_levels}}."
+    ))
+  }
+  as.integer(index)
 }
 
 # ---- map-refit profile evaluator --------------------------------------------
@@ -529,7 +577,7 @@ tls_profile_ci_curve <- function(fit, target, level, npoints, trace) {
   }
 
   # Transform endpoints + estimate to the natural scale.
-  trf <- function(x) if (is.finite(x)) tls_apply_transform(x, target$transformation) else NA_real_
+  trf <- function(x) if (is.finite(x)) tls_apply_target_transform(x, target) else NA_real_
   conf.low <- trf(lo)
   conf.high <- trf(hi)
   # exp / plogis are increasing, so order is preserved; guard anyway.
@@ -537,7 +585,7 @@ tls_profile_ci_curve <- function(fit, target, level, npoints, trace) {
     tmp <- conf.low; conf.low <- conf.high; conf.high <- tmp
   }
 
-  profile_value <- vapply(grid, function(x) tls_apply_transform(x, target$transformation),
+  profile_value <- vapply(grid, function(x) tls_apply_target_transform(x, target),
                           numeric(1L))
 
   structure(
@@ -567,6 +615,45 @@ tls_apply_transform <- function(x, transformation) {
     exp = exp(x),
     plogis = stats::plogis(x),
     cli::cli_abort("Unknown transformation {.val {transformation}}.")
+  )
+}
+
+tls_apply_target_transform <- function(x, target) {
+  if (identical(target$transformation, "low_bounds")) {
+    return(target$low_min + target$low_w * stats::plogis(x))
+  }
+  tls_apply_transform(x, target$transformation)
+}
+
+tls_fixed_asymptote_value <- function(fit, parm) {
+  if (!parm %in% c("low", "up")) return(NULL)
+  data <- fit$tmb_inputs$data
+  flag <- data[[paste0("fixed_", parm)]]
+  value <- data[[paste0("fixed_", parm, "_value")]]
+  if (length(flag) != 1L || !isTRUE(as.logical(flag)) ||
+      length(value) != 1L || !is.finite(value)) {
+    return(NULL)
+  }
+  as.numeric(value)
+}
+
+tls_fixed_profile <- function(target, level) {
+  value <- as.numeric(target$estimate)
+  structure(
+    list(
+      parm = target$parm,
+      profile_value = value,
+      deviance = 0,
+      estimate = value,
+      conf.low = value,
+      conf.high = value,
+      conf.status = "fixed",
+      cutoff = stats::qt(1 - (1 - level) / 2, df = 1)^2,
+      level = level,
+      scale = "response",
+      transformation = "fixed"
+    ),
+    class = "profile_tls_profile"
   )
 }
 
@@ -787,9 +874,21 @@ tls_contrast_refit <- function(fit, target) {
   n_obs <- length(d$y)
   ncol_X <- ncol(X)
 
-  b4c <- compute_4pl_bounds(0, 1)
+  original_data <- fit$tmb_inputs$data
+  b4c <- list(
+    low_min = original_data$low_min,
+    low_w = original_data$low_w,
+    up_min = original_data$up_min,
+    up_w = original_data$up_w
+  )
+  fixed_low <- isTRUE(as.logical(original_data$fixed_low))
+  fixed_up <- isTRUE(as.logical(original_data$fixed_up))
+  fixed_low_value <- original_data$fixed_low_value
+  fixed_up_value <- original_data$fixed_up_value
   tmb_data <- list(
     y = d$y, n = d$n,
+    left_censored = as.integer(d$left_censored %||% rep(FALSE, n_obs)),
+    censor_limit = as.numeric(d$censor_limit %||% rep(0, n_obs)),
     log_time = log10(d$time), temp = d$temp,
     X_CT = X, X_logz = X,
     X_low = matrix(1, n_obs, 1L),    # shapes are shared on the contrast refit
@@ -800,7 +899,13 @@ tls_contrast_refit <- function(fit, target) {
     log10_tref = log10(fit$tref),
     low_min = b4c$low_min, low_w = b4c$low_w,
     up_min = b4c$up_min, up_w = b4c$up_w,
+    fixed_low = as.integer(fixed_low),
+    fixed_low_value = fixed_low_value,
+    fixed_up = as.integer(fixed_up),
+    fixed_up_value = fixed_up_value,
     re_index = rep(0L, n_obs),   # contrasts are fixed-group fits: no RE
+    re_index_CT = matrix(-1L, n_obs, 1L),
+    re_sd_index_CT = integer(0), n_re_CT_terms = 0L,
     re_index_logz = rep(0L, n_obs),
     re_index_low = rep(0L, n_obs),
     re_index_logk = rep(0L, n_obs)
@@ -820,7 +925,9 @@ tls_contrast_refit <- function(fit, target) {
   logz_start <- c(logz_by_grp[[target$ref]], logz_by_grp[lvl[-1L]] - logz_by_grp[[target$ref]])
 
   parameters <- list(
-    beta_low = stats::qlogis((est$estimate[est$parameter == "low"] - b4c$low_min) / b4c$low_w),
+    beta_low = if (fixed_low) 0 else stats::qlogis(
+      (est$estimate[est$parameter == "low"] - b4c$low_min) / b4c$low_w
+    ),
     beta_up = stats::qlogis(0.95),
     beta_logk = log(est$estimate[est$parameter == "k"]),
     beta_CT = unname(ct_start),
@@ -831,7 +938,7 @@ tls_contrast_refit <- function(fit, target) {
       log(100)
     },
     b_CT = numeric(0),   # no RE on the contrast refit
-    log_sd_CT = 0,
+    log_sd_CT = numeric(0),
     b_logz = numeric(0),
     log_sd_logz = 0,
     b_low = numeric(0),
@@ -845,8 +952,10 @@ tls_contrast_refit <- function(fit, target) {
   parameters$beta_up <- stats::qlogis(min(max(up_frac, 1e-6), 1 - 1e-6))
 
   map <- list()
+  if (fixed_low) map$beta_low <- factor(NA)
+  if (fixed_up) map$beta_up <- factor(NA)
   if (identical(fam$family_code, 0L)) map$log_phi <- factor(NA)
-  map$log_sd_CT <- factor(NA)   # no RE on the contrast refit
+  map$log_sd_CT <- factor(integer(0)) # empty SD vector on the contrast refit
   map$log_sd_logz <- factor(NA)
   map$log_sd_low <- factor(NA)
   map$log_sd_logk <- factor(NA)

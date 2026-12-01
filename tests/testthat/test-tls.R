@@ -34,8 +34,10 @@ test_that("check_tls and tls surface a non-positive-definite Hessian", {
   expect_false(summary$meta$pdHess)
   expect_match(paste(capture.output(print(summary)), collapse = " "),
                "pdHess = FALSE")
-  profiled <- suppressWarnings(tls(fitted, method = "profile"))
+  profiled <- suppressWarnings(tls(fitted, method = "profile",
+                                   nboot = 20, seed = 1))
   expect_identical(profiled$meta$method, "bootstrap")
+  expect_equal(nrow(get_tls_est(profiled, what = "draws")), 40L)
 })
 
 test_that("check_tls uses fitted CTmax values for one-column numeric designs", {

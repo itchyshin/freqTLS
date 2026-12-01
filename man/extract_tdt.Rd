@@ -20,12 +20,14 @@ extract_tdt(
 
 \item{target_surv}{\code{"relative"} (curve midpoint, default), \code{"absolute"}
 (50\% survival), or a numeric survival level in \verb{(0, 1)} for an LTx CTmax.
-An absolute target must lie strictly between the fitted asymptotes for every
-reported group; otherwise no finite crossing exists.}
+An absolute target must have one crossing inside the observed temperature
+range for every fitted group. Constant or cell-mean shapes use the closed
+form; temperature-varying shapes use a bounded inverse.}
 
 \item{lethal}{If \code{TRUE}, also derive \code{T_crit} (the damage-rate-floor critical
-temperature, \code{CTmax + z * log10(rate / 100)}, \code{rate} log-uniform over
-\code{TC_rate_range}), using the lethal temperature at one hour.}
+temperature, using a one-hour anchor for constant shapes and a bounded
+inverse at the equivalent duration for temperature-varying shapes. \code{rate}
+is log-uniform over \code{TC_rate_range}.}
 
 \item{TC_rate_range}{Damage-rate floor range (percent of lethal dose per hour)
 for \code{T_crit}. Default \code{c(0.1, 1)}.}
@@ -55,6 +57,14 @@ derived estimate from one parametric-bootstrap refit: it is a resampled
 frequentist estimate, not a posterior draw. \verb{*_median} is the
 maximum-likelihood point estimate and \verb{*_lower} / \verb{*_upper} are bootstrap
 percentiles.
+For temperature-varying shape formulas, each absolute-threshold bootstrap
+draw is inverted over the observed temperature range. A draw without exactly
+one detected crossing is retained as \code{NA} with \code{.valid = FALSE}; counts by
+quantity and fitted group are returned in \code{meta$inversion_counts}, including
+requested and converged bootstrap refits. For temperature-varying shapes,
+percentile limits are withheld when fewer than 20 bootstrap inversions remain
+usable for a quantity and fitted group. Reported percentiles condition on
+successful crossings over the pooled fitted temperature range.
 }
 \examples{
 \donttest{

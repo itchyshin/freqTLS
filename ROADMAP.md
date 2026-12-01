@@ -9,23 +9,27 @@ The authoritative fitted/planned/unsupported boundary is
 `docs/dev-log/known-limitations.md` and `docs/design/46-capability-matrix.md`;
 the live phase board is `docs/dev-log/dashboard/`.
 
-**Version status:** 0.2.0 correctness candidate under validation; no release or CRAN submission has been made.
+Version status: 0.2.0 correctness candidate under validation; no release or CRAN submission has been made.
 
-## 0.2.0 correctness update (in progress)
+## 0.2.0 correctness and compatibility candidate (under validation)
 
 The candidate corrects likelihood diagnostics, duration-unit handling,
 one-hour threshold definitions, row-specific predictions, summary scales, and
-formula validation while keeping the constant-shape benchmark defaults.
+formula validation while keeping the constant-shape benchmark defaults. It also
+includes the completed left-censored Beta, multiple independent `CTmax`
+intercepts, fixed-asymptote 2PL, varying-shape absolute inversion, and bounded
+`tls()` / plotting compatibility work. These capabilities still need the
+candidate-level gates below; they are not released.
 
-## Follow-up program (not in 0.2.0)
+## Further work beyond the 0.2.0 candidate
 
-* Extend one parameter at a time with left-censored Beta data, additional random
-  intercepts, group-varying absolute thresholds with bounded inversion for
-  temperature-varying shapes, and fixed asymptotes / bounds for 2PL comparisons.
-* Review helper and `tls()` compatibility, returned bootstrap draws, mortality
-  rounding, plotting arguments, and Bayesian-only arguments before changing
-  defaults. Resolve small-group interval coverage using recovery and coverage
-  evidence.
+* Compare interval coverage and failure rates for the candidate's Wald, profile,
+  and bootstrap procedures before changing few-group guidance or defaults. The
+  full candidate-qualified study is still pending.
+* Continue compatibility work where translations remain incomplete, including
+  exact `fit_4pl()` mappings. Broader distributional families and correlated,
+  random-slope, crossed, or nested random effects remain outside this package's
+  current model scope.
 
 The active phase rebases the reader-facing examples on the pinned `bayesTLS`
 supplement: the same canonical empirical data, subsets, endpoints, formulas,
@@ -80,7 +84,7 @@ Owners: Florence + Darwin (parallel with Phase 5 after Phase 3). `R/predict.R`,
 Confidence-Eye profile and interval plots); `test-predict`. **Gate:** monotone
 surfaces; the eye plots render; Florence's figure-audit passes.
 
-### Phase 5 -- bayesTLS benchmark harness (implemented)
+### bayesTLS benchmark harness (implemented)
 
 Owners: Curie + Jason + Rose (parallel with Phase 4). The installed raw shrimp
 proportions and `standardize_data(mortality = ...)` reconstruct counts at fit
@@ -114,7 +118,7 @@ The v0.1 milestone (core) is count data (binomial and beta-binomial), shared
 shape, grouped `CTmax`/`z`, profile CIs (and Wald), a brms/drmTMB-style formula
 interface (`tls_bf()`), and the cached three-way benchmark. Later implementation
 milestones added the Beta family, random effects, bootstrap CIs, heat-injury,
-and shape predictors — **all shipped experimentally in 0.1.0**. Genuinely
+and shape predictors, all shipped experimentally in 0.1.0. Genuinely
 still out of scope: time-to-event, multi-trait responses, a fit-time
 absolute-threshold option and non-default `bounds`, a profile interval or random
 effect for the upper asymptote `up`. Submission remains deferred until the
@@ -127,12 +131,12 @@ fitted repair dynamics remain bayesTLS-only.
 Building beyond the v0.1 core, with complementary (not competitive) framing
 against `bayesTLS` -- the two packages are two valid lenses on the same model.
 
-* **Parametric bootstrap CIs -- done.** Prior-free percentile intervals via
+* Parametric bootstrap CIs are done. Prior-free percentile intervals via
   `confint(method = "bootstrap")`, and the automatic fallback for a non-closing
   profile or a non-positive-definite Hessian (`fallback = TRUE`). freqTLS now
   attempts a finite interval without a prior; unstable bootstrap fits return an
   explicit `NA` rather than fabricating bounds.
-* **Canonical `bayesTLS` comparator cache -- done.** Built on Totoro from the
+* The canonical `bayesTLS` comparator cache is done. Built on Totoro from the
   pinned bayesTLS commit `76510412`, independently published by exact SHA-256,
   and checked for exact data/formulas/thresholds plus passing sampler
   diagnostics. The comparison article reports actual point differences without
@@ -159,7 +163,13 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   **absolute** survival threshold via `target_surv`. It predicts from the fitted
   curve and evaluates fitted shape formulas at each trace temperature; fitting
   injury/repair models stays a bayesTLS concern. The bootstrap envelope remains
-  limited to constant or cell-mean shape designs.
+  limited to constant or cell-mean shape designs. Trace-unit, target, cutoff,
+  repair, and irreversibility aliases support common bayesTLS calls. Explicit
+  trace units convert to minutes; the default expects minute-valued traces for
+  both `fit_4pl()` and direct `fit_tls()` fits.
+  `plot_tdt_curve()` accepts relative/absolute target labels and can draw linear,
+  log, or paired panels; it keeps the freqTLS log-scale default while bayesTLS
+  defaults to both panels.
 * **Covariate (grouped) effects on the shape parameters -- done.** `low` / `up`
   / `log_k` can vary by a grouping factor through the formula interface, relaxing
   the midpoint-only invariant (engine carries shape design matrices;
@@ -173,7 +183,7 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   and `predict()` rebuilds each shape design from `newdata`.
 ## Historical implementation milestone (shipped in experimental 0.1.0)
 
-* **Random intercept on `log_z` (item 5) — done.** `log_z ~ <fixed> + (1 | group)`
+* The random intercept on `log_z` (item 5) is done. `log_z ~ <fixed> + (1 | group)`
   adds a random intercept on thermal sensitivity, the symmetric counterpart of the
   `CTmax` intercept (engine `b_logz` / `log_sd_logz` / `re_index_logz`, no-RE
   path byte-identical). `sigma_logz` is an ML SD on `log(z)` (a multiplicative
@@ -182,7 +192,7 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   deviations. `CTmax` and `log_z` intercepts combine (same or different grouping);
   the same grouping fits two **independent** variances and warns. See
   `docs/design/08-random-effects.md`.
-* **Random intercepts on the shape coordinates `low` and `log_k` — done.**
+* Random intercepts on the shape coordinates `low` and `log_k` are done.
   `low ~ <fixed> + (1 | group)` and `log_k ~ <fixed> + (1 | group)` complete
   "random effects on any sub-parameter," so REs are available on `CTmax` / `log_z`
   / `low` / `log_k` (engine `b_low` / `b_logk`, byte-identical no-RE path).
@@ -190,12 +200,12 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   upper asymptote `up` is excluded (the compiled objective has no random-intercept term for it). The
   same-grouping independent-variance warning is generalised across all four
   coordinates. A dedicated `vignette("random-effects")` walks through the lot.
-* **Heat-injury bootstrap envelope — done.** `heat_injury_envelope()` returns a
+* The heat-injury bootstrap envelope is done. `heat_injury_envelope()` returns a
   prior-free parametric-bootstrap confidence band around the
   `predict_heat_injury()` survival trajectory (the likelihood-path analogue of the
   `bayesTLS` posterior survival band), reusing the same dose-accumulation
   integrator; `plot_heat_injury()` draws it.
-* **Planned:** random effects further still — a second / crossed / nested grouping
-  factor on one sub-parameter, random slopes, and correlated multivariate random
-  effects across coordinates. These need a stacked-random-vector engine redesign;
-  `bayesTLS` remains the path for a correlated random structure.
+* **Planned:** additional random-effect structures beyond additive independent
+  `CTmax` intercepts, including multiple grouping terms on `log_z` / shape
+  coordinates, random slopes, and correlated multivariate effects. `bayesTLS`
+  remains the path for correlated random structures.

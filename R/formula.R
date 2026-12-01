@@ -21,12 +21,15 @@
 #' share one factor or match the headline-parameter grouping. `CTmax` and `log_z`
 #' accept fixed-effect formulas but must produce the same model-matrix columns
 #' (for example, use `CTmax ~ group, log_z ~ group`); their supported random-
-#' intercept groupings may differ. A single random intercept,
-#' `<param> ~ <fixed> + (1 | group)`, is accepted on `CTmax`, `log_z`, `low`, and
-#' `log_k` (one grouping factor each, intercept only) -- but not on the upper
-#' asymptote `up`, for which the compiled objective has no random-intercept term. Putting the same
-#' grouping factor on two or more of them fits independent variances (no
-#' correlation term) and warns. Phylogenetic covariance structures (for
+#' intercept groupings may differ. `CTmax` accepts multiple additive independent
+#' intercepts, such as `CTmax ~ 1 + (1 | plant) + (1 | meas_day)`, when they
+#' encode distinct grouping partitions. Aliased grouping columns are rejected
+#' because only the sum of their variances is identifiable. `log_z`,
+#' `low`, and `log_k` accept at most one grouping factor each. All random
+#' intercepts are independent; putting the same grouping factor on two or more
+#' coordinates fits separate variances (no correlation term) and warns. Random
+#' intercepts are not supported on the upper asymptote `up`. Phylogenetic
+#' covariance structures (for
 #' example, `gr(species, cov = tree)`) are not implemented; use `bayesTLS` for
 #' that model.
 #'
@@ -202,30 +205,30 @@ tls_re_bar_inner <- function(term) {
 
 #' Split a sub-parameter right-hand side into its fixed part and a random intercept
 #'
-#' freqTLS supports a single random intercept on `CTmax`, `log_z`, `low`, and
-#' `log_k`, `<param> ~ <fixed> + (1 | group)`. This separates the `(1 | group)` term from
-#' the fixed terms, validates the scope (one grouping factor, intercept only, the
+#' freqTLS supports independent random intercepts on `CTmax`, `log_z`, `low`, and
+#' `log_k`, `<param> ~ <fixed> + (1 | group)`. `CTmax` may have multiple additive
+#' grouping terms. This separates the random terms from the fixed terms and
+#' validates the scope (intercept only, the
 #' column exists), and returns the fixed-effect right-hand side plus an `re` spec
 #' (or `NULL`). `param` is the sub-parameter name (`"CTmax"`, `"log_z"`, `"low"`,
 #' or `"log_k"`), used in the messages and to name the affected variance component.
 #' @keywords internal
 #' @noRd
-tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE) {
+tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE,
+                           allow_multiple = FALSE) {
   sig_label <- switch(param, log_z = "sigma_logz", low = "sigma_low",
                       log_k = "sigma_logk", "sigma_CTmax")
   terms <- tls_flatten_plus(rhs_expr)
   is_bar <- vapply(terms, tls_is_re_bar, logical(1))
-
-  re <- NULL
-  if (any(is_bar)) {
-    bars <- terms[is_bar]
-    if (length(bars) > 1L) {
-      cli::cli_abort(c(
-        "Only one random-effects term is supported on {.code {param}} (a single {.code (1 | group)}).",
-        i = "Crossed or multiple grouping factors on one sub-parameter are not supported."
-      ))
-    }
-    inner <- tls_re_bar_inner(bars[[1L]])
+  bars <- terms[is_bar]
+  if (length(bars) > 1L && !allow_multiple) {
+    cli::cli_abort(c(
+      "Only one random-effects term is supported on {.code {param}}.",
+      i = "Multiple grouping factors are supported on {.code CTmax} only."
+    ))
+  }
+  re_specs <- lapply(bars, function(bar) {
+    inner <- tls_re_bar_inner(bar)
     re_lhs <- inner[[2L]]
     re_group <- inner[[3L]]
     if (!identical(deparse1(re_lhs), "1")) {
@@ -238,7 +241,7 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE) {
       cli::cli_abort(c(
         "Phylogenetic covariance random effects are not implemented in {.pkg freqTLS}.",
         x = "Got {.code (1 | {deparse1(re_group)})}.",
-        i = "freqTLS supports only an independent {.code (1 | group)} intercept; use {.pkg bayesTLS} for {.code gr(..., cov = ...)} phylogenetic structures."
+        i = "freqTLS supports only independent {.code (1 | group)} intercepts; use {.pkg bayesTLS} for {.code gr(..., cov = ...)} phylogenetic structures."
       ))
     }
     if (!is.name(re_group)) {
@@ -258,13 +261,33 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE) {
     if (!isTRUE(quiet) && nlevels(g) < 8L) {
       cli::cli_warn(c(
         "The random-effects grouping {.code {gname}} has only {nlevels(g)} level{?s}.",
-        i = "With fewer than ~8 groups a variance component is weakly identified and biased low; treat {.code {sig_label}} cautiously.",
-        i = "For the fixed-effect intervals, prefer {.code confint(method = \"bootstrap\")} (or {.pkg bayesTLS}); a Wald or profile interval can under-cover with this few groups."
+        i = "With few groups, {.code {sig_label}} may be weakly identified; interpret its estimate and interval cautiously.",
+        i = "Small-sample coverage of Wald, profile, and bootstrap intervals is under evaluation; no method is recommended here."
       ))
     }
-    re <- list(index = as.integer(g) - 1L, n = nlevels(g),
-               group_levels = levels(g), group_var = gname)
+    list(index = as.integer(g) - 1L, n = nlevels(g),
+         group_levels = levels(g), group_var = gname)
+  })
+  if (length(re_specs) > 1L) {
+    group_vars <- vapply(re_specs, `[[`, character(1), "group_var")
+    if (anyDuplicated(group_vars)) {
+      cli::cli_abort("Each random-intercept grouping factor may appear only once on {.code {param}}.")
+    }
+    for (i in seq_along(re_specs)) {
+      if (i == 1L) next
+      for (j in seq_len(i - 1L)) {
+        if (tls_same_partition(re_specs[[i]]$index, re_specs[[j]]$index)) {
+          cli::cli_abort(c(
+            "Random-intercept grouping columns {.val {group_vars[[j]]}} and {.val {group_vars[[i]]}} encode the same grouping partition.",
+            i = "Only one variance component is identifiable for this partition; keep a single random-intercept term."
+          ))
+        }
+      }
+    }
   }
+  re <- if (length(re_specs) == 0L) NULL else if (length(re_specs) == 1L) {
+    re_specs[[1L]]
+  } else re_specs
 
   fixed_terms <- terms[!is_bar]
   fixed_rhs <- if (length(fixed_terms) == 0L) {
@@ -273,6 +296,22 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE) {
     stats::reformulate(vapply(fixed_terms, deparse1, character(1)))
   }
   list(fixed_rhs = fixed_rhs, re = re)
+}
+
+# Normalize a single RE descriptor or a list of descriptors to a list.
+tls_re_terms <- function(x) {
+  if (is.null(x)) return(list())
+  if (is.list(x) && !is.null(x$index)) return(list(x))
+  x
+}
+
+# Whether two grouping vectors encode the same partition, allowing their
+# labels and level order to differ. A one-to-one mapping between occupied
+# groups in the contingency table is the defining property.
+tls_same_partition <- function(x, y) {
+  if (length(x) != length(y)) return(FALSE)
+  occupied <- table(factor(x), factor(y)) > 0L
+  all(rowSums(occupied) == 1L) && all(colSums(occupied) == 1L)
 }
 
 # ---- the parser -------------------------------------------------------------
@@ -325,7 +364,8 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
   # fixed parts.
   ct_rhs_expr <- if (is.null(ct_f)) quote(1) else tls_formula_rhs(ct_f)
   lz_rhs_expr <- if (is.null(lz_f)) quote(1) else tls_formula_rhs(lz_f)
-  ct_re <- tls_extract_re(ct_rhs_expr, data, "CTmax", quiet = quiet)
+  ct_re <- tls_extract_re(ct_rhs_expr, data, "CTmax", quiet = quiet,
+                          allow_multiple = TRUE)
   lz_re <- tls_extract_re(lz_rhs_expr, data, "log_z", quiet = quiet)
 
   # (The same-grouping independent-variance warning is emitted once below, after
@@ -377,9 +417,16 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
   # The group-level deviations are usually correlated, and that correlation is then
   # absorbed into the marginal SDs and the fixed-effect intervals -- an honest
   # hazard, so warn (once per shared grouping).
-  re_present <- Filter(Negate(is.null),
-    list(CTmax = ct_re$re, log_z = lz_re$re, low = low_re$re, log_k = logk_re$re))
-    if (!isTRUE(quiet) && length(re_present) >= 2L) {
+  ct_re_terms <- tls_re_terms(ct_re$re)
+  ct_named_terms <- if (length(ct_re_terms)) {
+    stats::setNames(ct_re_terms, paste0("CTmax[", seq_along(ct_re_terms), "]"))
+  } else list()
+  re_present <- c(
+    ct_named_terms,
+    Filter(Negate(is.null),
+      list(log_z = lz_re$re, low = low_re$re, log_k = logk_re$re))
+  )
+  if (!isTRUE(quiet) && length(re_present) >= 2L) {
     gvars <- vapply(re_present, function(s) s$group_var, character(1))
     for (gv in unique(gvars[duplicated(gvars)])) {
       shared <- names(re_present)[gvars == gv]
@@ -410,6 +457,9 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
     # newdata (NULL-safe: an intercept-only shape rebuilds to a column of ones).
     fixed_terms = list(CTmax = ct_re$fixed_rhs, log_z = lz_re$fixed_rhs),
     shape_terms = list(low = low_rhs, up = up_rhs, log_k = logk_rhs),
+    shape_profileable = list(low = low_design$profileable,
+                             up = gap_design$profileable,
+                             log_k = logk_design$profileable),
     fixed_model_terms = list(CTmax = ct_design$terms, log_z = lz_design$terms),
     shape_model_terms = list(low = low_design$terms, up = gap_design$terms,
                              log_k = logk_design$terms),
@@ -628,7 +678,8 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
     }
     X <- matrix(1, nrow = nrow(data), ncol = 1L,
                 dimnames = list(NULL, "all"))
-    return(list(X = X, grouped = FALSE, terms = terms_obj))
+    return(list(X = X, grouped = FALSE, terms = terms_obj,
+                profileable = TRUE))
   }
 
   # Special case a single factor term, with OR without an intercept -- `~ factor`
@@ -662,7 +713,7 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
     # Surface the per-row labels so the formula interface can carry a grouping
     # vector for diagnostics / diag_data, matching the column interface.
     return(list(X = X, grouped = TRUE, group = as.character(g),
-                terms = terms_obj))
+                terms = terms_obj, profileable = TRUE))
   }
 
   # General fixed-effect formula: keep the intercept, label by model-matrix
@@ -676,5 +727,6 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
   }
   attr(X, "assign") <- NULL
   attr(X, "contrasts") <- NULL
-  list(X = X, grouped = ncol(X) > 1L, terms = terms_obj)
+  list(X = X, grouped = ncol(X) > 1L, terms = terms_obj,
+       profileable = tls_is_onehot(X))
 }

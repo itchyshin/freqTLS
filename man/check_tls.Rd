@@ -37,6 +37,8 @@ transition.
 per temperature, with times on both sides of the transition.
 \item \code{no_mortality}: extend to hotter or longer exposures until mortality occurs.
 \item \code{all_mortality}: add cooler or shorter exposures that retain survivors.
+\item \code{all_left_censored}: lower the detection limit or improve assay sensitivity
+until at least some responses are observed exactly.
 \item \code{threshold}: extend the design until observed survival straddles 0.5.
 \item \code{up_not_approached} / \code{low_not_approached}: add milder / harsher conditions
 approaching survival 1 / 0, or do not interpret that asymptote.
@@ -48,7 +50,8 @@ otherwise report it explicitly as extrapolated.
 After changing the design or family, refit and rerun \code{check_tls()}. For an
 existing data set that cannot be augmented, use the warning to limit the
 scientific claim; \code{vignette("profile-likelihood")} explains the strict
-\code{fallback = FALSE} diagnostic and the default bootstrap recovery attempt.
+\code{fallback = FALSE} diagnostic. Fixed-effects fits can use a bootstrap fallback;
+random-effects fits use Wald intervals when a profile does not close.
 }
 
 \examples{

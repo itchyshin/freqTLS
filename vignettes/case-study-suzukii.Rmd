@@ -138,7 +138,7 @@ print a misleading interval here. Use the pinned bayesTLS Case 4 posterior fit
 for the independently regularized absolute-LT50 interval.
 
 ```{r fitted-curves, fig.alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature."}
-plot_survival_curves(mort_fit$fit)
+plot_survival_curves(mort_fit)
 ```
 
 The pinned bayesTLS comparison uses its recorded specification; current bayesTLS

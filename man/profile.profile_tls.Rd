@@ -63,7 +63,7 @@ TMB's \code{map} mechanism and the rest re-optimised, mirroring the bracket-then
 \code{CTmax}, \verb{CTmax:<grp>} \tab \code{beta_CT[g]} \tab identity \cr
 \code{z}, \verb{z:<grp>} \tab \code{beta_logz[g]} \tab \code{exp} \cr
 \code{log_z}, \verb{log_z:<grp>} \tab \code{beta_logz[g]} \tab identity \cr
-\code{low} \tab \code{beta_low} \tab \code{plogis} \cr
+\code{low} \tab \code{beta_low} \tab \code{low_min + low_w * plogis} \cr
 \code{k} \tab \code{beta_logk} \tab \code{exp} \cr
 \code{phi} \tab \code{log_phi} \tab \code{exp} \cr
 \code{up} \tab (Wald/delta fallback) \tab -- \cr
@@ -76,6 +76,9 @@ path is wired for \code{low} but not \code{up} — symmetric work, simply not im
 freqTLS falls back to the delta-method Wald interval for \code{up}
 and says so. Group contrasts (\code{dCTmax}, \code{dlog_z}) are profiled
 directly by recoding the design so the contrast is itself a coordinate.
+General continuous-regression coefficients for \code{low} or \code{k} are on the link
+scale and are not response-scale profile targets; use \code{confint()} for their
+link-scale Wald intervals.
 }
 
 \examples{

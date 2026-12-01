@@ -144,6 +144,24 @@ test_that("a fixed effect profiles under a shape (low) RE (slow; skipped on CRAN
   expect_gt(ci$conf.high, 36)
 })
 
+test_that("general shape coefficients in random-effects fits use Wald intervals", {
+  d <- simulate_tls(
+    family = "binomial", CTmax = 36, z = 4, re_sd = 0.8,
+    n_re_groups = 8, re_group_name = "colony", seed = 813
+  )
+  d$temp_c <- d$temp - mean(d$temp)
+  fit <- suppressWarnings(fit_tls(
+    tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+           CTmax ~ 1 + (1 | colony), log_k ~ temp_c),
+    data = d, family = "binomial", tref = 1, quiet = TRUE
+  ))
+
+  expect_true("k:temp_c" %in% fit$estimates$parameter)
+  ci <- suppressMessages(confint(fit, "k:temp_c", method = "profile"))
+  expect_identical(ci$method, "wald")
+  expect_true(is.finite(ci$conf.low) && is.finite(ci$conf.high))
+})
+
 test_that("simulate_tls re_sd_low / re_sd_logk modes validate and record truth", {
   expect_error(
     simulate_tls(family = "binomial", re_sd_low = 0.5),  # missing n_re_groups

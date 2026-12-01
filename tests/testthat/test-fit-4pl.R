@@ -51,6 +51,21 @@ test_that("fit_4pl recovers the simulating truth (ungrouped) and returns freq_tl
   expect_false(f$meta$grouped)
 })
 
+test_that("new asymptote controls preserve legacy positional fit_4pl calls", {
+  s <- std_sim(seed = 29, CTmax = 36, z = 4)
+  positional <- suppressWarnings(fit_4pl(
+    s, NULL, NULL, NULL, NULL, NULL, NULL, "relative", 0.5, 60,
+    c(0, 1), "binomial", "wald", NULL, list(), FALSE, TRUE
+  ))
+  named <- suppressWarnings(fit_4pl(
+    s, t_ref = 60, family = "binomial", method = "wald", quiet = TRUE
+  ))
+  expect_equal(positional$fit$estimates$estimate,
+               named$fit$estimates$estimate, tolerance = 1e-10)
+  expect_equal(as.numeric(logLik(positional)), as.numeric(logLik(named)),
+               tolerance = 1e-10)
+})
+
 test_that("standardize_data makes fits invariant to the input duration unit", {
   d_hours <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 17)
   d_minutes <- d_hours
@@ -185,12 +200,12 @@ test_that("ranef() works on a freq_tls fit with random effects", {
   expect_equal(ranef(wf), ranef(wf$fit))
 })
 
-test_that("fit_4pl rejects non-standardized data and (for now) absolute / custom bounds", {
+test_that("fit_4pl validates standardized data, thresholds, and bounds", {
   raw <- simulate_tls(family = "binomial", seed = 2)
   expect_error(fit_4pl(raw), "standardize_data")
   s <- std_sim(seed = 2)
   expect_error(fit_4pl(s, threshold = "absolute", quiet = TRUE), "absolute")
-  expect_error(fit_4pl(s, bounds = c(0, 0.9), quiet = TRUE), "bounds")
+  expect_error(fit_4pl(s, bounds = c(0.9, 0.1), quiet = TRUE), "bounds")
   expect_error(fit_4pl(s, p = "banana", quiet = TRUE), "p")
   expect_error(fit_4pl(s, p = NA_real_, quiet = TRUE), "p")
   expect_error(fit_4pl(s, p = 1, quiet = TRUE), "p")

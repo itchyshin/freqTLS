@@ -3,8 +3,8 @@
 
 # freqTLS
 
-> Fast, prior-free frequentist confidence intervals — Wald,
-> profile-likelihood, and bootstrap — for thermal-load-sensitivity
+> Fast, prior-free frequentist confidence intervals: Wald,
+> profile-likelihood, and bootstrap, for thermal-load-sensitivity
 > (thermal death-time) models; the maximum-likelihood complement to
 > `bayesTLS`.
 
@@ -39,10 +39,16 @@ death-time model by maximum likelihood via
 `CTmax` (the critical thermal maximum at the reference time `tref`) and
 `z` (thermal sensitivity, in degrees Celsius per order-of-magnitude
 change in exposure duration). It then returns prior-free **frequentist
-confidence intervals** — Wald, profile-likelihood
-(asymmetry-respecting), and bootstrap — for binomial and beta-binomial
-survival counts, and for continuous **proportion** responses in `(0, 1)`
-via the beta family.
+confidence intervals**: Wald, profile-likelihood (asymmetry-respecting),
+and bootstrap, for binomial and beta-binomial survival counts, and for
+continuous **proportion** responses in `(0, 1)` via the beta family.
+
+For assays with a known lower detection limit, the beta family can also
+use explicit left-censoring inputs. Mark censored rows and supply their
+detection limit; freqTLS then uses the probability below that limit. It
+never infers censoring from zeros. This option is distinct from the
+pinned Snow-gum example, which uses an ordinary beta likelihood after
+clamping boundary values.
 
 Its signature display is the **Confidence Eye**: a pale horizontal lens
 spanning the selected confidence interval, with a hollow point estimate.
@@ -58,15 +64,17 @@ the visual deliberately avoids posterior-density iconography.
 - Fits the 4PL thermal death-time model by **maximum likelihood**,
   directly in `CTmax` and `z`, for **binomial** and **beta-binomial**
   survival counts and continuous **beta** proportions in `(0, 1)` (no
-  trials column needed).
+  trials column needed). The Beta family also accepts explicit
+  left-censor flags and assay limits; it does not infer censoring from
+  zeros.
 - Inverts the likelihood-ratio test to give **profile-likelihood
   confidence intervals** that respect asymmetry and carry no prior.
 - Surfaces **identifiability** honestly: when a profile does not close,
-  it is flagged, never fabricated. By default `confint()` then falls
-  back to a prior-free **parametric bootstrap**; unstable refits remain
-  unavailable rather than producing a fabricated bound. Set
-  `fallback = FALSE` to keep the open profile, which the Confidence Eye
-  marks with a hollow point and no lens.
+  it is flagged, never fabricated. Fixed-effects fits can fall back to a
+  prior-free **parametric bootstrap**; random-effects fits use Wald
+  intervals when a profile does not close. Unavailable intervals remain
+  explicit. Set `fallback = FALSE` to keep the open profile, which the
+  Confidence Eye marks with a hollow point and no lens.
 - Ships a tidy column interface (`fit_tls()`) and a
   `brms`/`drmTMB`-style **formula interface** (`tls_bf()`) with
   fixed-effect predictors on any sub-parameter (`CTmax`, `log_z`, `low`,
@@ -74,20 +82,28 @@ the visual deliberately avoids posterior-density iconography.
   (survival curves, the survival surface, and the Confidence Eye).
 - Fits **random intercepts** on `CTmax`, `log_z`, `low`, and `log_k`
   (`<param> ~ <fixed> + (1 | group)`), with profile intervals for the
-  fixed effects. At most one intercept term is supported per coordinate,
-  and multiple terms remain independent variance blocks; correlated,
-  crossed, nested, and random-slope structures are not implemented.
-  Phylogenetic covariance terms such as `gr(species, cov = tree)` are
-  also unsupported; use `bayesTLS` for that model.
-- Derives critical temperatures — `derive_ctmax()` (absolute threshold)
-  and `derive_tcrit()` (rate-multiplier) — and predicts **heat injury**
-  under a temperature trace (`predict_heat_injury()`) with a prior-free
-  bootstrap confidence band (`heat_injury_envelope()`,
+  fixed effects. `CTmax` accepts multiple additive independent grouping
+  terms, such as `(1 | plant) + (1 | meas_day)`; the other coordinates
+  accept one grouping term each. Variances are independent, including
+  when terms use the same grouping factor. Correlated effects and random
+  slopes are not implemented. Phylogenetic covariance terms such as
+  `gr(species, cov = tree)` are also unsupported; use `bayesTLS` for
+  that model. The crossed plant/day case is an implementation example,
+  not evidence that the two-level Snow-gum day effect is separately
+  identifiable.
+- Derives critical temperatures with `derive_ctmax()` (absolute
+  threshold) and `derive_tcrit()` (rate-multiplier), and predicts **heat
+  injury** under a temperature trace (`predict_heat_injury()`) with a
+  prior-free bootstrap confidence band (`heat_injury_envelope()`,
   `plot_heat_injury()`). Point predictions evaluate fitted shape
   formulas at each trace temperature; the bootstrap envelope currently
-  requires constant or cell-mean shapes. See
-  `vignette("frequentist-and-bayesian")` for how the likelihood and
-  Bayesian paths compare.
+  requires constant or cell-mean shapes. Trace time units can be
+  supplied explicitly, and common `bayesTLS` heat-injury argument names
+  are accepted as aliases. `plot_tdt_curve()` supports relative and
+  absolute target labels plus linear, log, and paired panels; its log
+  default preserves the existing freqTLS output, while bayesTLS defaults
+  to both. See `vignette("frequentist-and-bayesian")` for how the
+  likelihood and Bayesian paths compare.
 
 ## Why not the two-stage workflow
 
@@ -116,14 +132,15 @@ replacements.
 | Intervals | Credible intervals (prior-informed) | Confidence intervals (prior-free) |
 | Needs Stan / MCMC | Yes | No |
 | Speed | Sampling (seconds to minutes) | Optimisation (~ms to ~1 s; see the timing table in `vignette("comparing-to-bayesTLS")`) |
-| Weak identification | Priors can still yield a finite posterior interval | Open profiles are flagged; bootstrap fallback can also be unstable |
+| Weak identification | Priors can still yield a finite posterior interval | Open profiles are flagged; bootstrap or Wald fallback depends on the fitted model |
 | Extras | Posterior propagation, fitted Bayesian heat-injury/repair workflows, priors | Explicit non-closing/identifiability flags, Confidence Eyes, profile/Wald/bootstrap intervals |
 
 Use `freqTLS` when you want fast, prior-free, asymmetry-respecting
-intervals and an explicit identifiability check. When a profile does not
-close it can fall back to a parametric bootstrap; if too few stable
-refits remain, the result stays unavailable rather than reporting a
-fabricated bound. Use `bayesTLS` when you want a full Bayesian workflow,
+intervals and an explicit identifiability check. A non-closing
+fixed-effects profile can fall back to a parametric bootstrap;
+random-effects profiles fall back to Wald. If the selected method cannot
+produce an interval, the result stays unavailable and the warning
+explains why. Use `bayesTLS` when you want a full Bayesian workflow,
 prior information, or the heat-injury and repair sub-models. The two are
 complementary approaches to the same thermal-load-sensitivity framework,
 not competitors.
@@ -150,19 +167,25 @@ no MCMC, no internet); uncertainty is a frequentist trio (Wald, profile,
 bootstrap) instead of a posterior. The deliberate differences are
 documented in `vignette("comparing-to-bayesTLS")`: fitting always
 targets the relative midpoint; `extract_tdt()` can then derive an
-absolute (p-survival) threshold, whereas a fit-time absolute-threshold
-mode and non-default asymptote `bounds` are not supported. Uncertainty
-comes as bootstrap replicates rather than posterior draws; and the
-temperature effect defaults to the constant-shape configuration.
+absolute (p-survival) threshold, including temperature-varying shapes
+via a bounded scan for one crossing over the observed temperature range
+(unusable bootstrap inversions are counted). A fit-time
+absolute-threshold mode remains unsupported. The fit also accepts custom
+asymptote `bounds` and exact `fixed_low` / `fixed_up` values.
+Uncertainty comes as bootstrap replicates rather than posterior draws;
+and the temperature effect defaults to the constant-shape configuration.
 
 ``` r
 library(freqTLS)
 
 # 1. Standardize raw survival counts (the shared bayesTLS entry point)
-dat <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 4, phi = 50, seed = 1)
+dat <- simulate_tls(
+  family = "beta_binomial", times = c(30, 60, 120, 240, 480),
+  CTmax = 36, z = 4, phi = 50, tref = 60, seed = 1
+)
 std <- standardize_data(dat, temp = "temp", duration = "duration",
                         n_total = "total", n_surv = "survived",
-                        duration_unit = "hours")
+                        duration_unit = "minutes")
 
 # 2. Fit the 4PL by maximum likelihood, directly in CTmax and z.
 # `standardize_data()` converts durations to minutes. The omitted t_ref is 60
@@ -175,8 +198,8 @@ knitr::kable(tls(fit)$summary, digits = 2)
 
 | quantity | median | lower | upper |
 |:---------|-------:|------:|------:|
-| CTmax    |  29.07 | 28.33 | 29.80 |
-| z        |   3.90 |  3.43 |  4.38 |
+| CTmax    |   36.0 | 35.75 | 36.27 |
+| z        |    3.9 |  3.43 |  4.38 |
 
 `fit_4pl()` prints its effective `low`, `up`, and `k` formulas. The
 defaults are constant (`~ 1`) to match the benchmark configuration. For
@@ -185,13 +208,20 @@ package; for example, keep `low = ~ 1`, `up = ~ 1`, and `k = ~ 1` in
 freqTLS when the comparator uses constant asymptotes and steepness. See
 the comparison vignette for complete specifications.
 
+For follow-up 2PL comparisons, `fixed_low` and `fixed_up` hold constant
+asymptotes at exact values; supplying both fixes the curve at two
+parameters. `bounds` changes the feasible interval for asymptotes that
+remain estimated. These opt-in settings do not change the default 4PL
+fit.
+
 For per-group `CTmax` and `z`, standardize a dataset that contains the
 grouping column, then pass matching formulas exactly as in `bayesTLS`:
 
 ``` r
 grouped_dat <- simulate_tls(
-  family = "binomial", group = c("cool", "warm"), reps = 4, n = 40,
-  CTmax = c(35, 38), z = c(4, 4), seed = 2
+  family = "binomial", times = c(30, 60, 120, 240, 480),
+  group = c("cool", "warm"), reps = 4, n = 40,
+  CTmax = c(35, 38), z = c(4, 4), tref = 60, seed = 2
 )
 grouped_std <- standardize_data(
   grouped_dat, temp = "temp", duration = "duration",
@@ -207,9 +237,14 @@ tidy_parameters(grouped_fit)[
 ]
 ```
 
-`extract_tdt()`, `predict_survival_curves()`, and `diagnose_tdt_fit()`
-complete the shared-name analogue surface; the column / formula engine
-interface (`fit_tls()`, `tls_bf()`) remains available underneath.
+`extract_tdt()`, `get_tls_est()`, `predict_survival_curves()`, and
+`diagnose_tdt_fit()` complete the shared-name analogue surface; the
+column / formula engine interface (`fit_tls()`, `tls_bf()`) remains
+available underneath. `tls()` accepts the legacy `mode` / `p` threshold
+aliases and gives explicit errors for recognized Bayesian-only settings
+that cannot affect a fitted ML model. Its `params` argument accepts
+quantity vectors; selecting `tcrit` requires the explicit
+lethal-endpoint setting.
 
 ``` r
 # 4. Plot the fitted survival surface (the Confidence Eye is shown above)
@@ -258,6 +293,7 @@ no-random-effects path stays byte-identical to the fixed-effects model.
 ``` r
 # 15 colonies whose CTmax varies with SD = 1.5 C.
 dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(30, 60, 120, 240, 480), tref = 60,
                     re_sd = 1.5, n_re_groups = 15, seed = 1)
 fit_re <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -291,9 +327,9 @@ data.frame(
     predict(fit_re, new_re, re.form = "conditional")
   )
 )
-#>       target   survival
-#> 1 population 0.22405370
-#> 2     colony 0.08768286
+#>       target  survival
+#> 1 population 0.9800717
+#> 2     colony 0.9787471
 ```
 
 Population predictions set every random intercept to zero. Conditional
@@ -305,19 +341,19 @@ random-effects fit warns and returns the population prediction.
 A random intercept on **thermal sensitivity** works the same way, with
 `log_z ~ 1 + (1 | group)`. Because `z` is modelled on the log scale, the
 deviation is Gaussian on `log(z)` and `sigma_logz` is a standard
-deviation on `log(z)` — read `exp(sigma_logz)` as the approximate
+deviation on `log(z)`; read `exp(sigma_logz)` as the approximate
 multiplicative spread of `z` across groups, not a z-scale SD. The two
 intercepts can be combined; with the **same** grouping factor freqTLS
 fits two *independent* variances (no correlation term) and warns, since
-group-level `CTmax` and `z` deviations are usually correlated — reach
-for `bayesTLS` when you need a correlated random effect. Like
-`sigma_CTmax`, `sigma_logz` is a maximum-likelihood variance component,
-biased low with few groups.
+group-level `CTmax` and `z` deviations are usually correlated, reach for
+`bayesTLS` when you need a correlated random effect. Like `sigma_CTmax`,
+`sigma_logz` is a maximum-likelihood variance component, biased low with
+few groups.
 
 ## Population differences in curve shape
 
 Two populations can differ not only in *where* the thermal-death curve
-sits (`CTmax`, `z`) but in its *shape* — how steeply survival collapses
+sits (`CTmax`, `z`) but in its *shape*: how steeply survival collapses
 with exposure (`k`), or the background and maximum survival (`low`,
 `up`). The formula interface lets `low`, `up`, and `log_k` vary by a
 grouping factor, relaxing the shared-shape restriction. Here a
@@ -327,8 +363,10 @@ the curve steepness `k`:
 ``` r
 # The tolerant population has a higher CTmax and a steeper survival collapse.
 dpop <- simulate_tls(family = "binomial", group = c("tolerant", "sensitive"),
+                     times = c(30, 60, 120, 240, 480),
                      CTmax = c(38, 35), z = c(3.5, 3.5),
-                     low = 0.02, up = 0.98, k = c(8, 3), seed = 11)
+                     low = 0.02, up = 0.98, k = c(8, 3),
+                     tref = 60, seed = 11)
 fit_pop <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          CTmax ~ group, log_z ~ group,
@@ -346,14 +384,19 @@ confint(fit_pop, parm = c("k:tolerant", "k:sensitive"), method = "profile")
 
 The two steepness estimates have non-overlapping confidence intervals,
 so the shape difference is identified by the data, not assumed. The
-fitted curves show it directly — survival collapses abruptly in the
+fitted curves show it directly: survival collapses abruptly in the
 tolerant population and gradually in the sensitive one:
 
 ``` r
 plot_survival_curves(fit_pop)
 ```
 
-<img src="man/figures/README-grouped-shape-curves-1.png" alt="Fitted 4PL survival curves faceted by population. In the tolerant panel survival drops steeply with exposure duration; in the sensitive panel it declines more gradually — a per-group difference in curve steepness (k), with observed proportions overlaid." width="100%" />
+<img src="man/figures/README-grouped-shape-curves-1.png" alt="Fitted 4PL survival curves faceted by population. In the tolerant panel survival drops steeply with exposure duration; in the sensitive panel it declines more gradually, showing a per-group difference in curve steepness (k), with observed proportions overlaid." width="100%" />
+
+This direct `fit_tls()` example keeps the duration scale supplied in the
+data; here the simulated durations and `tref = 60` are in minutes. The
+plot labels that scale as input units because a direct engine fit does
+not store unit metadata.
 
 ## The model
 
@@ -389,12 +432,12 @@ and Patrice Pottier** in the
 [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package. The
 model and the mapping from the 4PL midpoint slope to `z` and `CTmax` are
 theirs. `freqTLS` is a likelihood implementation of that framework.
-Please cite the paper — Noble et al. (2026, *bioRxiv*,
-[doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378))
-— when you use `freqTLS`; run `citation("freqTLS")` for all entries.
+Please cite the paper: Noble et al. (2026, *bioRxiv*,
+[doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378));
+when you use `freqTLS`; run `citation("freqTLS")` for all entries.
 `freqTLS` contributes a TMB maximum-likelihood likelihood, the direct
 `CTmax`/`z` reparameterisation that makes both quantities directly
-profile-able, and profile-likelihood confidence intervals — a likelihood
+profile-able, and profile-likelihood confidence intervals, a likelihood
 complement to the Bayesian path (no priors, no MCMC, no Stan).
 
 ## Data credits

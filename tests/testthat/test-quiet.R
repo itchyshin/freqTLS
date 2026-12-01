@@ -35,7 +35,7 @@ test_that("the few-groups advisory fires below ~8 groups, not at or above", {
                         re_sd = 1.5, n_re_groups = 12, seed = 1)
   expect_warning(
     fit_tls(bf, data = d_small, family = "binomial", tref = 1),
-    "fewer than"
+    "weakly identified"
   )
   expect_no_warning(
     fit_tls(bf, data = d_big, family = "binomial", tref = 1)

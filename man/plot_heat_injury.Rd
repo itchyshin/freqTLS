@@ -16,8 +16,12 @@ plot_heat_injury(
   conf.level = 0.95,
   seed = NULL,
   time_div = 1,
-  xlab = "Time",
-  ylab = "Survival"
+  xlab = NULL,
+  ylab = "Survival",
+  T_c = NULL,
+  trace_unit = NULL,
+  irreversible_mortality = NULL,
+  repair_pars = NULL
 )
 }
 \arguments{
@@ -42,7 +46,8 @@ an invalid refit's threshold.}
 damage rate is zero. \code{NULL} (default) applies no cutoff.}
 
 \item{repair}{Optional named list of Sharpe-Schoolfield repair parameters (see
-Details); \code{NULL} (default) means no repair.}
+Details); \code{NULL} (default) or \code{FALSE} means no repair. \code{TRUE} requires
+\code{repair_pars}.}
 
 \item{irreversible}{Logical; if \code{TRUE} (default) survival is monotone
 non-increasing (mortality does not reverse even if dose is repaired).}
@@ -54,10 +59,25 @@ non-increasing (mortality does not reverse even if dose is repaired).}
 \item{seed}{Optional integer seed; when supplied the bootstrap is reproducible
 without disturbing the caller's random stream.}
 
-\item{time_div}{Optional positive divisor applied to \code{time} on the x-axis (for
-example \code{24} to show days when the trace is in hours); default \code{1}.}
+\item{time_div}{Optional positive divisor applied to returned time on the
+x-axis. For a \code{fit_4pl()} fit, use \code{60} to show hours or \code{1440} to show days.
+Default \code{1}.}
 
-\item{xlab, ylab}{Axis labels.}
+\item{xlab, ylab}{Axis labels. \code{xlab = NULL} (default) labels the known
+standardized scale in minutes, hours, or days according to \code{time_div};
+direct \code{profile_tls} fits without unit metadata use "input units".}
+
+\item{T_c, trace_unit, irreversible_mortality, repair_pars}{Compatibility
+aliases for \code{t_c}, trace time units, \code{irreversible}, and \code{repair}. \code{T_c}
+and \code{t_c} cannot both be supplied. \code{trace_unit} accepts the same unit
+labels as \code{\link[=standardize_data]{standardize_data()}} and converts trace times to minutes when
+supplied. \code{NULL} (default) means the trace time is already in minutes. In
+\verb{repair = TRUE, repair_pars = ...}, the Bayesian \code{r_ref} is converted from
+doses per hour to doses per minute.
+\code{irreversible_mortality} sets the same behavior as \code{irreversible}.
+\code{target_surv = "relative"} selects the default relative midpoint and
+\code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
+freqTLS parameter names or the uppercase names used by bayesTLS.}
 }
 \value{
 A \code{ggplot} object.
@@ -69,11 +89,14 @@ band from \code{\link[=heat_injury_envelope]{heat_injury_envelope()}}. The band 
 band, never a posterior or credible band.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-               family = "binomial", tref = 60)
-trace <- data.frame(time = seq(0, 2, by = 0.1),
-                    temp = 34 + 6 * sin(seq(0, 2, by = 0.1)))
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
+dat <- standardize_data(raw, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes")
+fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+  method = "wald", quiet = TRUE)
+trace <- data.frame(time = seq(0, 120, by = 5),
+                    temp = 34 + 6 * sin(seq(0, 2 * pi, length.out = 25)))
 plot_heat_injury(fit, trace, nboot = 50, seed = 1)
 }
 \seealso{

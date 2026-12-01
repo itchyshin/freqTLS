@@ -10,14 +10,17 @@
 tls(
   object,
   by = NULL,
-  params = c("all", "z", "ctmax"),
+  params = "all",
   target_surv = "relative",
   lethal = FALSE,
   method = NULL,
   level = 0.95,
   nboot = 1000L,
   TC_rate_range = c(0.1, 1),
-  seed = NULL
+  seed = NULL,
+  mode = NULL,
+  p = NULL,
+  ...
 )
 
 tls_z(object, ...)
@@ -33,8 +36,11 @@ from \code{\link[=fit_tls]{fit_tls()}}).}
 \item{by}{Optional name or names of the grouping columns in \verb{$summary}; defaults
 to the fit's moderator (e.g. the \code{ctmax}/\code{z}/\code{by} factor).}
 
-\item{params}{\code{"all"} (z and CTmax, the default), \code{"z"}, or \code{"ctmax"}.
-This selects only the returned headline quantities; use
+\item{params}{\code{"all"} (z and CTmax, the default), or any combination of
+\code{"z"}, \code{"ctmax"}, and \code{"tcrit"}. Selecting \code{"tcrit"} requests the
+bootstrap-derived T_crit quantity, but requires lethal = TRUE because
+T_crit assumes a lethal endpoint. This selects the returned headline
+quantities; use
 \code{\link[=tdt_parameter_table]{tdt_parameter_table()}} or \code{\link[=get_shape]{get_shape()}} for \code{low}, \code{up}, and \code{k}.}
 
 \item{target_surv}{Survival threshold for CTmax: \code{"relative"} (the curve
@@ -55,11 +61,17 @@ from the fit's stored default), \code{"wald"}, or \code{"bootstrap"}. Absolute /
 \item{nboot, TC_rate_range, seed}{Passed to \code{\link[=extract_tdt]{extract_tdt()}} for the bootstrap
 path (absolute / LTx / \code{lethal}).}
 
-\item{...}{Passed from \code{\link[=tls_z]{tls_z()}} / \code{\link[=tls_ctmax]{tls_ctmax()}} / \code{\link[=tls_tcrit]{tls_tcrit()}} to \code{\link[=tls]{tls()}}.}
+\item{mode, p}{Legacy bayesTLS aliases. mode = "relative" maps to the relative
+target and cannot be combined with p; mode = "absolute" maps to p or 0.5.
+If mode is omitted, p alone supplies the absolute target. Do not combine
+these aliases with target_surv.}
+
+\item{...}{Recognized Bayesian-only arguments are rejected with guidance
+when freqTLS cannot honor them. Unknown names also raise an explicit error.}
 }
 \value{
-A \code{tls} object: a list with \verb{$summary} (a tibble of
-\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}.
+A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}), \verb{$meta}, and \verb{$draws} when a parametric bootstrap runs. Bootstrap
+rows are frequentist refits, not posterior draws.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::tls()}. Reads a \code{\link[=fit_4pl]{fit_4pl()}} (\code{freq_tls})

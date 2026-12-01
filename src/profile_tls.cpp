@@ -33,6 +33,8 @@ Type objective_function<Type>::operator()()
   // ---- data ----------------------------------------------------------------
   DATA_VECTOR(y);          // successes (survived), Type so beta-binomial works
   DATA_VECTOR(n);          // trials (total)
+  DATA_IVECTOR(left_censored); // explicit Beta observation-censoring flag
+  DATA_VECTOR(censor_limit);   // row-specific lower detection limit
   DATA_VECTOR(log_time);   // log10(duration)
   DATA_VECTOR(temp);       // assay temperature (deg C)
   DATA_MATRIX(X_CT);       // design matrix for CTmax
@@ -49,7 +51,14 @@ Type objective_function<Type>::operator()()
   DATA_SCALAR(low_w);      //   low in [low_min, low_min + low_w]
   DATA_SCALAR(up_min);     //   up  in [up_min,  up_min  + up_w]
   DATA_SCALAR(up_w);
-  DATA_IVECTOR(re_index);  // 0-based random-intercept group per obs (CTmax RE)
+  DATA_INTEGER(fixed_low);
+  DATA_SCALAR(fixed_low_value);
+  DATA_INTEGER(fixed_up);
+  DATA_SCALAR(fixed_up_value);
+  DATA_IVECTOR(re_index);  // legacy first CTmax random-intercept index
+  DATA_IMATRIX(re_index_CT); // flattened indices, one crossed CTmax RE per column
+  DATA_IVECTOR(re_sd_index_CT); // SD component index per flattened CTmax level
+  DATA_INTEGER(n_re_CT_terms); // number of independent CTmax grouping factors
   DATA_IVECTOR(re_index_logz); // 0-based random-intercept group per obs (log_z RE)
   DATA_IVECTOR(re_index_low);  // 0-based random-intercept group per obs (low RE)
   DATA_IVECTOR(re_index_logk); // 0-based random-intercept group per obs (log_k RE)
@@ -62,7 +71,7 @@ Type objective_function<Type>::operator()()
   PARAMETER_VECTOR(beta_logz);  // log(z) coefficients (per design column)
   PARAMETER(log_phi);           // log overdispersion (beta-binomial only)
   PARAMETER_VECTOR(b_CT);       // CTmax random intercepts (empty vector => no RE)
-  PARAMETER(log_sd_CT);         // log SD of the CTmax random intercept
+  PARAMETER_VECTOR(log_sd_CT);  // one log SD per independent CTmax grouping factor
   PARAMETER_VECTOR(b_logz);     // log(z) random intercepts (empty vector => no RE)
   PARAMETER(log_sd_logz);       // log SD of the log(z) random intercept
   PARAMETER_VECTOR(b_low);      // lower-asymptote random intercepts (empty => no RE)
@@ -87,8 +96,10 @@ Type objective_function<Type>::operator()()
   // (no nested gap on low). Each shape sub-parameter has its OWN design and may be
   // shared (a single intercept coefficient -> the scalar path) or vary per
   // observation, INDEPENDENTLY of the others.
-  Type low_s = low_min + profile_tls_inv_logit(beta_low(0)) * low_w;
-  Type up_s  = up_min  + profile_tls_inv_logit(beta_up(0))  * up_w;
+  Type low_s = fixed_low ? fixed_low_value :
+    low_min + profile_tls_inv_logit(beta_low(0)) * low_w;
+  Type up_s = fixed_up ? fixed_up_value :
+    up_min + profile_tls_inv_logit(beta_up(0)) * up_w;
   Type k_s   = exp(beta_logk(0));
   vector<Type> low_lin, up_lin, logk_lin;
   if (!low_shared)  low_lin  = X_low  * beta_low;
@@ -100,11 +111,13 @@ Type objective_function<Type>::operator()()
   // `up` is sized to beta_up directly.
   vector<Type> low(beta_low.size());
   for (int j = 0; j < beta_low.size(); ++j) {
-    low(j) = low_min + profile_tls_inv_logit(beta_low(j)) * low_w;
+    low(j) = fixed_low ? fixed_low_value :
+      low_min + profile_tls_inv_logit(beta_low(j)) * low_w;
   }
   vector<Type> up(beta_up.size());
   for (int j = 0; j < beta_up.size(); ++j) {
-    up(j) = up_min + profile_tls_inv_logit(beta_up(j)) * up_w;
+    up(j) = fixed_up ? fixed_up_value :
+      up_min + profile_tls_inv_logit(beta_up(j)) * up_w;
   }
   vector<Type> k(beta_logk.size());
   for (int j = 0; j < beta_logk.size(); ++j) {
@@ -124,19 +137,27 @@ Type objective_function<Type>::operator()()
     // CTmax with an optional random intercept. When b_CT is empty (no RE) CT_i
     // equals CT(i) exactly, so the no-RE likelihood is byte-identical.
     Type CT_i = CT(i);
-    if (b_CT.size() > 0) CT_i += b_CT(re_index(i));
+    if (b_CT.size() > 0) {
+      for (int j = 0; j < n_re_CT_terms; ++j) {
+        int idx = re_index_CT(i, j);
+        if (idx >= 0) CT_i += b_CT(idx);
+      }
+    }
     // Per-observation shape values (disjoint bounds). low and up each map their
     // own coordinate onto [min, min + w]; low may carry a random intercept on its
     // pre-bounds logit coordinate (added before inv_logit). up has no RE and is a
     // direct coordinate independent of low.
     Type low_i;
-    if (b_low.size() > 0) {
+    if (fixed_low) {
+      low_i = fixed_low_value;
+    } else if (b_low.size() > 0) {
       Type low_eta = (low_shared ? beta_low(0) : low_lin(i)) + b_low(re_index_low(i));
       low_i = low_min + profile_tls_inv_logit(low_eta) * low_w;
     } else {
       low_i = low_shared ? low_s : (low_min + profile_tls_inv_logit(low_lin(i)) * low_w);
     }
-    Type up_i = up_shared ? up_s : (up_min + profile_tls_inv_logit(up_lin(i)) * up_w);
+    Type up_i = fixed_up ? fixed_up_value :
+      (up_shared ? up_s : (up_min + profile_tls_inv_logit(up_lin(i)) * up_w));
     // log_k, with an optional random intercept on the log scale (bit-identical
     // when b_logk is empty).
     Type k_i;
@@ -160,7 +181,7 @@ Type objective_function<Type>::operator()()
     if (family_code == 0) {
       nll -= dbinom(y(i), n(i), p, true);
     } else if (family_code == 1) {
-      // beta-binomial via lgamma form (drmTMB::src/drmTMB.cpp:1319-1328)
+      // Beta-binomial with the binomial-limit terms factored out.
       Type a = p * phi;
       Type b = (Type(1.0) - p) * phi;
       // shape floor to keep lgamma well behaved (drmTMB:1302-1314)
@@ -168,16 +189,16 @@ Type objective_function<Type>::operator()()
       a = CppAD::CondExpLt(a, shape_floor, shape_floor, a);
       b = CppAD::CondExpLt(b, shape_floor, shape_floor, b);
       Type yf = n(i) - y(i);
+      Type log_odds = log(a / b);
       Type log_density =
         lgamma(n(i) + Type(1.0)) -
         lgamma(y(i) + Type(1.0)) -
-        lgamma(yf + Type(1.0)) +
-        lgamma(a + b) -
-        lgamma(n(i) + a + b) +
-        lgamma(y(i) + a) -
-        lgamma(a) +
-        lgamma(yf + b) -
-        lgamma(b);
+        lgamma(yf + Type(1.0)) -
+        y(i) * profile_tls_log1p_exp(Type(-log_odds)) -
+        yf * profile_tls_log1p_exp(log_odds) +
+        profile_tls_scaled_log_gamma_increment(a, y(i)) +
+        profile_tls_scaled_log_gamma_increment(b, yf) -
+        profile_tls_scaled_log_gamma_increment(a + b, n(i));
       nll -= log_density;
     } else {
       // beta: continuous proportion y in (0, 1). Same p*phi / (1-p)*phi shape
@@ -188,15 +209,21 @@ Type objective_function<Type>::operator()()
       Type shape_floor = Type(1e-8);
       a = CppAD::CondExpLt(a, shape_floor, shape_floor, a);
       b = CppAD::CondExpLt(b, shape_floor, shape_floor, b);
-      nll -= dbeta(y(i), a, b, true);
+      if (left_censored(i)) {
+        nll -= profile_tls_log_beta_cdf(censor_limit(i), a, b);
+      } else {
+        nll -= dbeta(y(i), a, b, true);
+      }
     }
   }
 
   // Random-intercept prior on CTmax. Skipped when there is no RE, so the no-RE
   // negative log-likelihood is byte-identical to the fixed-effects model.
   if (b_CT.size() > 0) {
-    Type sd_CT = exp(log_sd_CT);
-    nll -= dnorm(b_CT, Type(0.0), sd_CT, true).sum();
+    for (int j = 0; j < b_CT.size(); ++j) {
+      Type sd_CT_j = exp(log_sd_CT(re_sd_index_CT(j)));
+      nll -= dnorm(b_CT(j), Type(0.0), sd_CT_j, true);
+    }
   }
   // Random-intercept prior on log(z). Skipped when there is no RE, so the no-RE
   // negative log-likelihood is byte-identical to the fixed-effects model.
@@ -224,7 +251,7 @@ Type objective_function<Type>::operator()()
   REPORT(z_group);
   REPORT(p_fitted);
   if (b_CT.size() > 0) {
-    Type sigma_CT = exp(log_sd_CT);
+    vector<Type> sigma_CT = exp(log_sd_CT);
     REPORT(sigma_CT);
     REPORT(b_CT);
   }
@@ -252,7 +279,7 @@ Type objective_function<Type>::operator()()
   ADREPORT(z_group);
   if (family_code >= 1) ADREPORT(phi);
   if (b_CT.size() > 0) {
-    Type sigma_CT = exp(log_sd_CT);
+    vector<Type> sigma_CT = exp(log_sd_CT);
     ADREPORT(sigma_CT);
   }
   if (b_logz.size() > 0) {

@@ -2,13 +2,18 @@
 
 > **For agentic workers:** This is the canonical SPEC + plan (doubles as repo `SPEC.md`). Every implementing agent reads this first. Use superpowers:subagent-driven-development / executing-plans; steps use checkbox (`- [ ]`) syntax. Definition of Done is in §2.
 
-**Current goal (0.1.0):** Deliver a focused, experimental
+**Current goal (0.2.0 candidate, not yet released):** Maintain a focused, experimental
 maximum-likelihood / profile-likelihood R package whose empirical teaching
 cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14; commit
 `76510412e06c594c96894a1baba1f0e1a34a5aea`) as closely as the frequentist
 engine permits. Organisms, datasets, filters, endpoints, formulas, thresholds,
 reference times, and estimands match; inference and uncertainty language remain
 explicitly frequentist.
+
+The design description below records the original 0.1.0 architecture and
+scope. The current implementation status, including 0.2.0 candidate additions
+and unsupported boundaries, is maintained in `docs/design/46-capability-matrix.md`
+and `docs/dev-log/known-limitations.md`.
 
 Brown shrimp and life-stage zebrafish are benchmark-only legacy fixtures, not
 active examples. Canonical cases are oxygen-gradient zebrafish, cereal aphids,
@@ -152,16 +157,17 @@ bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_
 | **Authorship** | Shinichi Nakagawa (`aut`,`cre`) **+ Daniel W. A. Noble, Pieter A. Arnold, Patrice Pottier (`aut`)** | TLS framework is bayesTLS's, not ours alone. Confirm with them before release (a person should agree to being listed). |
 | **Midpoint param** | Direct `CTmax` + `log_z` | makes headline quantities profile-able (§6). |
 | **Asymptote reparam** | **Disjoint bounds** (bayesTLS `compute_4pl_bounds`) `low=low_min+low_w·plogis(beta_low)`, `up=up_min+up_w·plogis(beta_up)` | split `[lower,upper]` at the midpoint so `low<up` unconstrained; shares the bayesTLS contract; `up` is a direct coordinate. (P1 reversed the earlier nested gap.) Cost: `up` profile not yet wired → Wald/delta (§10). |
+| **2PL / custom asymptotes** | Follow-up facade options `bounds`, `fixed_low`, and `fixed_up` | default remains the 4PL with estimated asymptotes and `bounds=c(0,1)`; exact fixed values are constant and must preserve `low<up`; both fixed values give a 2PL. These changes are not part of the frozen 0.2.0 candidate. |
 | **Families in experimental 0.1.0** | binomial, beta-binomial(`phi`), beta(`phi`) | counts plus continuous proportions in `(0, 1)`. |
 | **Temp effect** | midpoint-only by default; optional independent fixed designs on `low/up/log_k` | the default matches bayesTLS constant-shape for a fair benchmark. |
-| **Predictors / groups** | column + `tls_bf()` formula interfaces; fixed effects on direct coordinates; one independent random intercept on `CTmax`, `log_z`, `low`, or `log_k` | grouped headline parameters remain direct/profile-able; unsupported targets route honestly to Wald/bootstrap. |
+| **Predictors / groups** | column + `tls_bf()` formula interfaces; fixed effects on direct coordinates; multiple additive independent random intercepts on `CTmax`, one on `log_z`, `low`, or `log_k` | grouped headline parameters remain direct/profile-able; unsupported targets route honestly to Wald/bootstrap. |
 | **`y`,`n` in TMB** | `DATA_VECTOR` (Type) not IVECTOR | beta-binomial needs `lgamma(y+a)`, `a` a `Type`. |
 | **Uncertainty visuals** | **Confidence Eye, NOT posterior densities** (§13) | freqTLS yields *confidence* intervals; posterior visuals would mislead. Distinct identity vs bayesTLS; teaching contrast in the comparison vignette. Florence-owned gate. |
 | **Time unit** | `standardize_data()` records the supplied unit and converts duration to minutes; `tref` is in minutes (CTmax@1h); pin matching `t_ref`/`time_multiplier` when calling bayesTLS | avoids unit mismatch (R-UNITS). |
 
 **Non-goals for experimental 0.1.0:** time-to-event and multi-trait responses; fitted
 heat-injury/repair dynamics; an absolute-threshold default; correlated,
-random-slope, crossed, nested, or `up` random effects; universal profiles for
+random-slope, nested, or `up` random effects; universal profiles for
 `up`, variance components, or continuous shape slopes; Bayesian/posterior
 inference.
 

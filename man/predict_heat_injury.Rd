@@ -11,7 +11,11 @@ predict_heat_injury(
   target_surv = NULL,
   t_c = NULL,
   repair = NULL,
-  irreversible = TRUE
+  irreversible = TRUE,
+  T_c = NULL,
+  trace_unit = NULL,
+  irreversible_mortality = NULL,
+  repair_pars = NULL
 )
 }
 \arguments{
@@ -36,10 +40,23 @@ an invalid refit's threshold.}
 damage rate is zero. \code{NULL} (default) applies no cutoff.}
 
 \item{repair}{Optional named list of Sharpe-Schoolfield repair parameters (see
-Details); \code{NULL} (default) means no repair.}
+Details); \code{NULL} (default) or \code{FALSE} means no repair. \code{TRUE} requires
+\code{repair_pars}.}
 
 \item{irreversible}{Logical; if \code{TRUE} (default) survival is monotone
 non-increasing (mortality does not reverse even if dose is repaired).}
+
+\item{T_c, trace_unit, irreversible_mortality, repair_pars}{Compatibility
+aliases for \code{t_c}, trace time units, \code{irreversible}, and \code{repair}. \code{T_c}
+and \code{t_c} cannot both be supplied. \code{trace_unit} accepts the same unit
+labels as \code{\link[=standardize_data]{standardize_data()}} and converts trace times to minutes when
+supplied. \code{NULL} (default) means the trace time is already in minutes. In
+\verb{repair = TRUE, repair_pars = ...}, the Bayesian \code{r_ref} is converted from
+doses per hour to doses per minute.
+\code{irreversible_mortality} sets the same behavior as \code{irreversible}.
+\code{target_surv = "relative"} selects the default relative midpoint and
+\code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
+freqTLS parameter names or the uppercase names used by bayesTLS.}
 }
 \value{
 A data frame with columns \code{time}, \code{temp}, \code{dose} (cumulative, as a
@@ -80,8 +97,9 @@ lethal dose) reaches exactly \code{target_surv} -- the relative midpoint
 \code{target_surv} is supplied.
 
 The trace \code{time} and the fit's duration / \code{tref} \strong{must share a time unit}.
-\code{fit_4pl()} standardizes durations and \code{tref} to minutes, so its trace time
-must also be in minutes. With \code{irreversible = TRUE} (default)
+Supported fits use minutes, so \code{trace_unit = NULL} means that trace time is
+already in minutes. Supply \code{trace_unit} to convert hours, seconds, or days to
+minutes. With \code{irreversible = TRUE} (default)
 survival is monotone non-increasing. A damage cutoff \code{t_c} (for example from
 \code{\link[=derive_tcrit]{derive_tcrit()}}) sets the damage rate to zero at or below \code{t_c}.
 \code{low}, \code{up}, and \code{k} formulas are evaluated at each trace temperature.
@@ -101,11 +119,14 @@ population dies). The repair parameters are a \strong{user-supplied scenario lay
 they are not identified by the survival data the model was fitted to, so
 \code{predict_heat_injury()} warns when they are used. \code{repair} is a named list with
 \code{r_ref}, \code{t_a}, \code{t_al}, \code{t_ah}, \code{t_l}, \code{t_h}, \code{t_ref}, with the four reference
-temperatures in \strong{Kelvin}.
+temperatures in \strong{Kelvin}. The freqTLS \code{repair} list expresses \code{r_ref} per
+fitted time unit. Compatibility \code{repair_pars} treats \code{r_ref} as doses per
+hour and converts it to the fitted minute scale.
 }
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 trace <- data.frame(time = seq(0, 2, by = 0.05),

@@ -36,13 +36,21 @@ NULL
 #'   the `CTmax`-extrapolation check (item 7) is evaluated. `fit_tls()` does not
 #'   pass this (the fit is not yet available), so item 7 is surfaced post-fit by
 #'   [check_tls()].
+#' @param left_censored Optional logical vector identifying observations that
+#'   contribute a censored likelihood rather than an exact response density.
+#' @param censor_limit Optional numeric vector of upper bounds for the left-
+#'   censored response proportions.
+#' @param family_code Integer family code (0 binomial, 1 beta-binomial,
+#'   2 Beta); the large-`phi` warning is beta-binomial-specific.
 #' @param phi Optional fitted `phi` (item 8, beta-binomial only); surfaced post-fit
 #'   by [check_tls()].
 #' @return Invisibly, a character vector of the warning codes that fired.
 #' @keywords internal
 #' @noRd
 check_tls_data <- function(y, n, time, temp, group = NULL,
-                           ctmax = NULL, phi = NULL) {
+                           ctmax = NULL, phi = NULL,
+                           left_censored = NULL, censor_limit = NULL,
+                           family_code = NULL) {
   fired <- character(0)
   warn <- function(code, ...) {
     fired <<- c(fired, code)
@@ -79,8 +87,27 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
     }
   }
 
-  # 3. No mortality anywhere: every individual survived.
-  if (all(y >= n)) {
+  is_exact <- if (is.null(left_censored)) rep(TRUE, length(y)) else !left_censored
+  has_censoring <- !is.null(left_censored) && any(left_censored)
+  censor_upper <- if (has_censoring && !is.null(censor_limit)) {
+    censor_limit[left_censored]
+  } else numeric(0)
+  y_exact <- y[is_exact]
+  n_exact <- n[is_exact]
+  prop_exact <- y_exact / n_exact
+
+  if (!is.null(left_censored) && length(y) > 0L &&
+      length(left_censored) == length(y) && all(left_censored)) {
+    warn("all_left_censored", c(
+      "Every observation is left-censored; the assay contains no exact response values.",
+      i = "The response distribution and its thermal midpoint cannot be checked against observed values.",
+      i = "Lower the detection limit or extend the assay until at least some responses are observed exactly, then refit."
+    ))
+  }
+
+  # 3. No mortality anywhere: every individual survived. Censored observations
+  #    do not establish an exact response at their placeholder value.
+  if (!has_censoring && length(y_exact) > 0L && all(y_exact >= n_exact)) {
     warn("no_mortality", c(
       "No mortality anywhere: every individual survived in every cell.",
       i = "The lower asymptote and the temperature at which survival drops are not identified.",
@@ -89,7 +116,7 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
   }
 
   # 4. All mortality anywhere: every individual died.
-  if (all(y <= 0)) {
+  if (!has_censoring && length(y_exact) > 0L && all(y_exact <= 0)) {
     warn("all_mortality", c(
       "All mortality anywhere: no individual survived in any cell.",
       i = "The upper asymptote and the temperature at which survival drops are not identified.",
@@ -100,13 +127,18 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
   # 5. The mortality threshold is never crossed: survival never transitions from
   #    high to low across the observed duration / temperature span. We flag the
   #    case where the observed proportion survived stays on one side of 0.5.
-  prop <- y / n
-  if (all(y < n) && all(y > 0)) {
-    # only meaningful when there is partial mortality somewhere
-    if (all(prop > 0.5) || all(prop < 0.5)) {
+  if (length(y_exact) > 0L && all(y_exact < n_exact) && all(y_exact > 0)) {
+    # A censoring bound at or below 0.5 establishes a value on the lower side;
+    # a bound above it leaves the threshold side unknown.
+    certain_below <- any(prop_exact < 0.5) ||
+      (length(censor_upper) > 0L && any(censor_upper <= 0.5))
+    certain_above <- any(prop_exact > 0.5)
+    uncertain_side <- length(censor_upper) > 0L && any(censor_upper > 0.5)
+    if (!uncertain_side && !(certain_below && certain_above) &&
+        (all(prop_exact > 0.5) || all(prop_exact < 0.5))) {
       warn("threshold", c(
         "The 50% survival threshold is never crossed in the observed data.",
-        i = "Observed survival proportions are all {if (all(prop > 0.5)) 'above' else 'below'} 0.5, so the midpoint (and hence CTmax) is extrapolated.",
+        i = "Observed exact survival proportions are all {if (all(prop_exact > 0.5)) 'above' else 'below'} 0.5, so the midpoint (and hence CTmax) is extrapolated.",
         i = "Extend the temperature-duration design until observed survival lies on both sides of 0.5; until then, label CTmax as extrapolated."
       ))
     }
@@ -114,16 +146,17 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 
   # 6. An asymptote is never approached: survival never reaches near 0 or near 1,
   #    so the corresponding asymptote (low / up) is poorly determined.
-  hi <- max(prop)
-  lo <- min(prop)
-  if (hi < 0.8) {
+  hi_candidates <- c(prop_exact, censor_upper)
+  hi <- if (length(hi_candidates)) max(hi_candidates) else NA_real_
+  lo <- if (length(prop_exact)) min(prop_exact) else NA_real_
+  if (is.finite(hi) && hi < 0.8) {
     warn("up_not_approached", c(
       "The upper survival asymptote is never approached (max observed survival {round(hi, 2)} < 0.80).",
       i = "The upper asymptote `up` is weakly identified.",
       i = "Add milder conditions (lower temperature or shorter duration) that produce survival near 1, or avoid interpreting `up`."
     ))
   }
-  if (lo > 0.2) {
+  if (!has_censoring && is.finite(lo) && lo > 0.2) {
     warn("low_not_approached", c(
       "The lower survival asymptote is never approached (min observed survival {round(lo, 2)} > 0.20).",
       i = "The lower asymptote `low` is weakly identified.",
@@ -146,7 +179,8 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 
   # 8. phi at the binomial limit (post-fit only): very large phi means the
   #    beta-binomial has collapsed to a binomial.
-  if (!is.null(phi) && is.finite(phi) && phi > 1e4) {
+  if (identical(as.integer(family_code), 1L) &&
+      !is.null(phi) && is.finite(phi) && phi > 1e4) {
     warn("phi_binomial_limit", c(
       "The overdispersion parameter phi ({signif(phi, 3)}) is at the binomial limit.",
       i = "The beta-binomial has effectively collapsed to a binomial; consider `family = \"binomial\"`."
@@ -179,6 +213,8 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #'   per temperature, with times on both sides of the transition.
 #' * `no_mortality`: extend to hotter or longer exposures until mortality occurs.
 #' * `all_mortality`: add cooler or shorter exposures that retain survivors.
+#' * `all_left_censored`: lower the detection limit or improve assay sensitivity
+#'   until at least some responses are observed exactly.
 #' * `threshold`: extend the design until observed survival straddles 0.5.
 #' * `up_not_approached` / `low_not_approached`: add milder / harsher conditions
 #'   approaching survival 1 / 0, or do not interpret that asymptote.
@@ -189,7 +225,8 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #' After changing the design or family, refit and rerun `check_tls()`. For an
 #' existing data set that cannot be augmented, use the warning to limit the
 #' scientific claim; `vignette("profile-likelihood")` explains the strict
-#' `fallback = FALSE` diagnostic and the default bootstrap recovery attempt.
+#' `fallback = FALSE` diagnostic. Fixed-effects fits can use a bootstrap fallback;
+#' random-effects fits use Wald intervals when a profile does not close.
 #'
 #' @param fit A `profile_tls` fit from [fit_tls()], or a `freq_tls` workflow from
 #'   [fit_4pl()].
@@ -232,7 +269,8 @@ check_tls <- function(fit) {
   }
   codes <- check_tls_data(
     y = d$y, n = d$n, time = d$time, temp = d$temp, group = d$group,
-    ctmax = ctmax, phi = phi
+    ctmax = ctmax, phi = phi, left_censored = d$left_censored,
+    censor_limit = d$censor_limit, family_code = fit$family$family_code
   )
   if (!isTRUE(fit$convergence$pdHess)) {
     cli::cli_warn(c(

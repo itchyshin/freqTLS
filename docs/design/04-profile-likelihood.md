@@ -72,6 +72,11 @@ asymmetry rather than symmetrising it.
 | `up` | re-root on the native `(up, low-fraction)` pair | identity (else Wald/delta) |
 | contrasts `dCTmax`, `dlog_z` | reference + contrast recoding | identity (ratio `z = exp(dlog_z)`) |
 
+`low` and `k` profiles are supported for shared coordinates and categorical
+cell-mean designs. General continuous shape-regression coefficients are link
+scale slopes, not response-scale `low` or `k` values; `profile()` rejects these
+targets, while `confint()` reports their link-scale Wald intervals.
+
 Because the profile is taken on the unconstrained coordinate and the endpoint is
 then transformed by a monotone function, the interval is equivariant: the `z`
 interval is `exp()` of the `log_z` interval. A test asserts `ci_z ==
@@ -100,9 +105,9 @@ parameters.
 8. `phi` is at the binomial limit (beta-binomial collapsing to binomial).
 9. The profile does not close (an open CI): warn "weakly identified -- consider
    bayesTLS or bootstrap" and set a `conf.status` marker (R-PROFILE).
-   `confint(fallback = TRUE)` (the default) replaces the open profile interval
-   with a parametric-bootstrap interval; `fallback = FALSE` returns `NA` on the
-   open side.
+   `confint(fallback = TRUE)` (the default) attempts a parametric-bootstrap
+   interval for fixed-effects fits and uses Wald for random-effects fits;
+   `fallback = FALSE` returns `NA` on the open side.
 10. The MLE is on a boundary: warn that the interval calibration is unreliable.
 11. The profile is non-monotone or multimodal.
 12. Inner re-optimisation does not converge: propagate `NA` rather than a
@@ -114,20 +119,21 @@ The profile gives fast, prior-free, asymmetry-respecting confidence intervals
 when the MLE is interior and the data identify `psi`. For boundary asymptotes,
 very sparse designs, overdispersion concentrated at zero, or weakly identified
 random-effects fits, the profile may not close. freqTLS warns in that regime
-and, by default, attempts the parametric-bootstrap fallback below. That fallback
-can also be unstable and then returns `NA`; neither freqTLS nor bayesTLS is
-described as guaranteeing a finite interval. Fixed-effect targets may be
-profiled under the Laplace-integrated random-effects likelihood; variance
-components use Wald intervals unless bootstrap is requested. freqTLS never
-claims the profile is universally superior.
+and uses a fit-specific fallback. Fixed-effects fits attempt the parametric
+bootstrap; random-effects fits route non-closing profiles to Wald. General
+continuous shape coefficients and variance components use Wald intervals
+without profile searches. A fallback can also be unavailable and return `NA`;
+neither freqTLS nor bayesTLS guarantees a finite interval. freqTLS never claims
+the profile is universally superior.
 
 ## Parametric bootstrap fallback
 
-When a profile does not close, or the fitted Hessian is not positive definite
-(`pdHess = FALSE`), `confint(method = "profile", fallback = TRUE)` (the default)
-computes a prior-free **parametric bootstrap** percentile interval instead of
-returning `NA`. The same machinery is available directly as
-`confint(method = "bootstrap")`.
+For fixed-effects fits, a non-closing profile or non-positive-definite Hessian
+(`pdHess = FALSE`) makes `confint(method = "profile", fallback = TRUE)` (the
+default) attempt a prior-free **parametric bootstrap** percentile interval. For
+random-effects fits, non-closing profiles route to Wald; request
+`confint(method = "bootstrap")` for random-effects-aware refits. The bootstrap
+is also available directly through `confint(method = "bootstrap")`.
 
 The procedure regenerates survival counts at the *observed* design from the
 fitted 4PL (`p_fitted` from the compiled model, drawn binomial or beta-binomial
@@ -143,6 +149,14 @@ are involved; only the response vector changes between replicates. A target
 with too few converged replicates returns `NA` with `conf.status =
 "bootstrap_unstable"` rather than a fabricated bound.
 
+Derived absolute-threshold bootstrap quantities have a separate inversion
+status. With temperature-varying shapes, each converged parameter draw is
+searched over the observed temperature range. A draw is usable only when the
+201-point bounded scan detects one crossing; crossings closer than the grid
+spacing may not be distinguished. Other draws remain in the returned
+draw table as `NA` with `.valid = FALSE`; `extract_tdt()` reports requested,
+usable, and unusable inversion counts in `meta$inversion_counts`.
+
 The refits are independent, so `cores > 1` runs them in parallel via process
 forking (`parallel::mclapply`; sequential fallback on Windows). The response
 vectors are pre-drawn sequentially under `boot_seed` and the refits consume no
@@ -152,8 +166,8 @@ RNG, so the interval is identical for a given seed regardless of `cores`.
 
 Profile intervals are displayed as Confidence Eyes (see
 `docs/design/07-collaboration-and-site.md` and the `figure-visual-audit` skill).
-A non-closing profile renders a hollow point with no lens, never a fabricated
-interval shape. A bootstrap fallback interval renders as its own
+A non-closing strict profile renders a hollow point with no lens, never a
+fabricated interval shape. A bootstrap fallback interval renders as its own
 distinctly coloured lens ("bootstrap interval"), so it is never mistaken for a
 profile interval. The interval source (profile, Wald, or bootstrap) and the
 transformation scale are exposed in the caption. freqTLS prose and figures use
