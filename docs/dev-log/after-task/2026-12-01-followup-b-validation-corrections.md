@@ -47,7 +47,7 @@ Compatibility aliases should be checked for both semantics and malformed-input b
 
 ## Known Limitations
 
-This report covers only the two validation corrections. The long few-group interval study remains open. Independent review also identified a documented profile-t versus chi-square calibration choice that still needs the coverage results, and missing focused tests for the non-monotone and inner-reoptimization warning paths. No manuscript files were accessed in this slice. No candidate tag, push, submission, or collaborator handoff has occurred.
+This report covers only the two validation corrections. The long few-group interval study and the documented profile-t versus chi-square calibration question remain open pending the coverage results. The profile warning tests identified as missing at the time of this report were added and reviewed in the later profile-warning task report. No manuscript files were accessed in this slice. No candidate tag, push, submission, or collaborator handoff has occurred.
 
 ## Next Actions
 
