@@ -9,7 +9,7 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CHECK: git rev-parse HEAD && git status --short --branch && LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --list freqTLS
   EXPECT: codex/freqtls-020-correctness
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: rechecked 2026-12-01; exit=0; `HEAD=549f026384cdab2039b76d6641da1f4e28e2c2df`, branch `codex/freqtls-020-correctness`; worktree is dirty with candidate implementation and regression changes. The current lane lease names its implementation, test, generated-help, and ledger paths; the separate `codex:freqtls-full-dan` lease remains visible for inference, runner, and vignette files. No manuscript or supplement files are in either lease.
+  EVIDENCE: frozen 2026-12-01 at `HEAD=30514849e29b005cbff0aa0ace93d384ce62daee`, branch `codex/freqtls-020-correctness`; worktree was clean at freeze. The 29 November attachment list is identified, but Daniel’s documents and scripts remain unopened. The DRAC snapshot is an exact-SHA sparse checkout containing package code and the simulation runner only; manuscript, supplement, response-letter, and reviewer files were excluded.
 
 - [x] G1: Reported behavioral defects have focused passing regression tests.
   CHECK: Rscript -e 'testthat::test_local(filter = "shape-continuous|extract-tdt|tls|fit-4pl|revision-likelihood|predict|methods", stop_on_failure = TRUE); cat("REVISION_INVARIANTS_OK\\n")'
@@ -37,12 +37,11 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
   EVIDENCE: exit=0; shell=/bin/sh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; path=3eac0f0649da/37 entries; output=APHID_COMPARATOR_CHECK_OK
 
-- [ ] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
-  CHECK: Rscript /tmp/freqTLS-020-final-549f026.BdGI7u/src/tools/smoke_s3_load_order.R /tmp/freqTLS-020-final-549f026.BdGI7u/src "/Users/z3437171/Dropbox/Github Local/bayesTLS"
-  EXPECT: S3_LOAD_ORDER_SMOKE_OK
+- [x] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
+  CHECK: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FROZEN_CANDIDATE_CHECK_OK\\n")'`
+  EXPECT: FROZEN_CANDIDATE_CHECK_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: Prior exact candidate `549f026384cdab2039b76d6641da1f4e28e2c2df` passed the recorded full suite, `R CMD check`, pkgdown, and S3 load-order smoke. New source and test changes have since been made in the working tree, so those results do not validate the current candidate; rerun all checks after integration and freeze.
-  CURRENT DIRTY-SNAPSHOT EVIDENCE: After the compatibility fixes, `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'testthat::test_local(reporter = "summary", stop_on_failure = TRUE)'` exited 0 with `══ DONE ══`; tracked and untracked content hashes were unchanged before/after. `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::check(document = FALSE)'` exited 0 in 4m49.6s with `Status: OK`, 0 errors/warnings/notes. Installed S3 load-order smoke exited 0 against bayesTLS 1.0.0 in both load orders. These checks predate a subsequent documentation-only wording update to `standardize_data()`; all 58 Rd topics passed afterward. Site rebuilding/audit and exact frozen-candidate reruns remain open.
+  EVIDENCE: exit=0 on exact frozen SHA `30514849e29b005cbff0aa0ace93d384ce62daee`; full test suite printed `══ DONE ══`; source build and `R CMD check` ended `Status: OK`, 0 errors, 0 warnings, 0 notes. `pkgdown::check_pkgdown()` printed `No problems found.`; site build plus `python3 tools/check-generated-site.py` reported 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. `tools/smoke_installed_s3_load_order.R` passed in both package load orders against bayesTLS 1.0.0. `git diff --check` and clean-tree check passed.
 
 - [ ] G5: Offline paper notes and local release packet identify the frozen candidate and reviewed document versions.
   CHECK: python3 /Users/z3437171/.codex/private/freqtls-review-20261130/verify-local-packet.py
@@ -50,7 +49,7 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
   EVIDENCE: A prior packet check was recorded for the earlier candidate. Package work remains open and the candidate has changed in the working tree; keep the paper packet private and rebuild it only after package completion and exact-candidate verification.
 
-## Current dirty-snapshot evidence (2026-12-01)
+## Historical dirty-snapshot evidence (superseded by the frozen-candidate checks below)
 
 These results supersede older dirty-snapshot status notes above. They do not
 close G4 because the working tree has not been frozen at a clean candidate SHA.
@@ -64,4 +63,48 @@ close G4 because the working tree has not been frozen at a clean candidate SHA.
 - Nibi job 29159722 remains running and untouched. Its source fingerprint (`85dd0441a3631ff97c935078523e54d96676432c7cf5a86024f9fff1f87c9a02`) and runner SHA (`c875473b56303b70d9a4be2b9d63bc9043df88c35f9c3cc7326ae980cedf6eec`) differ from the current candidate source (`7268ab6186d36ab9c2449ea45cd212acaf32374c1adf9ea687ee86d03fa0ea00`) and runner (`da798b9a5a38d3c07561208ee2d629dbd79a29fe67f4b982f783f97268c77b22`). Treat it as legacy evidence; G7 remains open.
 - Daniel's manuscript, supplement, response letter, and reviewer materials remain unopened and offline. Nothing was uploaded, pushed, tagged, submitted, or sent to a collaborator. PR #66 remains separate. Issue #67 has passing regressions and remains open pending separately authorized communication.
 
-Next: freeze a clean local candidate, rerun G4 on that exact SHA, then run the candidate-qualified full coverage study with private output. Keep G5 open until the package gates pass and the offline paper review is completed.
+Historical next step: freeze a clean local candidate, rerun G4 on that exact SHA, then run the candidate-qualified full coverage study with private output. This has since been completed; G5 remains open pending the full coverage study and offline paper review.
+
+## Frozen candidate and active G7 evidence (2026-12-01)
+
+The package candidate is frozen at `30514849e29b005cbff0aa0ace93d384ce62daee`.
+The package-source SHA-256 is `5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f757777ea9d7ff8db`; the coverage-runner SHA-256 is `da798b9a5a38d3c07561208ee2d629dbd79a29fe67f4b982f783f97268c77b22`.
+
+- A local source tarball was built from this package source and checked directly.
+  `R CMD check --as-cran --no-manual` ended `Status: OK`. The archive is
+  `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/freqTLS_0.2.0_3051484.tar.gz`
+  (SHA-256 `8516293a1c0926826dfefbbb53b08bd8fea1fabc3184bd86403a58eb9ee3875d`);
+  its saved check log is
+  `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/R-CMD-check-frozen-tarball.log`.
+  The archive filename scan found no manuscript, supplement, response-letter,
+  or reviewer-verdict material.
+- Exact-candidate Totoro pre-run: 10 datasets, 49 bootstrap refits per fit,
+  elapsed 9.01 minutes on one core. All 10 fits converged with positive-definite
+  Hessians; all 50 requested intervals were available, with no fallbacks. The
+  RDS is stored privately at
+  `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/totoro-pilot-frozen-3051484.rds`
+  (SHA-256 `d2a076187fddd82a86494a22e49dafa064b465bacdc7226065b7448918f24480`).
+- Exact-candidate DRAC Linux pilot: the same 10-dataset, 49-refit design
+  completed in 12.01 minutes; all 10 fits converged with positive-definite
+  Hessians, and all 50 intervals were available without fallback. Runtime was
+  R 4.5.0 / TMB 1.9.18.
+- Full G7 is active on DRAC/Tamia. Job `846332` is checkpointing after each
+  completed dataset; dependent continuation jobs `846345` to `846348` are
+  queued, each with a 24-hour limit. At the last check, job `846332` had
+  completed 31/220 datasets in the 3-group condition at the latest status check.
+  Output and checkpoint
+  files are private under `/scratch/s/snakagaw/freqtls-coverage-3051484/`.
+- An initial wrapper attempt exited before any replicate because its persistent
+  output path was unset. The wrapper was corrected, that failed dependency chain
+  was cancelled, and the corrected run produced checkpoints. No study rows came
+  from the failed attempt.
+- The older Nibi job `29159722` remains untouched and is legacy evidence because
+  its package and runner fingerprints differ from this candidate. Do not use it
+  to close G7.
+- The DRAC sparse source snapshot omits `docs/`, `vignettes/`, `man/`, data,
+  tests, and manuscript-related review materials. Daniel's materials remain
+  unopened and offline. No GitHub push, tag, CRAN submission, website publish,
+  or collaborator message occurred.
+
+G7 remains open until the full 5,500-row result is complete and passes
+`tools/check-interval-coverage-results.R` against this clean exact-SHA snapshot.
