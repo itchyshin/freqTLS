@@ -210,7 +210,9 @@ specifications.
 
 For follow-up 2PL comparisons, `fixed_low` and `fixed_up` hold constant
 asymptotes at exact values; supplying both fixes the curve at two parameters.
-`bounds` changes the feasible interval for asymptotes that remain estimated.
+`bounds` changes the feasible interval for asymptotes that remain estimated;
+the bayesTLS-compatible `lower` and `upper` arguments set its endpoints
+individually. Supply either `bounds` or those endpoint aliases in one call.
 These opt-in settings do not change the default 4PL fit.
 
 For per-group `CTmax` and `z`, standardize a dataset that contains the grouping

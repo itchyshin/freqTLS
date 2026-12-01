@@ -8,8 +8,8 @@ test_that("fit_4pl explains recognized Bayesian-only fitting arguments", {
     "bayesTLS fitting arguments are not used by freqTLS.*random_effects"
   )
   expect_error(
-    fit_4pl(NULL, lower = 0.1),
-    "bayesTLS fitting arguments are not used by freqTLS.*lower"
+    fit_4pl(NULL, temp_effects = c("low", "up")),
+    "bayesTLS fitting arguments are not used by freqTLS.*temp_effects"
   )
 })
 
@@ -216,4 +216,39 @@ test_that("fit_4pl translates independent low, up, and k formulas", {
     expect_identical(facade$fit$tmb_inputs$data[[design]],
                      direct$tmb_inputs$data[[design]])
   }
+})
+
+test_that("fit_4pl maps bayesTLS lower and upper aliases to bounds", {
+  raw <- simulate_tls(family = "binomial", seed = 726)
+  data <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "hours"
+  )
+
+  alias_fit <- suppressWarnings(fit_4pl(
+    data, family = "binomial", lower = 0.01, upper = 0.99,
+    method = "wald", quiet = TRUE
+  ))
+  bounds_fit <- suppressWarnings(fit_4pl(
+    data, family = "binomial", bounds = c(0.01, 0.99),
+    method = "wald", quiet = TRUE
+  ))
+
+  expect_identical(alias_fit$meta$bounds, c(0.01, 0.99))
+  expect_equal(alias_fit$fit$estimates, bounds_fit$fit$estimates,
+               tolerance = 1e-10)
+  expect_equal(as.numeric(logLik(alias_fit)), as.numeric(logLik(bounds_fit)),
+               tolerance = 1e-10)
+  lower_fit <- suppressWarnings(fit_4pl(
+    data, family = "binomial", lower = 0.01, method = "wald", quiet = TRUE
+  ))
+  upper_fit <- suppressWarnings(fit_4pl(
+    data, family = "binomial", upper = 0.99, method = "wald", quiet = TRUE
+  ))
+  expect_identical(lower_fit$meta$bounds, c(0.01, 1))
+  expect_identical(upper_fit$meta$bounds, c(0, 0.99))
+  expect_error(
+    fit_4pl(data, bounds = c(0.02, 0.98), lower = 0.01, quiet = TRUE),
+    "lower.*upper.*cannot be combined with.*bounds"
+  )
 })

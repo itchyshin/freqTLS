@@ -3669,3 +3669,37 @@ Interpretation:
 - This closes the identified facade failure only. The full candidate checks,
   few-group interval comparison, Daniel's supplement comparator, and remaining
   deferred package scopes remain open.
+
+## 2026-12-01 -- Follow-up B bound aliases and empty filter validation
+
+- `Rscript -e 'testthat::test_local(filter = "followup-b-fit4pl-compat", stop_on_failure = TRUE); cat("FIT4PL_BOUND_ALIAS_TESTS_OK\\n")'`
+  -> exit 0; focused tests passed for `lower` and `upper` endpoint aliases,
+  one-sided use, equivalence to `bounds`, and conflict validation.
+- `Rscript -e 'testthat::test_local(filter = "followup-b-get-tls-est", stop_on_failure = TRUE); cat("GET_TLS_EST_EMPTY_FILTER_OK\\n")'`
+  -> exit 0; 9 assertions, 0 failures, warnings, or skips. A test first
+  reproduced the old generic unknown-parameter error, then passed after input
+  validation now rejects empty strings with the documented non-empty-vector
+  error.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FINAL_LOCAL_R_CMD_CHECK_OK\\n")'`
+  -> exit 0 on R 4.6.0 macOS arm64; full test suite and source package check
+  completed with `Status: OK`, 0 errors, warnings, or notes.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown()' && Rscript tools/build-site.R . && python3 tools/check-generated-site.py`
+  -> exit 0; no pkgdown problems, 104 HTML pages, 107 images, and
+  `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. A fresh visual capture of all 104
+  pages completed with 0 failures; the updated NEWS page was inspected.
+- Exact consistency searches: `rg "CTmax|log_z|tref|relative|absolute|beta_binomial" README.Rmd ROADMAP.md NEWS.md docs vignettes R tests`; `rg "posterior|credible" R vignettes README.Rmd docs`; `rg "z[^a-zA-Z_]|thermal sensitivity|degrees per decade" README.Rmd docs vignettes R`; `rg "planned.*implemented|not implemented yet.*implemented|TODO|FIXME" README.Rmd ROADMAP.md docs vignettes R tests`.
+  Results were reviewed for current-scope conflicts; intentional confidence versus
+  posterior comparisons remain limited to the designated comparison materials.
+- `gh issue view 67 --repo itchyshin/freqTLS --json number,title,state,url,comments,body`
+  -> issue #67 remains open with no comments. No external issue change was made;
+  regression evidence is local and public communication remains unauthorized.
+
+Interpretation:
+
+- `fit_4pl(lower=, upper=)` now provides the established bayesTLS-style aliases
+  by mapping supplied endpoints onto `bounds`; the likelihood and parameter
+  mapping are unchanged. Empty `get_tls_est(params=)` entries now fail through
+  the intended input-validation path.
+- Full local package checks and the rendered site pass on the dirty candidate.
+  The exact candidate SHA, archive checksum, and release packet must be refreshed
+  after all remaining changes. The long few-group interval study remains active.

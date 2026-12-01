@@ -1,7 +1,7 @@
 # The bayesTLS-analogue fitting facade. fit_4pl() shares bayesTLS::fit_4pl()'s
 # user-facing API (the direct CTmax/z formula interface, `by`, `threshold`,
-# `t_ref`, `bounds`, `family`) but fits by maximum likelihood through the freqTLS
-# TMB engine (fit_tls) and returns a `freq_tls` workflow object that the quantity
+# `t_ref`, asymptote bounds, and `family`) but fits by maximum likelihood through
+# the freqTLS TMB engine (fit_tls) and returns a `freq_tls` workflow object that the quantity
 # analogues (tls / extract_tdt / predict_*) read. The supported surface is similar to,
 # but not a drop-in replacement for, bayesTLS.
 
@@ -117,7 +117,9 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #'   [standardize_data()] converts the input duration to minutes; supply a
 #'   numeric value such as `240` for a non-hour reference.
 #' @param bounds Finite ordered range for estimated asymptotes, contained in
-#'   `[0, 1]`. Defaults to `c(0, 1)`.
+#'   `[0, 1]`. Defaults to `c(0, 1)`. The bayesTLS aliases `lower` and `upper`
+#'   can set either endpoint separately; they cannot be combined with a custom
+#'   `bounds` value.
 #' @param fixed_low Optional exact value for the constant lower asymptote. It
 #'   must lie in `bounds` and remain below the estimated upper band. This and
 #'   the other asymptote controls are trailing named arguments, preserving the
@@ -125,6 +127,9 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #' @param fixed_up Optional exact value for the constant upper asymptote. It
 #'   must lie in `bounds` and remain above the estimated lower band. Fix both to
 #'   fit a two-parameter logistic curve.
+#' @param lower,upper Optional bayesTLS-compatible aliases for the lower and
+#'   upper endpoints of `bounds`; omitted endpoints retain 0 and 1. These
+#'   aliases cannot be combined with a non-default `bounds` value.
 #' @param fix_asymptotes Bayesian-style asymptote pinning. `TRUE` fixes both
 #'   to the padded edges of the disjoint bands; `"low"` or `"up"` fixes one,
 #'   and a named numeric vector fixes selected values within their bands.
@@ -171,13 +176,14 @@ fit_4pl <- function(data,
                     start = NULL, control = list(), trace = FALSE,
                     quiet = FALSE, ...,
                     fixed_low = NULL, fixed_up = NULL,
-                    fix_asymptotes = NULL) {
+                    fix_asymptotes = NULL,
+                    lower = NULL, upper = NULL) {
   dots <- list(...)
   if (length(dots)) {
     dot_names <- names(dots)
     if (is.null(dot_names)) dot_names <- rep("", length(dots))
-    recognised <- c("random_effects", "temp_effects", "lower", "upper",
-                    "prior", "chains", "iter", "warmup", "cores",
+    recognised <- c("random_effects", "temp_effects", "prior", "chains",
+                    "iter", "warmup", "cores",
                     "seed", "backend", "init", "file", "file_refit",
                     "fit", "data2", "mid", "censored")
     supplied_recognised <- unique(dot_names[nzchar(dot_names) &
@@ -192,6 +198,34 @@ fit_4pl <- function(data,
     if (length(unknown)) {
       unknown[!nzchar(unknown)] <- "<unnamed>"
       cli::cli_abort("Argument{?s} {.val {unknown}} not recognized by freqTLS.")
+    }
+  }
+  if (!is.null(lower) || !is.null(upper)) {
+    default_bounds <- is.numeric(bounds) && length(bounds) == 2L &&
+      all(is.finite(bounds)) && identical(as.numeric(bounds), c(0, 1))
+    if (!default_bounds) {
+      cli::cli_abort(c(
+        "{.arg lower}/{.arg upper} cannot be combined with {.arg bounds}.",
+        i = "Supply one bound specification."
+      ))
+    }
+    for (nm in c("lower", "upper")) {
+      value <- if (nm == "lower") lower else upper
+      if (!is.null(value) &&
+          (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+           value < 0 || value > 1)) {
+        cli::cli_abort("{.arg {nm}} must be one finite number in [0, 1].")
+      }
+    }
+    bounds <- c(
+      if (is.null(lower)) bounds[[1L]] else lower,
+      if (is.null(upper)) bounds[[2L]] else upper
+    )
+    if (bounds[[1L]] >= bounds[[2L]]) {
+      cli::cli_abort(paste0(
+        "Mapped {.arg lower}/{.arg upper} values must define a ",
+        "finite, strictly ordered range."
+      ))
     }
   }
   threshold <- match.arg(threshold)

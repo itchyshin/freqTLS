@@ -27,7 +27,8 @@ and supports multiple additive independent `CTmax` intercepts. They remain
 experimental and unreleased until their own checks and review are complete.
 
 The current candidate fits asymptotes under caller-supplied bounds and supports
-exact constant `fixed_low` / `fixed_up` values. Fixing both produces a 2PL curve;
+exact constant `fixed_low` / `fixed_up` values. The `lower` and `upper` aliases
+map to the respective endpoints of `bounds`. Fixing both produces a 2PL curve;
 the default 4PL remains unchanged. Fixed values cannot vary by predictor or
 random effect.
 

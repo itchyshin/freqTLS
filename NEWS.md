@@ -15,10 +15,11 @@
   is tested on synthetic data; the Snow-gum comparator remains plant-only.
 * Allow custom ordered asymptote bounds and fixed natural-scale values for
   `low` and `up`, including the exact fixed-asymptote 2PL. The default 4PL
-  bounds and estimated asymptotes remain unchanged.
+  bounds and estimated asymptotes remain unchanged. The bayesTLS-style
+  `lower` and `upper` arguments map individually to the endpoints of `bounds`.
 * Add `get_tls_est()` for `tls()` summaries and paired parametric-bootstrap
   refits. Draw-level values are returned only when a bootstrap path was used
-  and are labeled as frequentist estimates.
+  and are labeled as frequentist estimates; empty quantity filters are rejected.
 * Add `bayesTLS`-style aliases to deterministic heat-injury prediction for
   relative/absolute targets, `T_c`, trace time units, repair parameters, and
   irreversible mortality. Fits use minutes; an explicit trace unit converts to
@@ -57,7 +58,7 @@
   continuous proportions. Convert mortality proportions by rounding survivors
   directly, matching the pinned bayesTLS rule at half-integer ties; the
   R-SHRIMP reconstruction retains its observed 0–11 deaths (738 total).
-# freqTLS 0.1.0 (experimental release candidate)
+# freqTLS 0.1.0
 
 * Updated citation to the bayesTLS framework preprint. Publications should now
   cite the paper freqTLS implements: Noble DWA, Arnold PA, Nakagawa S & Pottier P
@@ -110,8 +111,6 @@
 * Corrected public unit and threshold examples; validated `fit_4pl(p)`; improved
   column-interface errors to name an unresolved data column; and added regression
   coverage for the R-SHRIMP direct death reconstruction rule.
-
-# freqTLS 0.1.0 (unreleased historical candidate)
 
 * Corrected grouped contrast direction so `dCTmax:A-B`, `dlog_z:A-B`, and
   `dz:A-B` now follow their written meaning: group A minus group B.

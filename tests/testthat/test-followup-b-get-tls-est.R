@@ -44,3 +44,15 @@ test_that("get_tls_est rejects a generic tls object and invalid mixed selections
   expect_error(get_tls_est(out, params = c("CTmax", "typo")),
                "Unknown.*typo")
 })
+
+test_that("get_tls_est rejects empty parameter selections", {
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 104)
+  std <- standardize_data(d, temp = "temp", duration = "duration",
+                          n_total = "total", n_surv = "survived",
+                          duration_unit = "minutes")
+  fit <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)
+  out <- tls(fit, method = "wald")
+
+  expect_error(get_tls_est(out, params = ""),
+               "params.*non-empty character vector")
+})

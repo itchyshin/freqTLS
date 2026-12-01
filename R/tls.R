@@ -350,7 +350,8 @@ get_tls_est <- function(x, what = c("summary", "draws"), params = NULL) {
     ))
   }
   if (!is.null(params)) {
-    if (!is.character(params) || anyNA(params) || !length(params)) {
+    if (!is.character(params) || anyNA(params) || !length(params) ||
+        any(!nzchar(params))) {
       cli::cli_abort("{.arg params} must be a non-empty character vector or NULL.")
     }
     available <- unique(as.character(out$quantity))

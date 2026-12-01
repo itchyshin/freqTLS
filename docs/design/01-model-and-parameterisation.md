@@ -107,7 +107,9 @@ profile path is not yet wired for `beta_up`. See
 `docs/design/04-profile-likelihood.md`.
 
 The fit facade accepts a custom ordered `bounds = c(lower, upper)` inside
-`[0, 1]`; the default remains `c(0, 1)`. `fixed_low` and `fixed_up` can hold
+`[0, 1]`; the bayesTLS-compatible `lower` and `upper` arguments set those
+endpoints separately and cannot be combined with custom `bounds`. The default
+remains `c(0, 1)`. `fixed_low` and `fixed_up` can hold
 constant natural-scale asymptotes at exact values, including 0 and 1. A fixed
 lower asymptote must remain below the estimated upper band, and a fixed upper
 asymptote must remain above the estimated lower band, so `low < up` holds over

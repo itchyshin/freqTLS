@@ -44,9 +44,10 @@ that vary with other predictors still need their predictor values and remain
 unsupported by these extraction helpers.
 
 The current candidate also supports custom asymptote bounds and exact fixed
-values for constant `low` and `up`, including a 2PL fit. Fixed asymptotes cannot
-vary by predictor or random effect, and bounds must leave room for the estimated
-disjoint bands.
+values for constant `low` and `up`, including a 2PL fit. The bayesTLS-style
+`lower` and `upper` aliases map to the endpoints of `bounds`. Fixed asymptotes
+cannot vary by predictor or random effect, and bounds must leave room for the
+estimated disjoint bands.
 
 `get_tls_est()` returns `tls()` summaries and bootstrap refits when the summary
 was produced by a bootstrap path. A profile or Wald `tls()` result has no

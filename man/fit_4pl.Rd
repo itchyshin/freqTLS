@@ -25,7 +25,9 @@ fit_4pl(
   ...,
   fixed_low = NULL,
   fixed_up = NULL,
-  fix_asymptotes = NULL
+  fix_asymptotes = NULL,
+  lower = NULL,
+  upper = NULL
 )
 }
 \arguments{
@@ -53,7 +55,9 @@ in minutes. When \code{NULL} (the default), it is \code{60} minutes (one hour).
 numeric value such as \code{240} for a non-hour reference.}
 
 \item{bounds}{Finite ordered range for estimated asymptotes, contained in
-\verb{[0, 1]}. Defaults to \code{c(0, 1)}.}
+\verb{[0, 1]}. Defaults to \code{c(0, 1)}. The bayesTLS aliases \code{lower} and \code{upper}
+can set either endpoint separately; they cannot be combined with a custom
+\code{bounds} value.}
 
 \item{family}{\code{"beta_binomial"} (default for counts), \code{"binomial"}, or
 \code{"beta"}. \code{NULL} picks beta for a proportion response, else beta-binomial.}
@@ -80,6 +84,10 @@ fit a two-parameter logistic curve.}
 \item{fix_asymptotes}{Bayesian-style asymptote pinning. \code{TRUE} fixes both
 to the padded edges of the disjoint bands; \code{"low"} or \code{"up"} fixes one,
 and a named numeric vector fixes selected values within their bands.}
+
+\item{lower, upper}{Optional bayesTLS-compatible aliases for the lower and
+upper endpoints of \code{bounds}; omitted endpoints retain 0 and 1. These
+aliases cannot be combined with a non-default \code{bounds} value.}
 }
 \value{
 A \code{freq_tls} object: a list with \verb{$fit} (the engine fit), \verb{$data},

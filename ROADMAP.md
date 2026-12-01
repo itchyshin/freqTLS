@@ -26,10 +26,10 @@ candidate-level gates below; they are not released.
 * Compare interval coverage and failure rates for the candidate's Wald, profile,
   and bootstrap procedures before changing few-group guidance or defaults. The
   full candidate-qualified study is still pending.
-* Continue compatibility work where translations remain incomplete, including
-  exact `fit_4pl()` mappings. Broader distributional families and correlated,
-  random-slope, crossed, or nested random effects remain outside this package's
-  current model scope.
+* Broader distributional families and correlated, random-slope, crossed, or
+  nested random effects remain outside this package's current model scope.
+  bayesTLS fitting arguments that freqTLS cannot honor continue to produce an
+  explicit guidance error.
 
 The active phase rebases the reader-facing examples on the pinned `bayesTLS`
 supplement: the same canonical empirical data, subsets, endpoints, formulas,
