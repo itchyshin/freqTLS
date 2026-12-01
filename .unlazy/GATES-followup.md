@@ -618,7 +618,7 @@ This confirms that the verifier can be run against the exact study source when
 the full result is written. The campaign remains active; this does not yet
 verify interval rows or close G7.
 
-### Live G7 recheck, 2026-12-01 19:57 UTC
+### Live G7 recheck, 2026-12-01 19:58 UTC
 
 The exact DRAC status command recorded above confirmed job `846332` RUNNING at
 5:26:23 elapsed; continuation jobs `846345`–`846348` remain pending. The

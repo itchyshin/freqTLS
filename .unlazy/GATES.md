@@ -149,3 +149,8 @@ from `coverage_runtime_source_paths(".")` is
 the DRAC checkpoint. The exact final-result verifier can therefore run against
 the source revision that produced the campaign. This verifies provenance setup
 only; the full study remains active and G7 is open.
+
+
+### Live G7 recheck, 2026-12-01 19:58 UTC
+
+`ssh -o BatchMode=yes tamia 'tail -2 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846332.out; squeue -j 846332,846345,846346,846347,846348 -o "%.18i %.9T %.10M %.30R"'` confirmed job `846332` RUNNING at 5:27:10 elapsed. The five-group cell reached 79/220 datasets, for 299/1,100 overall. The checkpoint contains 1,495 rows; all 299 completed fits converged with positive-definite Hessians, and no requested/returned method mismatches were observed. G7 remains open.
