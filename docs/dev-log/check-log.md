@@ -11,6 +11,18 @@
   `570d6a9cdc1aa9ff790d06be82a6903907453a4e` plus uncommitted test and ledger
   changes; exact committed-candidate archive/check is still pending.
 - `git diff --check` -> exit 0. This does not replace the pending archive check.
+- `R CMD build --no-manual /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS`
+  -> built the exact package source from candidate commit
+  `3a8088f986f34afab6af66518d0d120935dd9d3c` at private path
+  `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`;
+  archive SHA-256 `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`.
+- `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` in that private
+  directory -> exit 0, `Status: OK`, zero errors, warnings, or notes; package
+  tests and vignette rebuild passed. Full output is saved beside the archive in
+  `R-CMD-check.log`.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown(); cat("PKGDOWN_EXACT_CANDIDATE_OK\\n")' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+  -> exit 0, `No problems found`, `PKGDOWN_EXACT_CANDIDATE_OK`, and
+  `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders (bayesTLS 1.0.0).
 - The full five-stratum interval coverage study remains active on DRAC job
   `846332` (four dependency jobs queued); current stratum is group count 5.
   Output remains private under `/scratch/s/snakagaw/freqtls-coverage-3051484/`.

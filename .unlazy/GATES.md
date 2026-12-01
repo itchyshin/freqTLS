@@ -37,11 +37,11 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
   EVIDENCE: exit=0; shell=/bin/sh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; path=3eac0f0649da/37 entries; output=APHID_COMPARATOR_CHECK_OK
 
-- [ ] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
+- [x] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
   CHECK: env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FINAL_FROZEN_CANDIDATE_OK\n")'
   EXPECT: FINAL_FROZEN_CANDIDATE_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: The earlier clean SHA `570d6a9cdc1aa9ff790d06be82a6903907453a4e` passed the checks recorded below. New profile-warning tests were added in the current worktree; focused and full test suites passed, and the full source check ended `Status: OK`, 0 errors, warnings, or notes, on R 4.6.0 macOS arm64. This latest run is not yet attached to a committed candidate SHA or refreshed archive; G4 stays open until the exact candidate is frozen and its archive/check completed.
+  EVIDENCE: Exact package source candidate SHA `3a8088f986f34afab6af66518d0d120935dd9d3c`; full test suite passed and source `devtools::check(document=FALSE)` ended `Status: OK`, 0 errors, warnings, or notes, R 4.6.0 macOS arm64. The private source archive from this SHA is `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`, SHA-256 `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`; `R CMD check --as-cran --no-manual` ended `Status: OK`, 0 errors, warnings, or notes. Full package tests and vignette rebuild passed inside archive check. Archive filename scan found no manuscript or supplement files; sole `revision` filename is the package's regression test `tests/testthat/test-revision-likelihood.R`.
   ARCHIVE CHECK: `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` in the private candidate evidence directory.
   ARCHIVE EXPECT: `Status: OK`
   ARCHIVE EVIDENCE: exit=0; same full test suite and vignette rebuild passed, 0 errors, warnings, or notes.
@@ -55,13 +55,13 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   warning in a global banner and body callout. Legacy shrimp pages remain isolated
   from article navigation and search/discovery surfaces. Captures are private under
   `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/fullpage/`.
-  PRIVATE ARCHIVE: `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-570d6a9/freqTLS_0.2.0.tar.gz`; SHA-256 `2be4234a599960e9c5def8ed3107a50e2662efe255f9b8244620d64da4e446bb`. A 245-entry package archive scan found no manuscript, response-letter, or reviewer-comment filenames. pkgdown reported no problems; generated-site audit reported 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; both installed-package load orders passed with bayesTLS 1.0.0.
+  ADDITIONAL EVIDENCE: `pkgdown::check_pkgdown()` reported `No problems found.` on the candidate. `tools/smoke_installed_s3_load_order.R` printed `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders with bayesTLS 1.0.0. Existing full local site audit remains valid because no user-facing files changed since that review: 104 pages captured, 0 failures; generated-site audit checked 107 images and reported `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`.
 
 - [ ] G5: Offline paper notes and local release packet identify the frozen candidate and reviewed document versions.
   CHECK: python3 /Users/z3437171/.codex/private/freqtls-review-20261130/verify-local-packet.py
   EXPECT: PRIVATE_HANDOFF_PACKET_OK
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: The existing private source archive identifies `570d6a9cdc1aa9ff790d06be82a6903907453a4e`; a refreshed archive for the current regression-test candidate is pending. G7 interval coverage and the offline scientific review/handoff remain unfinished, so the final packet is not closed. The gate ledger contains no attachment contents or paper-review findings. Nothing was uploaded or sent.
+  EVIDENCE: G4 identifies the frozen package source candidate `3a8088f986f34afab6af66518d0d120935dd9d3c`. G7 interval coverage and the offline scientific review/handoff remain unfinished, so the final packet is not closed. The gate ledger contains no attachment contents or paper-review findings. Nothing was uploaded or sent.
 
 ## Historical dirty-snapshot evidence (superseded by the frozen-candidate checks below)
 

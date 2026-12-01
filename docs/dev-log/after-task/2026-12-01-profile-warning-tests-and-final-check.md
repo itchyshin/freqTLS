@@ -22,11 +22,14 @@ Mocked profile evaluations keep the tests deterministic and avoid additional TMB
 
 ## 5. Checks Run
 
-- Focused profile test command passed and printed `PROFILE_WARNING_TESTS_OK`.
-- Full `devtools::test()` passed.
-- `devtools::check(document = FALSE)` passed with `Status: OK`, zero errors, warnings, and notes on R 4.6.0 macOS arm64.
-- `git diff --check` passed.
-- These checks ran against the worktree based on SHA `570d6a9cdc1aa9ff790d06be82a6903907453a4e`; the new regression test was uncommitted. A frozen commit and exact-source archive check remain required.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter = "profile", reporter = "summary", stop_on_failure = TRUE); cat("PROFILE_WARNING_TESTS_OK\\n")'` -> exit 0; focused tests passed and printed `PROFILE_WARNING_TESTS_OK`.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("PROFILE_TESTS_FROZEN_CANDIDATE_OK\\n")'` -> exit 0; full tests `DONE`; source check `Status: OK`, zero errors, warnings, or notes, R 4.6.0 macOS arm64.
+- `R CMD build --no-manual /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS` -> archive built from candidate `3a8088f986f34afab6af66518d0d120935dd9d3c` at `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`.
+- `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` -> exit 0; `Status: OK`, zero errors, warnings, or notes; full package tests and vignette rebuild passed.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown(); cat("PKGDOWN_EXACT_CANDIDATE_OK\\n")' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'` -> exit 0; pkgdown reported no problems and both package load orders passed.
+- `git diff --check` -> exit 0.
+- The tests, report, gate ledger, and check-log entry were committed as `3a8088f986f34afab6af66518d0d120935dd9d3c`. A source archive built from that commit passed `R CMD check --as-cran --no-manual`, zero errors, warnings, or notes. Archive SHA-256: `982b4b666dd77b9d699b5005d9711b954f896607a06361065d95969954270511`.
+- `pkgdown::check_pkgdown()` reported `No problems found`. Fresh-process S3 load-order smoke passed in both orders with bayesTLS 1.0.0. The archive and logs are private under `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/`.
 
 ## 6. Tests of the Tests
 
@@ -38,7 +41,7 @@ No new issue. The existing profile calibration question (Bates–Watts profile-t
 
 ## 8. Consistency Audit
 
-The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed. Current DRAC coverage run remains active and private; latest observed progress was 32/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
+The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed. Current DRAC coverage run remains active and private; latest observed progress was 36/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
 
 ## 9. What Did Not Go Smoothly
 
@@ -46,7 +49,7 @@ The lane lease registry took longer than expected to respond during the refreshe
 
 ## 10. Known Residuals
 
-The exact committed-candidate archive and check, refreshed G4 candidate SHA, full DRAC coverage run, profile calibration decision, offline scientific review, and final local handoff packet are not complete. No manuscript or supplement material was accessed during this test slice.
+The full DRAC coverage run, profile calibration decision, offline scientific review, and final local handoff packet are not complete. No manuscript or supplement material was accessed during this test slice.
 
 ## 11. Team Learning
 
