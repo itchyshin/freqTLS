@@ -571,3 +571,10 @@ its own branch and was not edited.
   G7 and the package work are complete. The private scientific review and local
   final packet are still required. No public release or outside communication
   occurred.
+
+### Live G7 recheck, 2026-12-01 19:46 UTC
+
+The same exact DRAC status command confirmed job `846332` RUNNING at 5:15:48
+elapsed, with continuations `846345`–`846348` pending. The five-group stratum
+reached 71/220 datasets; both latest fits reported `fitted=TRUE` and
+`pdHess=TRUE`. Output remains private on DRAC. G7 remains open.

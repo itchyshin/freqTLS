@@ -130,3 +130,10 @@ confirmed job `846332` RUNNING at 5:11:28 elapsed, with continuation jobs
 `846345`–`846348` pending on dependencies. The five-group stratum reached
 69/220 datasets; the last observed fits had `fitted=TRUE` and `pdHess=TRUE`.
 Output remains private on DRAC. This status is progress only; G7 has not passed.
+
+### Live G7 recheck, 2026-12-01 19:46 UTC
+
+The exact SSH command above confirmed job `846332` RUNNING at 5:15:48 elapsed;
+continuations `846345`–`846348` remain pending on dependencies. The five-group
+stratum reached 71/220 datasets, and both latest fits reported
+`fitted=TRUE` and `pdHess=TRUE`. Output remains private on DRAC. G7 remains open.
