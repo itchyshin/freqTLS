@@ -22,7 +22,7 @@ Mocked profile evaluations keep the tests deterministic and avoid additional TMB
 
 ## 5. Checks Run
 
-- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter = "profile", reporter = "summary", stop_on_failure = TRUE); cat("PROFILE_WARNING_TESTS_OK\\n")'` -> exit 0; focused tests passed and printed `PROFILE_WARNING_TESTS_OK`.
+- `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter = "profile", reporter = "summary", stop_on_failure = TRUE); cat("PROFILE_WARNING_TESTS_OK\\n")'` -> exit 0 after correction; focused tests passed and printed `PROFILE_WARNING_TESTS_OK`.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("PROFILE_TESTS_FROZEN_CANDIDATE_OK\\n")'` -> exit 0; full tests `DONE`; source check `Status: OK`, zero errors, warnings, or notes, R 4.6.0 macOS arm64.
 - `R CMD build --no-manual /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS` -> archive built from candidate `3a8088f986f34afab6af66518d0d120935dd9d3c` at `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-3a8088f/freqTLS_0.2.0.tar.gz`.
 - `R CMD check --as-cran --no-manual freqTLS_0.2.0.tar.gz` -> exit 0; `Status: OK`, zero errors, warnings, or notes; full package tests and vignette rebuild passed.
@@ -36,7 +36,7 @@ Mocked profile evaluations keep the tests deterministic and avoid additional TMB
 
 ## 6. Tests of the Tests
 
-The synthetic curves deliberately trigger the respective branches: a second local minimum, a negative deviance at a non-MLE point, and `NA` inner evaluations. The tests assert the emitted warning, missing deviance values, and open-both status where applicable. No deliberate code mutation was used to demonstrate failure.
+The synthetic curves deliberately trigger the respective branches: a second local minimum, zero deviance at the MLE plus a negative dip away from it, and `NA` inner evaluations. The tests assert the emitted warning, missing deviance values, and open-both status where applicable. Independent review caught that the first negative-deviance fixture also dipped at the MLE; it was replaced, and the regression now asserts both `D(MLE) = 0` and a remote dip below `-0.001`. No deliberate code mutation was used to demonstrate failure.
 
 ## 7a. Issue Ledger
 
@@ -44,7 +44,7 @@ No new issue. The existing profile calibration question (Bates–Watts profile-t
 
 ## 8. Consistency Audit
 
-The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed. The regenerated site passed the all-page link/accessibility scan and visual capture. Current DRAC coverage run remains active and private; latest observed progress was 44/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
+The tests exercise only diagnostic branches in `R/profile.R`; they do not change the documented profile calibration or model behavior. The full package suite and R CMD check passed for the preceding exact candidate; the corrected test requires a new full-candidate check before the package candidate SHA is refreshed. The regenerated site passed the all-page link/accessibility scan and visual capture. Current DRAC coverage run remains active and private; latest observed progress was 52/220 datasets in the five-group stratum, with completed fits reporting `fitted=TRUE` and `pdHess=TRUE`.
 
 ## 9. What Did Not Go Smoothly
 
@@ -52,7 +52,7 @@ The lane lease registry took longer than expected to respond during the refreshe
 
 ## 10. Known Residuals
 
-The full DRAC coverage run, profile calibration decision, offline scientific review, and final local handoff packet are not complete. No manuscript or supplement material was accessed during this test slice.
+The full DRAC coverage run, profile calibration decision, offline scientific review, and final local handoff packet are not complete. The real low-level optimizer-error path inside `tls_profile_nll_fun()` and an actual boundary MLE are not directly tested; the added mocked tests check higher-level warning/status propagation. No manuscript or supplement material was accessed during this test slice.
 
 ## 11. Team Learning
 

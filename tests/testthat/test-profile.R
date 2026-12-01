@@ -51,12 +51,22 @@ test_that("non-monotone profile curves warn", {
 
 test_that("negative deviance away from the MLE warns about an optimizer mismatch", {
   fixture <- profile_warning_fixture(function(theta) {
-    theta^2 - 10 * exp(-((theta - 1)^2) / 0.3)
+    theta^2 * (1 - 2 * exp(-((theta - 1)^2) / 0.1))
   })
-  expect_warning(
-    tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE),
-    "dips below zero away from the reported MLE"
+  warnings <- character()
+  withCallingHandlers(
+    result <- tls_profile_ci_curve(
+      fixture$fit, fixture$target, 0.95, 31, FALSE
+    ),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
   )
+  expect_true(any(grepl("dips below zero away from the reported MLE", warnings)))
+  mle_index <- which.min(abs(result$profile_value - fixture$target$estimate))
+  expect_equal(result$deviance[[mle_index]], 0, tolerance = 1e-12)
+  expect_lt(min(result$deviance, na.rm = TRUE), -1e-3)
 })
 
 test_that("inner profile re-optimization failures become NA and warn", {
