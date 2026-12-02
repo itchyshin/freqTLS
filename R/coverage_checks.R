@@ -10,6 +10,99 @@ coverage_interval_available <- function(lower, upper) {
   available
 }
 
+coverage_interval_status_valid <- function(x) {
+  required <- c("conf_low", "conf_high", "interval_available",
+                "method_requested", "method_returned", "conf_status")
+  if (!all(required %in% names(x))) return(FALSE)
+  available <- coverage_interval_available(x$conf_low, x$conf_high)
+  if (!identical(as.logical(x$interval_available), available)) return(FALSE)
+  method_requested <- as.character(x$method_requested)
+  method_returned <- as.character(x$method_returned)
+  status <- as.character(x$conf_status)
+  if (any(available & (is.na(method_returned) | is.na(status) |
+                       is.na(method_requested)))) return(FALSE)
+  if (any(!is.na(method_returned) & method_returned != method_requested,
+          na.rm = TRUE)) {
+    return(FALSE)
+  }
+  if (any(available & !status %in% c("ok", "bootstrap"), na.rm = TRUE)) {
+    return(FALSE)
+  }
+  if (any(!available & status %in% c("ok", "bootstrap"), na.rm = TRUE)) {
+    return(FALSE)
+  }
+  TRUE
+}
+
+coverage_acquire_run_lock <- function(output_path) {
+  lock_path <- paste0(output_path, ".lock")
+  if (!dir.create(lock_path, showWarnings = FALSE, recursive = FALSE)) {
+    stop(
+      "A coverage run lock already exists at ", lock_path,
+      ". Confirm no run is active, then remove a stale lock explicitly.",
+      call. = FALSE
+    )
+  }
+  owner <- c(
+    paste0("pid=", Sys.getpid()),
+    paste0("host=", Sys.info()[["nodename"]]),
+    paste0("started=", format(Sys.time(), tz = "UTC", usetz = TRUE))
+  )
+  tryCatch(writeLines(owner, file.path(lock_path, "owner")), error = function(e) {
+    unlink(lock_path, recursive = TRUE)
+    stop("Could not record coverage lock owner: ", conditionMessage(e),
+         call. = FALSE)
+  })
+  function() unlink(lock_path, recursive = TRUE)
+}
+
+coverage_canonical_output_path <- function(path) {
+  if (!is.character(path) || length(path) != 1L || is.na(path) ||
+      !nzchar(path) || basename(path) %in% c(".", "..")) {
+    stop("Coverage output must be one non-empty file path.", call. = FALSE)
+  }
+  path <- path.expand(path)
+  parent <- dirname(path)
+  dir.create(parent, showWarnings = FALSE, recursive = TRUE)
+  parent <- normalizePath(parent, winslash = "/", mustWork = TRUE)
+  canonical <- file.path(parent, basename(path))
+  if (dir.exists(canonical)) {
+    stop("Coverage output path names a directory: ", canonical, call. = FALSE)
+  }
+  link_target <- Sys.readlink(canonical)
+  if (length(link_target) && !is.na(link_target) && nzchar(link_target) &&
+      !file.exists(canonical)) {
+    stop("Coverage output cannot be a dangling symbolic link: ", canonical,
+         call. = FALSE)
+  }
+  if (file.exists(canonical)) {
+    canonical <- normalizePath(canonical, winslash = "/", mustWork = TRUE)
+  }
+  canonical
+}
+
+coverage_write_checkpoint <- function(checkpoint, checkpoint_path) {
+  tmp_path <- tempfile(
+    pattern = paste0(basename(checkpoint_path), ".tmp-"),
+    tmpdir = dirname(checkpoint_path)
+  )
+  on.exit(unlink(tmp_path), add = TRUE)
+  saveRDS(checkpoint, tmp_path)
+  if (!file.rename(tmp_path, checkpoint_path)) {
+    stop("Could not atomically replace checkpoint at ", checkpoint_path,
+         call. = FALSE)
+  }
+  invisible(checkpoint_path)
+}
+
+coverage_checkpoint_metadata_matches <- function(checkpoint_meta, expected) {
+  if (!is.list(checkpoint_meta) || !is.list(expected) ||
+      is.null(names(expected)) || any(!nzchar(names(expected)))) {
+    return(FALSE)
+  }
+  identical(checkpoint_meta[names(expected)], expected)
+}
+
 coverage_failure_counts <- function(replicates) {
   required <- c(
     "fit_converged", "pd_hess", "interval_available",

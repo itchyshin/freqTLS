@@ -37,11 +37,12 @@ for \code{method = "wald"} and \code{method = "bootstrap"}.}
 \item{trace}{Logical; print inner-optimisation progress (profile/bootstrap).}
 
 \item{fallback}{Logical; when \code{method = "profile"} (the default), use the
-parametric bootstrap for fixed-effect targets whose profile does not close
-or when \code{pdHess = FALSE}. For random-effects fits, non-closing profiles use
-Wald intervals because the bootstrap fallback is not implemented for that
-profile route. General shape-regression coefficients are reported on the
-link scale by Wald intervals. Default \code{TRUE}.}
+parametric bootstrap for fixed-effects fits when the profile does not close
+or \code{pdHess = FALSE}. Random-effects fits use Wald intervals for fallback.
+Both routes preserve \code{NA} limits and \code{conf.status = "invalid_center"} when
+the profile refit fails to reproduce the likelihood at the fitted estimate.
+General shape-regression coefficients are reported on the link scale by
+Wald intervals. Default \code{TRUE}.}
 
 \item{nboot}{Number of bootstrap replicates for \code{method = "bootstrap"} or the
 fallback (default \code{1000}).}
@@ -114,7 +115,8 @@ refits with the Laplace approximation, returning percentile intervals when
 enough stable refits remain.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 confint(fit, "CTmax", method = "profile")

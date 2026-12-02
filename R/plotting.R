@@ -86,7 +86,9 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #' row: a hollow point marks the estimate and the subtitle flags the open
 #' interval. The eye is never fabricated from an open profile. A
 #' `"wald_fallback"` interval (e.g. `up`) still gets a lens, with the source
-#' noted in the caption.
+#' noted in the caption. Rows from non-monotone, failed, or optimizer-mismatched
+#' profiles are shown in orange with a status note; inspect `conf.status` and the
+#' profile curve before interpreting them.
 #'
 #' ## Raw data
 #' With `raw_data = TRUE`, the observed assay temperatures are drawn as a rug
@@ -212,21 +214,26 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
   rel[status %in% c("open_lower", "open_upper", "open_both")] <- "interval open"
   rel[status == "wald_fallback"] <- "Wald/delta interval"
   rel[status == "bootstrap"] <- "bootstrap interval"
-  rel[is.na(ci$conf.low) | is.na(ci$conf.high)] <- "interval open"
+  irregular <- status %in% c("invalid_center", "optimizer_mismatch",
+                             "optimization_failed", "non_monotone")
+  rel[irregular] <- "profile needs inspection"
+  missing_limits <- is.na(ci$conf.low) | is.na(ci$conf.high)
+  rel[missing_limits & !irregular] <- "interval open"
   ci$.reliability <- factor(
     rel,
     levels = c("interval open", "Wald/delta interval", "bootstrap interval",
-               "confidence interval")
+               "profile needs inspection", "confidence interval")
   )
   fill_pal <- c(
     "interval open"          = "#d6604d",
     "Wald/delta interval"    = "#377eb8",
     "bootstrap interval"     = "#8073ac",
+    "profile needs inspection" = "#e08214",
     "confidence interval" = "#1b7837"
   )
 
   drawable <- is.finite(ci$conf.low) & is.finite(ci$conf.high)
-  any_open <- any(!drawable)
+  any_open <- any(rel == "interval open")
   none_drawable <- !any(drawable)
 
   g <- ggplot2::ggplot(ci, ggplot2::aes(x = .data$estimate, y = .data$.row))
@@ -342,17 +349,34 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
     shape_lab, rug_lab
   )
   caption <- paste(strwrap(caption, width = 74L), collapse = "\n")
-  subtitle <- if (none_drawable) {
-    "Profile open: no finite interval; hollow points only."
+  subtitle_parts <- character(0)
+  if (none_drawable) {
+    if (any_open) {
+      subtitle_parts <- c(subtitle_parts,
+                          "Profile open: no finite interval; hollow points only.")
+    } else if (any(irregular)) {
+      subtitle_parts <- c(subtitle_parts,
+                          "Profile needs inspection: no interval is reported; hollow points only.")
+    } else {
+      subtitle_parts <- c(subtitle_parts,
+                          "No finite interval is available; hollow points only.")
+    }
   } else if (any_open) {
-    "Open intervals shown as hollow points without a lens (weakly identified)."
-  } else if (re_wald) {
-    "Wald intervals (random-effects fit); use method = \"profile\" for the profile interval."
-  } else {
-    NULL
+    subtitle_parts <- c(subtitle_parts,
+                        "Open intervals shown as hollow points without a lens (weakly identified).")
   }
+  if (re_wald) {
+    subtitle_parts <- c(subtitle_parts,
+                        "Wald intervals (random-effects fit); use method = \"profile\" for the profile interval.")
+  }
+  if (any(irregular)) {
+    subtitle_parts <- c(subtitle_parts,
+                        "Orange marks a non-success profile status; inspect conf.status and the profile curve.")
+  }
+  subtitle <- if (length(subtitle_parts)) paste(subtitle_parts, collapse = " ") else NULL
   title <- if (isTRUE(annotate)) "Confidence Eyes for headline parameters" else NULL
-  if (!isTRUE(annotate) && !any_open && !none_drawable && !re_wald) subtitle <- NULL
+  if (!isTRUE(annotate) && !any_open && !none_drawable && !re_wald &&
+      !any(irregular)) subtitle <- NULL
 
   g + ggplot2::labs(
     x = NULL, y = NULL,

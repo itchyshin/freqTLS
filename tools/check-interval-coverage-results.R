@@ -40,8 +40,30 @@ with_source_root <- function(expr) {
   force(expr)
 }
 
-source(file.path(source_root, "tools", "interval-coverage-checks.R"),
-       local = environment())
+script_file <- sub("^--file=", "", grep(
+  "^--file=", commandArgs(trailingOnly = FALSE), value = TRUE
+)[[1L]])
+script_dir <- dirname(normalizePath(script_file, winslash = "/", mustWork = TRUE))
+source(file.path(script_dir, "coverage-helper-path.R"), local = environment())
+coverage_helper_relative <- coverage_helper_relative_path(source_root)
+source(file.path(source_root, coverage_helper_relative), local = environment())
+if (!exists("coverage_interval_status_valid", mode = "function",
+            inherits = FALSE)) {
+  coverage_interval_status_valid <- function(x) {
+    available <- coverage_interval_available(x$conf_low, x$conf_high)
+    requested <- as.character(x$method_requested)
+    returned <- as.character(x$method_returned)
+    status <- as.character(x$conf_status)
+    if (!identical(as.logical(x$interval_available), available) ||
+        any(available & (is.na(returned) | is.na(status) | is.na(requested))) ||
+        any(!is.na(returned) & returned != requested, na.rm = TRUE) ||
+        any(available & !status %in% c("ok", "bootstrap"), na.rm = TRUE) ||
+        any(!available & status %in% c("ok", "bootstrap"), na.rm = TRUE)) {
+      return(FALSE)
+    }
+    TRUE
+  }
+}
 
 result <- readRDS(result_path)
 required_top <- c("replicate_results", "summary", "meta")
@@ -96,7 +118,7 @@ with_source_root({
   if (!identical(meta$runner_sha256, runner_sha)) {
     stop("Runner SHA-256 does not match the current candidate runner.")
   }
-  helper_sha <- sha256_file("tools/interval-coverage-checks.R")
+  helper_sha <- sha256_file(coverage_helper_relative)
   if (!identical(meta$coverage_helper_sha256, helper_sha)) {
     stop("Coverage-helper SHA-256 does not match the current candidate helper.")
   }
@@ -198,9 +220,11 @@ available <- coverage_interval_available(replicates$conf_low,
 if (!identical(as.logical(replicates$interval_available), available)) {
   stop("The interval-availability flag disagrees with finite interval limits.")
 }
-if (any(available & (is.na(replicates$conf_status) |
-                     is.na(replicates$method_returned)))) {
-  stop("An available interval lacks an explicit method or confidence status.")
+if (!coverage_interval_status_valid(replicates)) {
+  stop(paste(
+    "Interval availability, requested/returned method, and confidence status",
+    "do not agree."
+  ))
 }
 
 truth <- ifelse(replicates$target == "CTmax", 36, 1.5)

@@ -1,4 +1,11 @@
-source("tools/interval-coverage-checks.R")
+source("R/coverage_checks.R")
+source("tools/coverage-helper-path.R")
+stopifnot(identical(coverage_helper_relative_path("."), "R/coverage_checks.R"))
+legacy_root <- "/Users/z3437171/.codex/worktrees/freqtls-g7-3051484/freqTLS"
+if (file.exists(file.path(legacy_root, "tools", "interval-coverage-checks.R"))) {
+  stopifnot(identical(coverage_helper_relative_path(legacy_root),
+                      "tools/interval-coverage-checks.R"))
+}
 
 valid <- coverage_interval_available(
   lower = c(1, NA_real_, -2), upper = c(2, 1, -1)
@@ -10,6 +17,21 @@ reversed <- tryCatch({
   FALSE
 }, error = function(e) grepl("lower.*upper", conditionMessage(e)))
 stopifnot(reversed)
+
+status_rows <- data.frame(
+  conf_low = c(1, NA_real_, 2), conf_high = c(2, NA_real_, 3),
+  interval_available = c(TRUE, FALSE, TRUE),
+  method_requested = c("wald", "profile", "bootstrap"),
+  method_returned = c("wald", "profile", "bootstrap"),
+  conf_status = c("ok", "open_both", "bootstrap"),
+  stringsAsFactors = FALSE
+)
+stopifnot(coverage_interval_status_valid(status_rows))
+status_rows$conf_status[[1L]] <- "invalid_center"
+stopifnot(!coverage_interval_status_valid(status_rows))
+status_rows$conf_status[[1L]] <- "ok"
+status_rows$method_returned[[1L]] <- "profile"
+stopifnot(!coverage_interval_status_valid(status_rows))
 
 replicates <- data.frame(
   fit_converged = c(TRUE, FALSE, TRUE),

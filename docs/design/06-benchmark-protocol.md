@@ -98,8 +98,9 @@ tables. Historical evidence is not current parity evidence.
 ## Licence boundary
 
 The component ledger at `docs/design/47-data-license-ledger.md` is authoritative.
-The canonical cache inherits every input's terms. In particular, the Snow-gum
-object and its cached summaries are currently authorized only for the
-non-commercial GitHub/pkgdown development teaching use. CRAN, commercial
-downstream redistribution, and adaptations remain blocked until a broader
-written rights-holder grant is archived or the data are compatibly relicensed.
+The canonical cache inherits every input's terms. The Snow-gum object and its
+cached summaries have a separately recorded CC BY-NC 4.0 licence and the data
+holder's package-use authorization. The component ledger records source-package
+distribution with the separate notice and attribution as eligible. This
+permission does not extend to commercial downstream redistribution or
+adaptations; broader written permission is required for those uses.

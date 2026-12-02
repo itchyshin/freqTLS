@@ -46,8 +46,8 @@ knitr::kable(cases)
 - Snow-gum PSII compares Dark and Light recovery with a plant random intercept
   on `CTmax`.
 - *D. suzukii* mortality reports the direct model's relative `CTmax` and `z`,
-  then cross-checks the four-hour absolute LT50 as an ML point. Its exact-model
-  bootstrap interval is not reported because too few refits converged.
+  then cross-checks the four-hour absolute LT50 as an ML point. This vignette
+  does not calculate a frequentist interval for that absolute LT50.
 - *D. suzukii* awake/coma uses the first cell duration and excludes duration
   zero because `log10(duration)` cannot represent it; those controls are not
   evidence against `up`. Censored time-to-coma and hurdle productivity remain

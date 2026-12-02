@@ -69,7 +69,7 @@ Type objective_function<Type>::operator()()
   PARAMETER_VECTOR(beta_logk);  // log-steepness coefficients (per column)
   PARAMETER_VECTOR(beta_CT);    // CTmax coefficients (per design column)
   PARAMETER_VECTOR(beta_logz);  // log(z) coefficients (per design column)
-  PARAMETER(log_phi);           // log overdispersion (beta-binomial only)
+  PARAMETER(log_phi);           // log precision (beta-binomial and Beta)
   PARAMETER_VECTOR(b_CT);       // CTmax random intercepts (empty vector => no RE)
   PARAMETER_VECTOR(log_sd_CT);  // one log SD per independent CTmax grouping factor
   PARAMETER_VECTOR(b_logz);     // log(z) random intercepts (empty vector => no RE)
@@ -202,7 +202,7 @@ Type objective_function<Type>::operator()()
       nll -= log_density;
     } else {
       // beta: continuous proportion y in (0, 1). Same p*phi / (1-p)*phi shape
-      // convention as the beta-binomial, with the shapes floored so dbeta stays
+      // convention as the beta-binomial, with the shapes floored so the density stays
       // well behaved (drmTMB:1302-1314). n(i) is an unused dummy here.
       Type a = p * phi;
       Type b = (Type(1.0) - p) * phi;
@@ -212,7 +212,7 @@ Type objective_function<Type>::operator()()
       if (left_censored(i)) {
         nll -= profile_tls_log_beta_cdf(censor_limit(i), a, b);
       } else {
-        nll -= dbeta(y(i), a, b, true);
+        nll -= profile_tls_log_beta_density(asDouble(y(i)), p, a, b);
       }
     }
   }

@@ -1,19 +1,21 @@
-stability_objective <- function(p, phi, limit = NULL, y = 8, n = 20) {
-  censored <- !is.null(limit)
-  intercept <- matrix(1, 1, 1)
+stability_objective <- function(p, phi, limit = NULL, y = 8, n = 20,
+                                family_code = if (is.null(limit)) 1L else 2L) {
+  n_rows <- length(p)
+  censored <- if (is.null(limit)) rep(FALSE, n_rows) else !is.na(limit)
+  intercept <- matrix(1, n_rows, 1)
   data <- list(
-    y = if (censored) 0 else y, n = n,
+    y = ifelse(censored, 0, y), n = rep_len(n, n_rows),
     left_censored = as.integer(censored),
-    censor_limit = if (censored) limit else 0,
-    log_time = -qlogis(p), temp = 0,
+    censor_limit = ifelse(censored, limit, 0),
+    log_time = -qlogis(p), temp = rep(0, n_rows),
     X_CT = intercept, X_logz = intercept, X_low = intercept,
     X_up = intercept, X_logk = intercept,
     low_shared = 1L, up_shared = 1L, logk_shared = 1L,
-    family_code = if (censored) 2L else 1L, log10_tref = 0,
+    family_code = family_code, log10_tref = 0,
     low_min = 0, low_w = 0.5, up_min = 0.5, up_w = 0.5,
     fixed_low = 1L, fixed_low_value = 0,
     fixed_up = 1L, fixed_up_value = 1,
-    re_index = 0L, re_index_CT = matrix(integer(), 1, 0),
+    re_index = 0L, re_index_CT = matrix(integer(), n_rows, 0),
     re_sd_index_CT = integer(), n_re_CT_terms = 0L,
     re_index_logz = 0L, re_index_low = 0L, re_index_logk = 0L
   )
@@ -109,6 +111,108 @@ test_that("censored Beta likelihood is finite near a concentrated mean close to 
   expected <- -pbeta(limit, p * phi, (1 - p) * phi, log.p = TRUE)
   expect_equal(obj$fn(obj$par), expected, tolerance = 1e-8)
   expect_true(all(is.finite(obj$gr(obj$par))))
+  expect_true(all(is.finite(obj$he(obj$par))))
+})
+
+test_that("censored Beta Hessian stays finite at a tiny valid detection limit", {
+  cases <- list(
+    c(p = 0.05, phi = 10, limit = 1e-10),
+    c(p = 0.5, phi = 100, limit = 1e-155)
+  )
+  for (case in cases) {
+    p <- case[["p"]]
+    limit <- case[["limit"]]
+    obj <- stability_objective(p, phi = case[["phi"]], limit = limit)
+    reference <- function(par) {
+      prob <- plogis(qlogis(p) + par[["beta_CT"]])
+      precision <- exp(par[["log_phi"]])
+      -pbeta(limit, prob * precision, (1 - prob) * precision, log.p = TRUE)
+    }
+    label <- paste(names(case), signif(case, 6), collapse = ", ")
+    expect_equal(obj$fn(obj$par), reference(obj$par),
+                 tolerance = 1e-9, info = label)
+    expect_equal(as.numeric(obj$gr(obj$par)),
+                 stability_reference_gradient(reference, obj$par),
+                 tolerance = 2e-6, info = label)
+    expect_equal(unname(obj$he(obj$par)),
+                 unname(stats::optimHess(obj$par, reference)),
+                 tolerance = 2e-5, info = label)
+  }
+})
+
+test_that("saturated inverse logits retain finite likelihood curvature", {
+  obj <- stability_objective(0.5, phi = 10, y = 0, n = 20)
+  for (shift in c(-710, 710)) {
+    par <- obj$par
+    par[["beta_CT"]] <- shift
+    label <- paste("beta_CT =", shift)
+    expect_true(is.finite(obj$fn(par)), info = label)
+    expect_true(all(is.finite(obj$gr(par))), info = label)
+    expect_true(all(is.finite(obj$he(par))), info = label)
+  }
+})
+
+test_that("exact Beta density and score remain accurate at large phi", {
+  cases <- rbind(
+    c(p = 0.5, y = 0.5, phi = 10),
+    c(p = 0.5, y = 0.5, phi = 31.999),
+    c(p = 0.5, y = 0.5, phi = 32.001),
+    c(p = 0.5, y = 0.5, phi = 1e6),
+    c(p = 0.5, y = 0.5, phi = 1e12),
+    c(p = 0.5, y = 0.5, phi = 1e17),
+    c(p = 0.3, y = 0.3 - 2e-9, phi = 1e17),
+    c(p = 1e-10, y = 2e-10, phi = 2e10),
+    c(p = 1e-10, y = 2e-10, phi = 10)
+  )
+  for (i in seq_len(nrow(cases))) {
+    case <- cases[i, ]
+    obj <- stability_objective(case[["p"]], phi = 10, y = case[["y"]],
+                               family_code = 2L)
+    par <- obj$par
+    par[["log_phi"]] <- log(case[["phi"]])
+    p <- obj$report(par)$p_fitted
+    y <- case[["y"]]
+    reference <- function(log_phi) {
+      phi <- exp(log_phi)
+      -dbeta(y, max(1e-8, p * phi), max(1e-8, (1 - p) * phi), log = TRUE)
+    }
+    log_phi <- par[["log_phi"]]
+    step <- 1e-4
+    score <- (reference(log_phi + step) - reference(log_phi - step)) / (2 * step)
+    if (case[["phi"]] == 1e17 && p != y) {
+      # At this precision, rounding the asymmetric shapes makes finite
+      # differences noisy. Integrate the derivative of the Bernoulli
+      # divergence in y and use the Stirling score, whose remainder is
+      # O(1 / phi) at these fixed interior probabilities.
+      delta <- y - p
+      integral <- stats::integrate(function(s) {
+        location <- p + s * delta
+        s / (location * (1 - location))
+      }, 0, 1)$value
+      score <- exp(log_phi) * delta^2 * integral - 0.5
+    }
+    label <- paste(names(case), case, collapse = ", ")
+    expect_equal(obj$fn(par), reference(log_phi), tolerance = 2e-8, info = label)
+    index <- match("log_phi", names(par))
+    expect_equal(obj$gr(par)[index], score, tolerance = 2e-7, info = label)
+    expect_true(all(is.finite(obj$he(par))), info = label)
+  }
+})
+
+test_that("mixed exact and censored Beta rows retain both contributions", {
+  obj <- stability_objective(
+    p = c(0.5, 0.5), phi = 1e17, limit = c(NA_real_, 0.5), y = c(0.5, 0)
+  )
+  reference <- function(log_phi) {
+    shape <- exp(log_phi) / 2
+    -dbeta(0.5, shape, shape, log = TRUE) - pbeta(0.5, shape, shape, log.p = TRUE)
+  }
+  log_phi <- obj$par[["log_phi"]]
+  step <- 1e-4
+  score <- (reference(log_phi + step) - reference(log_phi - step)) / (2 * step)
+  expect_equal(obj$fn(obj$par), reference(log_phi), tolerance = 2e-8)
+  expect_equal(obj$gr(obj$par)[match("log_phi", names(obj$par))], score,
+               tolerance = 2e-7)
   expect_true(all(is.finite(obj$he(obj$par))))
 })
 

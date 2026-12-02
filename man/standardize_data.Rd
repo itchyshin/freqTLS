@@ -51,10 +51,13 @@ Converted to \code{n_surv = round((1 - mortality) * n_total)}.}
 likelihood). Mutually exclusive with the count
 arguments above.}
 
-\item{proportion_eps}{Boundary clamp applied to \code{proportion} so values sit
-strictly inside \verb{(0, 1)} (the Beta density is undefined
-at exactly 0 or 1). Must be one finite value in
-\verb{(0, 0.5)}. Default \code{0.001}.}
+\item{proportion_eps}{Boundary clamp applied to exact \code{proportion} values so
+they sit strictly inside \verb{(0, 1)} (the Beta density is
+undefined at exactly 0 or 1). With censoring columns,
+exact interior values and flagged placeholders are
+preserved, and an upper-boundary clamp must remain at
+or above its detection limit. Must be one finite value
+in \verb{(0, 0.5)}. Default \code{0.001}.}
 
 \item{random_effects}{Optional character vector of grouping variables for
 random effects, e.g. \code{c("Date", "Tank")}. These
@@ -78,7 +81,10 @@ value to align multiple datasets to a common centre.}
 \item{left_censored}{Optional column name containing non-missing logical
 indicators for measurements known only to lie below a
 detection limit. Must be paired with \code{censor_limit};
-zero values are not inferred to be censored.}
+zero values are not inferred to be censored. An exact
+response below its declared limit is an error before
+boundary clamping; an exact value equal to its limit
+is allowed.}
 
 \item{censor_limit}{Optional numeric column name with one lower detection
 limit per observation. Values must be finite and
@@ -109,12 +115,13 @@ are derived and the standardised columns include \code{n_total}, \code{n_surv},
 \code{n_dead}, \code{survival}. \code{response_type} is recorded as \code{"count"}.
 \item \strong{Continuous proportion} (Beta), e.g. a chlorophyll-fluorescence
 \eqn{F_v/F_m} ratio with no denominator: supply \code{proportion} and omit the
-count arguments. The value is stored in \code{survival} (clamped into the open
-interval \verb{(proportion_eps, 1 - proportion_eps)} so the Beta likelihood is
-finite). A warning reports the affected count and epsilon whenever values
-are changed; no \code{n_total}/\code{n_surv} columns are created. For left-censored
-measurements, provide both censoring column names below; flagged boundary
-values are retained as placeholders and are not clamped. \code{response_type}
+count arguments. The value is stored in \code{survival}; without censoring,
+values are clamped into \verb{(proportion_eps, 1 - proportion_eps)}. For explicit
+left-censored measurements, provide both censoring columns below. Their
+placeholders and exact interior proportions are retained; exact boundary
+values are clamped only when this keeps them above their detection limit.
+A warning reports affected rows whenever values are changed; no
+\code{n_total}/\code{n_surv} columns are created. \code{response_type}
 is recorded as \code{"proportion"}.
 }
 

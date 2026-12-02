@@ -338,11 +338,11 @@ test_that("standardize_data and fit_4pl retain flagged boundary placeholders", {
     temp_celsius = dat$temp, duration_min = dat$duration, value = dat$prop,
     cens = dat$left_censored, limit = dat$censor_limit
   )
-  expect_warning(standardized <- standardize_data(
+  expect_no_warning(standardized <- standardize_data(
     raw, temp = "temp_celsius", duration = "duration_min",
     proportion = "value", left_censored = "cens", censor_limit = "limit",
     duration_unit = "minutes"
-  ), "clamped")
+  ))
   expect_identical(standardized$left_censored, dat$left_censored)
   expect_true(all(standardized$survival[standardized$left_censored] == 0))
   expect_no_warning(fit_4pl(standardized, t_ref = 1, family = "beta",

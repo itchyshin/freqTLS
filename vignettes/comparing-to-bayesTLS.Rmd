@@ -415,7 +415,7 @@ mort_compare <- merge(
 names(mort_compare)[names(mort_compare) == "median"] <- "bayes_median"
 mort_compare$difference_freq_minus_bayes <-
   mort_compare$freq_estimate - mort_compare$bayes_median
-mort_compare$freq_interval <- "none: exact-model bootstrap unstable"
+mort_compare$freq_interval <- "not calculated in this vignette"
 stopifnot(nrow(mort_compare) == 2L)
 mort_compare
 ```

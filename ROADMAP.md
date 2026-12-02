@@ -23,19 +23,26 @@ candidate-level gates below; they are not released.
 
 ## Further work beyond the 0.2.0 candidate
 
-* Compare interval coverage and failure rates for the candidate's Wald, profile,
-  and bootstrap procedures before changing few-group guidance or defaults. The
-  full candidate-qualified study is still pending.
-* Broader distributional families and correlated, random-slope, crossed, or
-  nested random effects remain outside this package's current model scope.
+* Compare interval coverage and failure rates for Wald, profile, and bootstrap
+  procedures before changing few-group guidance or defaults. The DRAC study was
+  launched from clean base `30514849e29b005cbff0aa0ace93d384ce62daee`; its
+  results are supporting evidence only and do not qualify the current dirty
+  candidate. Interpretation and final summaries remain pending.
+* Broader distributional families, correlated and random-slope effects, and
+  nested group structures remain outside this package's current model scope.
+  Log-normal and Weibull families need a separate exact model specification
+  before implementation. Multiple independent additive intercepts are
+  supported on `CTmax`; crossed designs on other coordinates are not supported.
   bayesTLS fitting arguments that freqTLS cannot honor continue to produce an
   explicit guidance error.
 
-The active phase rebases the reader-facing examples on the pinned `bayesTLS`
-supplement: the same canonical empirical data, subsets, endpoints, formulas,
-thresholds, reference times, and estimands, with a different inference engine
-and uncertainty language. Brown shrimp and life-stage zebrafish remain
-benchmark-only legacy fixtures and leave active teaching surfaces.
+The active phase rebases reader-facing examples on the pinned `bayesTLS`
+supplement's canonical data, subsets, endpoints, and estimands. Formula,
+threshold, and reference-time matching follows each case in the comparator
+manifest; aphid and Drosophila comparisons use explicit case-specific shape
+formulas while the package default remains constant-shape. Inference and
+uncertainty language remain frequentist. Brown shrimp and life-stage zebrafish
+remain benchmark-only legacy fixtures and leave active teaching surfaces.
 
 Status legend: `initial` (scaffold only, not yet implemented), `implemented`
 (landed with tests, docs, examples, check-log, and an after-task report), and
@@ -120,8 +127,11 @@ interface (`tls_bf()`), and the cached three-way benchmark. Later implementation
 milestones added the Beta family, random effects, bootstrap CIs, heat-injury,
 and shape predictors, all shipped experimentally in 0.1.0. Genuinely
 still out of scope: time-to-event, multi-trait responses, a fit-time
-absolute-threshold option and non-default `bounds`, a profile interval or random
-effect for the upper asymptote `up`. Submission remains deferred until the
+absolute-threshold default, a profile interval or random effect for the upper
+asymptote `up`, and correlated, random-slope, or nested random effects. Multiple
+independent grouping terms are supported on `CTmax`; `log_z`, `low`, and
+`log_k` support one each, and grouping factors may differ across coordinates.
+Submission remains deferred until the
 exact-candidate ledger is complete. See
 `docs/design/46-capability-matrix.md`. Censored-time, hurdle-productivity, and
 fitted repair dynamics remain bayesTLS-only.

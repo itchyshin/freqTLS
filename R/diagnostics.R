@@ -35,7 +35,8 @@ NULL
 #' @param ctmax Optional numeric vector of fitted `CTmax` value(s); when supplied,
 #'   the `CTmax`-extrapolation check (item 7) is evaluated. `fit_tls()` does not
 #'   pass this (the fit is not yet available), so item 7 is surfaced post-fit by
-#'   [check_tls()].
+#'   [check_tls()]. Values aligned to observations are checked within each
+#'   fitted group when group labels are available.
 #' @param left_censored Optional logical vector identifying observations that
 #'   contribute a censored likelihood rather than an exact response density.
 #' @param censor_limit Optional numeric vector of upper bounds for the left-
@@ -95,6 +96,11 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
   y_exact <- y[is_exact]
   n_exact <- n[is_exact]
   prop_exact <- y_exact / n_exact
+  group_rows <- if (is.null(group)) {
+    list(`all data` = seq_along(y))
+  } else {
+    split(seq_along(y), as.character(group), drop = TRUE)
+  }
 
   if (!is.null(left_censored) && length(y) > 0L &&
       length(left_censored) == length(y) && all(left_censored)) {
@@ -103,6 +109,19 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
       i = "The response distribution and its thermal midpoint cannot be checked against observed values.",
       i = "Lower the detection limit or extend the assay until at least some responses are observed exactly, then refit."
     ))
+  }
+  if (!is.null(group) && length(group) == length(y) && has_censoring &&
+      length(left_censored) == length(y) && !all(left_censored)) {
+    all_censored_groups <- names(group_rows)[vapply(group_rows, function(rows) {
+      isTRUE(all(left_censored[rows]))
+    }, logical(1L))]
+    if (length(all_censored_groups)) {
+      warn("all_left_censored_group", c(
+        "All responses in {cli::qty(length(all_censored_groups))} fitted group{?s} {.val {all_censored_groups}} are left-censored.",
+        i = "That group's response distribution and thermal midpoint cannot be checked against exact values.",
+        i = "Lower the detection limit or extend the assay for the listed group until some responses are observed exactly, then refit."
+      ))
+    }
   }
 
   # 3. No mortality anywhere: every individual survived. Censored observations
@@ -124,22 +143,35 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
     ))
   }
 
-  # 5. The mortality threshold is never crossed: survival never transitions from
-  #    high to low across the observed duration / temperature span. We flag the
-  #    case where the observed proportion survived stays on one side of 0.5.
-  if (length(y_exact) > 0L && all(y_exact < n_exact) && all(y_exact > 0)) {
-    # A censoring bound at or below 0.5 establishes a value on the lower side;
-    # a bound above it leaves the threshold side unknown.
-    certain_below <- any(prop_exact < 0.5) ||
-      (length(censor_upper) > 0L && any(censor_upper <= 0.5))
-    certain_above <- any(prop_exact > 0.5)
-    uncertain_side <- length(censor_upper) > 0L && any(censor_upper > 0.5)
-    if (!uncertain_side && !(certain_below && certain_above) &&
-        (all(prop_exact > 0.5) || all(prop_exact < 0.5))) {
+  # 5. Check the absolute survival threshold within each fitted group.
+  #    The 4PL defines its relative midpoint halfway between low and up.
+  if (length(y_exact) > 0L) {
+    missing_threshold <- names(group_rows)[vapply(group_rows, function(rows) {
+      exact_rows <- rows[is_exact[rows]]
+      if (length(exact_rows) == 0L) return(FALSE)
+      p <- y[exact_rows] / n[exact_rows]
+      censored_rows <- rows[!is_exact[rows]]
+      upper <- if (length(censored_rows) && !is.null(censor_limit)) {
+        censor_limit[censored_rows]
+      } else numeric(0)
+      certain_below <- any(p < 0.5) || any(upper <= 0.5)
+      certain_above <- any(p > 0.5)
+      uncertain_side <- any(upper > 0.5)
+      on_threshold <- any(p == 0.5)
+      !uncertain_side && !on_threshold &&
+        !(certain_below && certain_above) &&
+        (all(p > 0.5) || all(p < 0.5))
+    }, logical(1L))]
+    if (length(missing_threshold) > 0L) {
+      grouped <- !is.null(group)
       warn("threshold", c(
-        "The 50% survival threshold is never crossed in the observed data.",
-        i = "Observed exact survival proportions are all {if (all(prop_exact > 0.5)) 'above' else 'below'} 0.5, so the midpoint (and hence CTmax) is extrapolated.",
-        i = "Extend the temperature-duration design until observed survival lies on both sides of 0.5; until then, label CTmax as extrapolated."
+        if (grouped) {
+          "The absolute 50% survival threshold is not crossed within {cli::qty(length(missing_threshold))} fitted group{?s} {.val {missing_threshold}}."
+        } else {
+          "The absolute 50% survival threshold is never crossed in the observed data."
+        },
+        i = "The 4PL midpoint occurs halfway between the lower and upper asymptotes.",
+        i = "If absolute LT50 is your target, extend the temperature-duration design{if (grouped) ' within each listed group'} until observed survival lies on both sides of 0.5."
       ))
     }
   }
@@ -166,14 +198,27 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 
   # 7. CTmax extrapolated beyond the assayed temperatures (post-fit only).
   if (!is.null(ctmax)) {
-    tr <- range(temp)
-    out <- ctmax[ctmax < tr[1] | ctmax > tr[2]]
-    if (length(out) > 0L) {
-      out_range <- range(out)
-      warn("ctmax_extrapolated", c(
-        "{length(out)} fitted CTmax prediction{?s} lie outside the assayed temperature range [{round(tr[1], 2)}, {round(tr[2], 2)}] (outside range: {round(out_range[1], 2)} to {round(out_range[2], 2)}).",
-        i = "Expand the assay range to bracket CTmax and refit; if that is impossible, report CTmax explicitly as an extrapolation and do not treat its interval as design-supported."
-      ))
+    if (!is.null(group) && length(ctmax) == length(temp)) {
+      outside_groups <- names(group_rows)[vapply(group_rows, function(rows) {
+        tr <- range(temp[rows])
+        any(ctmax[rows] < tr[1] | ctmax[rows] > tr[2])
+      }, logical(1L))]
+      if (length(outside_groups) > 0L) {
+        warn("ctmax_extrapolated", c(
+          "Fitted CTmax lies outside the assayed temperature range in {cli::qty(length(outside_groups))} fitted group{?s} {.val {outside_groups}}.",
+          i = "Expand the assay range to bracket CTmax within each listed group, or report its CTmax as a temperature extrapolation."
+        ))
+      }
+    } else {
+      tr <- range(temp)
+      out <- ctmax[ctmax < tr[1] | ctmax > tr[2]]
+      if (length(out) > 0L) {
+        out_range <- range(out)
+        warn("ctmax_extrapolated", c(
+          "{length(out)} fitted CTmax prediction{?s} lie outside the assayed temperature range [{round(tr[1], 2)}, {round(tr[2], 2)}] (outside range: {round(out_range[1], 2)} to {round(out_range[2], 2)}).",
+          i = "Expand the assay range to bracket CTmax and refit; if that is impossible, report CTmax explicitly as an extrapolation and do not treat its interval as design-supported."
+        ))
+      }
     }
   }
 
@@ -215,11 +260,17 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #' * `all_mortality`: add cooler or shorter exposures that retain survivors.
 #' * `all_left_censored`: lower the detection limit or improve assay sensitivity
 #'   until at least some responses are observed exactly.
-#' * `threshold`: extend the design until observed survival straddles 0.5.
+#' * `all_left_censored_group`: lower the detection limit or improve assay
+#'   sensitivity in each listed fitted group until some responses are observed
+#'   exactly.
+#' * `threshold`: if absolute LT50 is the target, extend the design so that
+#'   observed survival straddles 0.5 within each listed group. The relative
+#'   4PL midpoint lies halfway between the fitted lower and upper asymptotes.
 #' * `up_not_approached` / `low_not_approached`: add milder / harsher conditions
 #'   approaching survival 1 / 0, or do not interpret that asymptote.
-#' * `ctmax_extrapolated`: expand the assayed temperature range to bracket CTmax;
-#'   otherwise report it explicitly as extrapolated.
+#' * `ctmax_extrapolated`: expand the assayed temperature range to bracket CTmax
+#'   within each listed group, or report the affected estimates as temperature
+#'   extrapolations.
 #' * `phi_binomial_limit`: consider the simpler binomial family.
 #'
 #' After changing the design or family, refit and rerun `check_tls()`. For an
@@ -232,7 +283,8 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #'   [fit_4pl()].
 #' @return Invisibly, a character vector of the diagnostic codes that fired.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' codes <- check_tls(fit)

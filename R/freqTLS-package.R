@@ -34,6 +34,7 @@
 #' @keywords internal
 #' @importFrom cli cli_abort cli_inform cli_warn
 #' @importFrom rlang enquo eval_tidy quo_is_null .data
+#' @importFrom stats contrasts<-
 #' @importFrom stats AIC coef confint logLik median model.matrix nlminb nobs optim plogis pnorm profile qchisq qlogis qnorm rbeta rbinom relevel setNames terms uniroot vcov
 #' @importFrom tibble tibble
 #' @importFrom TMB MakeADFun sdreport

@@ -60,11 +60,12 @@
 #'   for `method = "wald"` and `method = "bootstrap"`.
 #' @param trace Logical; print inner-optimisation progress (profile/bootstrap).
 #' @param fallback Logical; when `method = "profile"` (the default), use the
-#'   parametric bootstrap for fixed-effect targets whose profile does not close
-#'   or when `pdHess = FALSE`. For random-effects fits, non-closing profiles use
-#'   Wald intervals because the bootstrap fallback is not implemented for that
-#'   profile route. General shape-regression coefficients are reported on the
-#'   link scale by Wald intervals. Default `TRUE`.
+#'   parametric bootstrap for fixed-effects fits when the profile does not close
+#'   or `pdHess = FALSE`. Random-effects fits use Wald intervals for fallback.
+#'   Both routes preserve `NA` limits and `conf.status = "invalid_center"` when
+#'   the profile refit fails to reproduce the likelihood at the fitted estimate.
+#'   General shape-regression coefficients are reported on the link scale by
+#'   Wald intervals. Default `TRUE`.
 #' @param nboot Number of bootstrap replicates for `method = "bootstrap"` or the
 #'   fallback (default `1000`).
 #' @param boot_seed Optional integer seed making the bootstrap reproducible
@@ -80,7 +81,8 @@
 #'   `scale`, and `conf.status`.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' confint(fit, "CTmax", method = "profile")
@@ -218,9 +220,12 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
   # parametric-bootstrap fallback; unstable refits remain explicitly unavailable.
   if (isTRUE(fallback)) {
     pdhess_bad <- !isTRUE(object$convergence$pdHess)
+    invalid_center <- out$conf.status == "invalid_center"
     open <- out$conf.status %in% c("open_lower", "open_upper", "open_both") |
-      is.na(out$conf.low) | is.na(out$conf.high)
-    need <- open | pdhess_bad
+      (is.na(out$conf.low) | is.na(out$conf.high)) & !invalid_center
+    # A non-zero profile deviance at the fitted estimate signals a refit/model
+    # inconsistency. A bootstrap interval cannot repair that diagnostic failure.
+    need <- (open | pdhess_bad) & !invalid_center
     if (any(need)) {
       cli::cli_inform(c(
         "!" = "Using a parametric bootstrap for {sum(need)} parameter{?s} where the profile did not close{if (pdhess_bad) ' or the Hessian was not positive definite' else ''}.",
@@ -308,7 +313,8 @@ tls_confint_profile_re <- function(object, parm, level, npoints, trace, fallback
     pdhess_bad <- !isTRUE(object$convergence$pdHess)
     open <- out$conf.status %in% c("open_lower", "open_upper", "open_both") |
       is.na(out$conf.low) | is.na(out$conf.high)
-    need <- (open | pdhess_bad) & out$parameter %in% prof_targets
+    invalid_center <- out$conf.status %in% "invalid_center"
+    need <- (open | pdhess_bad) & !invalid_center & out$parameter %in% prof_targets
     if (any(need)) {
       cli::cli_inform(c(
         "!" = "Using Wald/delta intervals for {sum(need)} random-effects parameter{?s} where the profile did not close{if (pdhess_bad) ' or the Hessian was not positive definite' else ''}."

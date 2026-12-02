@@ -91,3 +91,26 @@ package checks. The 0.2.0 candidate and its G0-G5 evidence remain preserved as
 the baseline. Any request that cannot be supported by the current data rights
 or model specification must be recorded as blocked with evidence, not silently
 omitted.
+
+## Current implementation status, 2026-12-02
+
+Phase A implementation is present in the candidate worktree: explicit
+left-censored Beta observations, additive independent `CTmax` intercepts,
+temperature-varying absolute-threshold inversion with counted unusable
+bootstrap inversions, and fixed-asymptote 2PL support. The relevant design
+pages, `README.Rmd`, `ROADMAP.md`, `NEWS.md`, known limitations, capability
+matrix, vignettes, and focused regression tests describe these additions.
+Phase B items 1-3 are implemented with compatibility, rounding, plotting,
+heat-injury, fit-control, and installed-dispatch regressions. No new log-normal
+or Weibull TLS family has been added: the response, likelihood, link, and
+estimand must be taken from the latest private paper materials before that
+separate model work can be specified.
+
+The latest dirty-snapshot full test suite, source-package check, pkgdown check,
+generated-site scan, all-page offline capture, and both S3 load-order smoke
+tests passed on 2026-12-02. These checks are not yet exact-frozen-candidate
+evidence, and the adversarial code, math, and user reviews must be repeated on
+one frozen SHA. The authorized interval-coverage campaign remains live on the
+older 0.2.0 baseline; its output cannot establish current-candidate coverage.
+Few-group interval defaults have not changed. The private manuscript review
+and scientific notes remain deferred until the package candidate gates pass.

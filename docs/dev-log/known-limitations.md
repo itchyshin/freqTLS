@@ -16,14 +16,16 @@ capability changes.
 > and fitted repair dynamics are outside this phase. Submission remains an
 > exact-candidate gate, not a model capability.
 
-> **0.1.0 release contract.** The bayesTLS-style API includes:
+> **Historical 0.1.0 implementation baseline.** The bayesTLS-style API included:
 > `standardize_data`/`fit_4pl`/`tls`/`extract_tdt`/`predict_survival_curves`/
-> `diagnose_tdt_fit`/`two_stage`, with disjoint-bounds asymptotes. Its analogue
-> limitations: `fit_4pl` fits the relative backbone
+> `diagnose_tdt_fit`/`two_stage`, with disjoint-bounds asymptotes. `fit_4pl`
+> fits the relative backbone
 > (absolute/LTx and T_crit are derived post-hoc via `extract_tdt`/`tls` bootstrap,
-> not profiled); optional custom asymptote bounds and exact constant low/up
-> values are supported. `extract_tdt` intervals are bootstrap (slower than the
-> relative profile path). The benchmark cache is version-stamped and maintainer-built.
+> not profiled). The initial interface used default `[0, 1]` bounds and estimated
+> `low` and `up`; custom bounds and exact fixed asymptote values are later 0.2.0
+> candidate additions listed below. `extract_tdt` intervals are bootstrap; this
+> path is slower than the supported relative profile route. The benchmark cache
+> is version-stamped and maintainer-built.
 
 ## Current status: 0.2.0 correctness candidate
 
@@ -38,7 +40,9 @@ and unreleased until their own checks and review are complete.
 
 Absolute-threshold derivations now support temperature-only varying shape
 formulas through a bounded search over the observed temperature range. The
-search requires one unique crossing. `extract_tdt()` retains unsuccessful
+absolute `derive_ctmax()` scan requires one crossing detected on its finite
+grid; crossings closer than the scan spacing may go undetected. Its relative
+default uses the analytic inverse. `extract_tdt()` retains unsuccessful
 bootstrap inversions as `NA` and counts them in `meta$inversion_counts`; shapes
 that vary with other predictors still need their predictor values and remain
 unsupported by these extraction helpers.
@@ -164,9 +168,12 @@ Fitted:
   search, summaries, and current comparison claims.
 - The byte-identical *Eucalyptus pauciflora* Snow-gum PSII object is installed,
   tested, and rendered in the experimental GitHub/pkgdown development build
-  under the recorded non-commercial coauthor authorization. CRAN, commercial
-  downstream redistribution, and adaptations remain blocked pending a broader
-  written grant; see `docs/design/47-data-license-ledger.md`.
+  under its separately recorded CC BY-NC 4.0 terms and the data holder's
+  package-use authorization. The component ledger records this component as
+  eligible for source-package distribution with its own licence notice and
+  attribution; this does not authorize commercial downstream redistribution or
+  adaptations, which require broader written permission. See
+  `docs/design/47-data-license-ledger.md` for the controlling record.
 - `dsuzukii` (1407 rows, per-individual *Drosophila suzukii* mortality by sex with
   a 0/1 `dead` indicator; CC BY 4.0, Ørsted et al. 2024, Zenodo
   10.5281/zenodo.10602268) is the lethal endpoint. Aggregating to `(temp, time,
@@ -322,7 +329,10 @@ known: provide both `left_censored` and `censor_limit` to `fit_tls()`. Flagged
 rows contribute the Beta probability below that limit, and bootstrap replicates
 redraw latent values before applying the limit. Censoring is never inferred from
 zero values. The pinned Snow-gum comparator does not identify a detection limit;
-it remains an ordinary Beta fit with boundary clamping.
+it remains an ordinary Beta fit with boundary clamping. Data-adequacy checks
+warn when the entire assay is censored and when all responses within any fitted
+group are censored, because those groups provide no exact observations for
+checking the response shape or thermal midpoint.
 
 ## Heat-injury prediction (experimental 0.1.0 capability)
 

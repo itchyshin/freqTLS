@@ -2,13 +2,15 @@
 
 > **For agentic workers:** This is the canonical SPEC + plan (doubles as repo `SPEC.md`). Every implementing agent reads this first. Use superpowers:subagent-driven-development / executing-plans; steps use checkbox (`- [ ]`) syntax. Definition of Done is in §2.
 
-**Current goal (0.2.0 candidate, not yet released):** Maintain a focused, experimental
-maximum-likelihood / profile-likelihood R package whose empirical teaching
-cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14; commit
-`76510412e06c594c96894a1baba1f0e1a34a5aea`) as closely as the frequentist
-engine permits. Organisms, datasets, filters, endpoints, formulas, thresholds,
-reference times, and estimands match; inference and uncertainty language remain
-explicitly frequentist.
+**Current goal (0.2.0 candidate, not yet released):** Maintain a focused,
+experimental maximum-likelihood / profile-likelihood R package whose empirical
+teaching cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14;
+commit `76510412e06c594c96894a1baba1f0e1a34a5aea`). The canonical data,
+filters, endpoints, and estimands match the case manifest; formulas, thresholds,
+and reference times follow each case's explicit specification. Some comparisons
+use case-specific shape formulas while the package default remains
+constant-shape. Inference and uncertainty language remain explicitly
+frequentist.
 
 The design description below records the original 0.1.0 architecture and
 scope. The current implementation status, including 0.2.0 candidate additions
@@ -157,7 +159,7 @@ bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_
 | **Authorship** | Shinichi Nakagawa (`aut`,`cre`) **+ Daniel W. A. Noble, Pieter A. Arnold, Patrice Pottier (`aut`)** | TLS framework is bayesTLS's, not ours alone. Confirm with them before release (a person should agree to being listed). |
 | **Midpoint param** | Direct `CTmax` + `log_z` | makes headline quantities profile-able (§6). |
 | **Asymptote reparam** | **Disjoint bounds** (bayesTLS `compute_4pl_bounds`) `low=low_min+low_w·plogis(beta_low)`, `up=up_min+up_w·plogis(beta_up)` | split `[lower,upper]` at the midpoint so `low<up` unconstrained; shares the bayesTLS contract; `up` is a direct coordinate. (P1 reversed the earlier nested gap.) Cost: `up` profile not yet wired → Wald/delta (§10). |
-| **2PL / custom asymptotes** | Follow-up facade options `bounds`, `fixed_low`, and `fixed_up` | default remains the 4PL with estimated asymptotes and `bounds=c(0,1)`; exact fixed values are constant and must preserve `low<up`; both fixed values give a 2PL. These changes are not part of the frozen 0.2.0 candidate. |
+| **2PL / custom asymptotes** | 0.2.0 candidate supports `bounds`, `fixed_low`, and `fixed_up` | default remains the 4PL with estimated asymptotes and `bounds=c(0,1)`; exact fixed values are constant and must preserve `low<up`; both fixed values give a 2PL. Candidate capability remains unreleased pending exact-source validation. |
 | **Families in experimental 0.1.0** | binomial, beta-binomial(`phi`), beta(`phi`) | counts plus continuous proportions in `(0, 1)`. |
 | **Temp effect** | midpoint-only by default; optional independent fixed designs on `low/up/log_k` | the default matches bayesTLS constant-shape for a fair benchmark. |
 | **Predictors / groups** | column + `tls_bf()` formula interfaces; fixed effects on direct coordinates; multiple additive independent random intercepts on `CTmax`, one on `log_z`, `low`, or `log_k` | grouped headline parameters remain direct/profile-able; unsupported targets route honestly to Wald/bootstrap. |
@@ -250,7 +252,7 @@ if(family_code==1) ADREPORT(phi); return nll;
 ```
 Stability: `invlogit(-eta)`; nested `CondExp` clamp; optional shape floor on `a,b`; log-scale `k,phi,z`. Include drmTMB's Boolean.h pre-include guard; `.h` headers.
 
-`fit_tls(data, y, n, time, temp, group=NULL, family=c("beta_binomial","binomial"), tref=1, start=NULL, control=list(), trace=FALSE)` — tidy-eval columns; starts `beta_low=qlogis((0.05−low_min)/low_w)`, `beta_up=qlogis((0.95−up_min)/up_w)`, `beta_logk=log(5)`, `beta_CT=median(temp)/group`, `beta_logz=log(3)`, `log_phi=log(100)`; map fixes `log_phi=factor(NA)` for binomial; S3 `class=c("profile_tls","tls_fit")` with call/family/tref/group_levels/data_summary/par/estimates/vcov/logLik/df/AIC/convergence{code,pdHess,message}/name_map/obj/opt/sdreport.
+`fit_tls(x, y, n, time, temp, group=NULL, family=c("beta_binomial","binomial","beta"), tref=NULL, start=NULL, control=list(), trace=FALSE)` — tidy-eval columns; `tref=NULL` resolves to 60 minutes (one hour), and bare column/formula data must already use minutes; starts `beta_low=qlogis((0.05−low_min)/low_w)`, `beta_up=qlogis((0.95−up_min)/up_w)`, `beta_logk=log(5)`, `beta_CT=median(temp)/group`, `beta_logz=log(3)`, `log_phi=log(100)`; map fixes `log_phi=factor(NA)` for binomial; S3 `class=c("profile_tls","tls_fit")` with call/family/tref/group_levels/data_summary/par/estimates/vcov/logLik/df/AIC/convergence{code,pdHess,message}/name_map/obj/opt/sdreport.
 
 ## 10. Profile-likelihood strategy + diagnostics
 

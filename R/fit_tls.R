@@ -78,8 +78,14 @@
 #'   `beta_CT`, `beta_logz`, `log_phi`).
 #' @param control List of optimiser controls; `optimizer` is passed to
 #'   [stats::nlminb()]'s `control`, and `trace` toggles optimiser output.
-#' @param trace Logical; print optimiser progress. A shortcut for
-#'   `control$trace`.
+#'   Optimizer settings must be finite numeric values in their valid ranges;
+#'   `scale` may be a positive numeric vector and is passed to `nlminb()`;
+#'   `scale.init` is one positive scalar, and `abs.tol = 0` disables the
+#'   absolute convergence check. Integer controls must fit R's integer range.
+#'   Unrecognised controls and Bayesian
+#'   HMC settings such as `adapt_delta` and `max_treedepth` are rejected.
+#' @param trace Logical scalar; print optimiser progress. `NA` and non-logical
+#'   values are rejected. `TRUE` also enables `control$trace`.
 #' @param quiet Logical; if `TRUE`, suppress freqTLS's own data-adequacy and
 #'   identifiability diagnostic warnings and messages (the few-groups, beta
 #'   boundary-clamp, and same-grouping notes). Genuine errors and optimiser
@@ -104,7 +110,8 @@
 #' @seealso [check_tls()], [confint.profile_tls()]
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' fit$estimates
@@ -123,6 +130,8 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
                     left_censored = NULL, censor_limit = NULL,
                     bounds = c(0, 1), fixed_low = NULL, fixed_up = NULL) {
   call <- match.call()
+  control <- tdt_validate_optimizer_control(control)
+  trace <- tdt_validate_trace(trace)
   left_censored_q <- rlang::enquo(left_censored)
   censor_limit_q <- rlang::enquo(censor_limit)
 
@@ -182,6 +191,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
       X_CT = spec$X_CT, X_logz = spec$X_logz,
       X_low = spec$X_low, X_up = spec$X_up, X_logk = spec$X_logk,
       levels = spec$levels, grouped = spec$grouped,
+      temp_variable = spec$temp_variable,
       fixed_terms = spec$fixed_terms,
       shape_terms = spec$shape_terms,
       shape_profileable = spec$shape_profileable,
@@ -343,7 +353,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     if (any(on_boundary)) {
       eps <- 1e-6
       n_clamped <- sum(on_boundary)
-      y_v <- pmin(pmax(y_v, eps), 1 - eps)
+      y_v[on_boundary] <- pmin(pmax(y_v[on_boundary], eps), 1 - eps)
       if (!isTRUE(quiet)) {
         cli::cli_warn(c(
           "Clamped {n_clamped} boundary proportion{?s} (exactly 0 or 1) to ({eps}, {1 - eps}) for the beta likelihood.",
@@ -530,7 +540,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     map$log_sd_logk <- factor(NA)
   }
 
-  control$trace <- isTRUE(control$trace) || isTRUE(trace)
+  control$trace <- isTRUE(control$trace) || trace
 
   # ---- fit ------------------------------------------------------------------
   engine <- fit_tls_engine(
@@ -603,7 +613,10 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
       list(low = TRUE, up = TRUE, log_k = TRUE),
     fixed_model_terms = design$fixed_model_terms,
     shape_model_terms = design$shape_model_terms,
-    prediction_meta = list(temp_center = temp_center),
+    prediction_meta = list(
+      temp_center = temp_center,
+      temp_variable = design$temp_variable %||% NULL
+    ),
     re = re_spec,
     re_ct_terms = re_ct_terms,
     re_logz = re_logz_spec,

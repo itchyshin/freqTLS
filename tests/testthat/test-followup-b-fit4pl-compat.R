@@ -13,6 +13,89 @@ test_that("fit_4pl explains recognized Bayesian-only fitting arguments", {
   )
 })
 
+test_that("fit_4pl rejects Bayesian HMC controls and keeps optimizer controls", {
+  raw <- simulate_tls(family = "binomial", seed = 727)
+  data <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+
+  expect_error(
+    fit_4pl(data, family = "binomial", control = list(adapt_delta = 0.99)),
+    "Bayesian HMC control.*adapt_delta"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial", control = list(max_treedepth = 15L)),
+    "Bayesian HMC control.*max_treedepth"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial", control = list(unrecognized = 1)),
+    "control.*not recognized by freqTLS"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial",
+            control = list(optimizer = list(adapt_delta = 0.99))),
+    "optimizer.*not recognized by stats::nlminb"
+  )
+  expect_error(
+    fit_tls(
+      data, y = survived, n = total, time = duration, temp = temp,
+      family = "binomial", tref = 60,
+      control = list(adapt_delta = 0.99), quiet = TRUE
+    ),
+    "Bayesian HMC control.*adapt_delta"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial", trace = "yes"),
+    "trace.*must be one non-missing logical value"
+  )
+  expect_error(
+    fit_tls(
+      data, y = survived, n = total, time = duration, temp = temp,
+      family = "binomial", tref = 60, trace = 1, quiet = TRUE
+    ),
+    "trace.*must be one non-missing logical value"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial",
+            control = list(optimizer = list(iter.max = "many"))),
+    "optimizer control.*iter.max.*finite numeric"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial",
+            control = list(optimizer = list(trace = -1))),
+    "optimizer control.*trace.*non-negative integer"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial",
+            control = list(optimizer = list(scale.init = c(1, 2)))),
+    "scale.init.*one finite numeric value"
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial",
+            control = list(optimizer = list(iter.max = 2147483648))),
+    "iter.max.*integer range"
+  )
+  duplicate_controls <- structure(
+    list(list(), list()), names = c("optimizer", "optimizer")
+  )
+  expect_error(
+    fit_4pl(data, family = "binomial", control = duplicate_controls),
+    "Duplicate control name.*optimizer"
+  )
+  expect_no_error(fit_4pl(
+    data, family = "binomial", method = "wald", quiet = TRUE,
+    control = list(optimizer = list(abs.tol = 0, scale = c(1, 2),
+                                    scale.init = 1))
+  ))
+
+  fit <- suppressWarnings(fit_4pl(
+    data, family = "binomial", control = list(optimizer = list(iter.max = 300)),
+    quiet = TRUE
+  ))
+  expect_identical(fit$fit$convergence$code, 0L)
+})
+
 test_that("fit_4pl names unsupported arguments instead of leaking dots", {
   expect_error(
     fit_4pl(NULL, unknown_option = TRUE),

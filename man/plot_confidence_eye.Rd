@@ -73,7 +73,9 @@ When a profile does not close (\code{conf.status} is \code{"open_lower"},
 row: a hollow point marks the estimate and the subtitle flags the open
 interval. The eye is never fabricated from an open profile. A
 \code{"wald_fallback"} interval (e.g. \code{up}) still gets a lens, with the source
-noted in the caption.
+noted in the caption. Rows from non-monotone, failed, or optimizer-mismatched
+profiles are shown in orange with a status note; inspect \code{conf.status} and the
+profile curve before interpreting them.
 }
 
 \subsection{Raw data}{

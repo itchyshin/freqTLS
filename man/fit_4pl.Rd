@@ -65,7 +65,22 @@ can set either endpoint separately; they cannot be combined with a custom
 \item{method}{Default interval method for downstream extraction
 (\code{"profile"}, \code{"wald"}, or \code{"bootstrap"}); stored in the object.}
 
-\item{start, control, trace, quiet}{Passed to the engine \code{\link[=fit_tls]{fit_tls()}}.}
+\item{start}{Initial values passed to the engine \code{\link[=fit_tls]{fit_tls()}}.}
+
+\item{control}{A list containing optional \code{optimizer} controls for
+\code{\link[stats:nlminb]{stats::nlminb()}} and an optional logical \code{trace} flag. Optimizer settings
+must be finite numeric values in their valid ranges; \code{scale} may be a
+positive numeric vector passed to \code{nlminb()}, while \code{scale.init} is a
+scalar. \code{abs.tol = 0} disables the absolute convergence check. Integer
+controls must fit R's integer range. Bayesian HMC controls such as
+\code{adapt_delta} and
+\code{max_treedepth} are rejected because freqTLS does not run a sampler.}
+
+\item{trace}{Logical scalar; print optimiser progress. \code{NA} and non-logical
+values are rejected.}
+
+\item{quiet}{Logical; suppress diagnostic messages and warnings from the
+underlying fit when \code{TRUE}.}
 
 \item{...}{Recognized bayesTLS-only fitting arguments are rejected with
 guidance because freqTLS does not run Bayesian sampling. Use formulas for
@@ -121,7 +136,8 @@ explains open profiles and the fit-specific bootstrap / Wald fallback.
 }
 
 \examples{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
   n_total = "total", n_surv = "survived", duration_unit = "minutes"

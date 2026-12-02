@@ -100,8 +100,8 @@ opposite ways:
 ```{r identifiability}
 # Sparse design: few temperatures, so the CTmax/z slope is weakly identified.
 sparse <- simulate_tls(
-  temps = c(35, 36), times = c(1, 4), reps = 2, n = 20,
-  CTmax = 36, z = 4, family = "binomial", seed = 11
+  temps = c(35, 36), times = c(30, 240), reps = 2, n = 20,
+  CTmax = 36, z = 4, family = "binomial", tref = 60, seed = 11
 )
 fit_sparse <- suppressWarnings(fit_tls(
   sparse, y = survived, n = total, time = duration, temp = temp,
@@ -245,8 +245,8 @@ Rabe-Hesketh, Dorie, Gelman & Liu, 2013).
 ```{r shrinkage}
 # Data-poor colonies (few assays each) so partial pooling has work to do.
 d_re <- simulate_tls(
-  family = "binomial", temps = c(34, 36, 38), times = c(1, 4), reps = 1, n = 8,
-  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, seed = 42
+  family = "binomial", temps = c(34, 36, 38), times = c(60, 240), reps = 1, n = 8,
+  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, tref = 60, seed = 42
 )
 # Partial pooling: a random intercept shrinks the colony effects toward 0.
 fit_re <- suppressWarnings(fit_tls(

@@ -19,7 +19,9 @@ fit is grouped).}
 asymptotes. \code{NULL} (default) selects the relative midpoint.}
 
 \item{cell}{Optional named list of one-row predictor values for a general
-formula design whose CTmax cells combine source columns.}
+formula design whose CTmax cells combine source columns. For an absolute
+inversion, omit \code{temp}, \code{temp_c}, and the source column named in \code{temp()};
+the inversion sets those from its candidate temperature.}
 }
 \value{
 A numeric vector of critical temperatures (degrees C), one per \code{rate}.
@@ -30,9 +32,7 @@ temperature at which the thermal-damage rate falls to a chosen low floor
 \code{rate}. It is the maximum-likelihood analogue of the \code{bayesTLS}
 \code{extract_tdt()} absolute-family \code{T_crit}. It first expresses the requested
 survival threshold at one hour, then applies the rate floor:
-\deqn{T_{crit} = CTmax - z\log_{10}(60/tref) -
-z\,\mathrm{qlogis}((target\_surv-low)/(up-low))/k +
-z\log_{10}(rate/100).}
+\code{T_crit = CTmax - z * log10(60 / tref) - z * qlogis((target_surv - low) / (up - low)) / k + z * log10(rate / 100)}.
 At \code{rate = 100}, the result is the one-hour temperature at \code{target_surv}.
 Lower rates place \code{T_crit} below that one-hour threshold for constant shapes.
 For temperature-varying shapes, freqTLS instead solves for a unique crossing
@@ -66,7 +66,8 @@ for sublethal endpoints (knockdown, photosynthetic failure) the steeper \code{z}
 drives it implausibly low. \code{derive_tcrit()} says so, once per call.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 derive_tcrit(fit, rate = c(0.1, 1)) # lower thermal thresholds

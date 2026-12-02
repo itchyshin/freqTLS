@@ -13,12 +13,13 @@
 #'   `n_dead`, `survival`. `response_type` is recorded as `"count"`.
 #' - **Continuous proportion** (Beta), e.g. a chlorophyll-fluorescence
 #'   \eqn{F_v/F_m} ratio with no denominator: supply `proportion` and omit the
-#'   count arguments. The value is stored in `survival` (clamped into the open
-#'   interval `(proportion_eps, 1 - proportion_eps)` so the Beta likelihood is
-#'   finite). A warning reports the affected count and epsilon whenever values
-#'   are changed; no `n_total`/`n_surv` columns are created. For left-censored
-#'   measurements, provide both censoring column names below; flagged boundary
-#'   values are retained as placeholders and are not clamped. `response_type`
+#'   count arguments. The value is stored in `survival`; without censoring,
+#'   values are clamped into `(proportion_eps, 1 - proportion_eps)`. For explicit
+#'   left-censored measurements, provide both censoring columns below. Their
+#'   placeholders and exact interior proportions are retained; exact boundary
+#'   values are clamped only when this keeps them above their detection limit.
+#'   A warning reports affected rows whenever values are changed; no
+#'   `n_total`/`n_surv` columns are created. `response_type`
 #'   is recorded as `"proportion"`.
 #'
 #' If the dataset spans multiple categories (life stages, species, populations,
@@ -45,14 +46,20 @@
 #'                       `[0, 1]` with no denominator (modelled with a Beta
 #'                       likelihood). Mutually exclusive with the count
 #'                       arguments above.
-#' @param proportion_eps Boundary clamp applied to `proportion` so values sit
-#'                       strictly inside `(0, 1)` (the Beta density is undefined
-#'                       at exactly 0 or 1). Must be one finite value in
-#'                       `(0, 0.5)`. Default `0.001`.
+#' @param proportion_eps Boundary clamp applied to exact `proportion` values so
+#'                       they sit strictly inside `(0, 1)` (the Beta density is
+#'                       undefined at exactly 0 or 1). With censoring columns,
+#'                       exact interior values and flagged placeholders are
+#'                       preserved, and an upper-boundary clamp must remain at
+#'                       or above its detection limit. Must be one finite value
+#'                       in `(0, 0.5)`. Default `0.001`.
 #' @param left_censored Optional column name containing non-missing logical
 #'                       indicators for measurements known only to lie below a
 #'                       detection limit. Must be paired with `censor_limit`;
-#'                       zero values are not inferred to be censored.
+#'                       zero values are not inferred to be censored. An exact
+#'                       response below its declared limit is an error before
+#'                       boundary clamping; an exact value equal to its limit
+#'                       is allowed.
 #' @param censor_limit Optional numeric column name with one lower detection
 #'                       limit per observation. Values must be finite and
 #'                       strictly inside `(0, 1)`.
@@ -230,13 +237,40 @@ standardize_data <- function(data,
       if (any(left_censored_v & (!is.finite(p) | p > censor_limit_v))) {
         cli::cli_abort("Flagged proportions must be finite placeholders at or below their {.arg censor_limit}.")
       }
+      exact_below_limit <- !left_censored_v & is.finite(p) & p < censor_limit_v
+      if (any(exact_below_limit)) {
+        cli::cli_abort(c(
+          "Exact proportions cannot be below their detection limit ({.arg censor_limit}).",
+          i = "Flag observations known only to fall below the detection limit with {.arg left_censored}.",
+          i = "Do not infer censoring from a zero response."
+        ))
+      }
       out$left_censored <- left_censored_v
       out$censor_limit <- as.numeric(censor_limit_v)
     } else {
       left_censored_v <- rep(FALSE, length(p))
     }
-    clamped <- is.finite(p) & !left_censored_v &
-      (p < proportion_eps | p > 1 - proportion_eps)
+    if (has_censor_flag) {
+      # Preserve exact interior values and censored placeholders. Only exact
+      # endpoints need adjustment for the Beta density. Refuse an upper clamp
+      # that would move an exact value below its declared detection limit.
+      clamped <- is.finite(p) & !left_censored_v & (p <= 0 | p >= 1)
+      impossible_upper_clamp <- clamped & p >= 1 &
+        censor_limit_v > 1 - proportion_eps
+      if (any(impossible_upper_clamp)) {
+        cli::cli_abort(c(
+          "The exact boundary response at row {which(impossible_upper_clamp)[1]} cannot be clamped above its detection limit with {.arg proportion_eps}.",
+          i = "Choose a smaller {.arg proportion_eps} or provide an exact interior measurement."
+        ))
+      }
+      p_for_fit <- p
+      p_for_fit[clamped & p <= 0] <- proportion_eps
+      p_for_fit[clamped & p >= 1] <- 1 - proportion_eps
+    } else {
+      clamped <- is.finite(p) & !left_censored_v &
+        (p < proportion_eps | p > 1 - proportion_eps)
+      p_for_fit <- pmin(pmax(p, proportion_eps), 1 - proportion_eps)
+    }
     if (any(clamped)) {
       warning(
         "standardize_data() clamped ", sum(clamped), " of ",
@@ -248,10 +282,7 @@ standardize_data <- function(data,
         call. = FALSE
       )
     }
-    out$survival <- ifelse(
-      left_censored_v, p,
-      pmin(pmax(p, proportion_eps), 1 - proportion_eps)
-    )
+    out$survival <- ifelse(left_censored_v, p, p_for_fit)
     keep <- is.finite(out$survival) & is.finite(out$temp) &
             is.finite(out$duration) & out$duration > 0
   } else {

@@ -34,7 +34,7 @@ crossing has \code{log10(duration) = mid} exactly.
 Survival follows
 \code{p = low + (up - low) * plogis(-k (log10(duration) - mid))}, so the duration
 at which survival equals a target \code{p} solves
-\deqn{\log_{10}(duration) = mid - \mathrm{qlogis}\!\left(\frac{p - low}{up - low}\right) / k.}
+\code{log10(duration) = mid - qlogis((p - low) / (up - low)) / k}.
 The target must lie strictly between \code{low} and \code{up} for a finite crossing;
 otherwise the survival curve never reaches \code{p} and \code{derive_lt()} aborts with
 an explanatory message (confidence-language, never silent).
@@ -44,7 +44,8 @@ For a random-effects fit this is a population-level derived quantity; it does
 not add a group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 # Absolute 50\% survival duration at 36 C:

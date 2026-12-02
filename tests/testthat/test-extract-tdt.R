@@ -149,6 +149,8 @@ test_that("get_tcrit errors without lethal; absolute ~= relative for symmetric d
   expect_equal(get_ctmax_summary(eta)$temp_median,
                get_ctmax_summary(et)$temp_median, tolerance = 0.2)
   expect_match(eta$meta$target_surv, "p=0.500")
+  expect_identical(eta$meta$z_definition,
+                   "relative-midpoint thermal sensitivity")
 })
 
 test_that("absolute extraction rejects a target outside the fitted asymptotes", {

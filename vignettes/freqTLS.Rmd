@@ -49,13 +49,14 @@ beta-binomial family here; `phi` is its precision parameter — larger `phi` mea
 set.seed(1)
 dat <- simulate_tls(
   temps  = seq(30, 42, by = 2),
-  times  = c(0.5, 1, 2, 4, 8),
+  times  = c(30, 60, 120, 240, 480),
   reps   = 3,
   n      = 20,
   CTmax  = 36,
   z      = 4,
   phi    = 50,
   family = "beta_binomial",
+  tref   = 60,
   seed   = 1
 )
 head(dat)
@@ -87,7 +88,7 @@ std <- standardize_data(
   duration = "duration",
   n_total  = "total",
   n_surv   = "survived",
-  duration_unit = "hours"
+  duration_unit = "minutes"
 )
 ```
 
@@ -108,16 +109,17 @@ single-stage 4PL, not an ordinary linear model; it matches the preceding fit:
 ```{r fit-formula}
 fit_f <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp)),
-  data   = transform(dat, duration = 60 * duration),
+  data   = dat,
   family = "beta_binomial",
   tref   = 60
 )
 stopifnot(isTRUE(all.equal(coef(fit_f), coef(fit), tolerance = 1e-8)))
 ```
 
-The grammar scales well beyond a single ungrouped fit: each sub-parameter can take
-a grouping factor, a continuous covariate, or an `lme4`-style random intercept.
-See **Going further** below.
+The grammar also supports fixed effects on each model coordinate. Independent
+random intercepts are available for `CTmax`, `log_z`, `low`, and `log_k`; only
+`CTmax` accepts multiple additive grouping terms. `up` supports fixed effects
+but not random effects. See **Going further** below for the exact boundaries.
 
 Printing `fit` reports the data, family, reference time, fitted formulas, and
 convergence status. `summary(fit)` reports the parameter estimates and Wald
@@ -157,9 +159,12 @@ confint(fit, parm = "z", method = "profile")
 ```
 
 These are **confidence** intervals, not posteriors: they carry no prior, and they
-need not be symmetric about the estimate. The `conf.status` column reports `"ok"` when
-the profile closes on both sides; a weakly identified parameter is flagged rather than
-given a fabricated bound (see `vignette("profile-likelihood")`).
+need not be symmetric about the estimate. Check both `method` and `conf.status`:
+`conf.status = "ok"` means the profile closed only when `method = "profile"`.
+With the default fallback, an open or weakly identified profile may instead return
+a Wald or bootstrap interval, which has a different `method`. Set
+`fallback = FALSE` to inspect the profile-only result (see
+`vignette("profile-likelihood")`).
 
 For comparison, the first-order Wald interval is available with `method = "wald"`:
 
@@ -181,12 +186,21 @@ with a hollow point estimate. It is freqTLS's visual identity and deliberately a
 posterior-density iconography, because these are likelihood intervals. Read the lens
 **width** as the confidence interval and the **hollow circle** as the
 maximum-likelihood estimate. Do not use overlap as a hypothesis test; inspect the
-reported contrast or confidence interval for that question. A hollow point with
-*no* lens flags a profile that did not close (a weakly identified parameter).
+reported contrast or confidence interval for that question. With fallback enabled,
+the lens may show a Wald or bootstrap interval when a profile does not close, so
+check the `method` and `conf.status` in `confint()`. The plot call returns a
+`ggplot`, not the interval table:
 
 ```{r confidence-eye, fig.alt = "Confidence Eye plot: independently scaled pale outlined lenses spanning profile-likelihood intervals, with dark centre marks and hollow point estimates, for CTmax and z."}
 plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile")
+profile_ci <- confint(fit, parm = c("CTmax", "z"), method = "profile")
+profile_ci[c("parameter", "method", "conf.status")]
 ```
+
+To inspect an open profile directly without an automatic fallback, set
+`fallback = FALSE`. An unavailable interval may reflect an open profile, an
+invalid profile center, or an unusable Hessian; read `conf.status` before
+interpreting missing limits.
 
 ## Going further: groups, shape predictors, and random effects
 
@@ -206,9 +220,9 @@ written `log_z ~ group`. Intervals are still requested by the natural-scale name
 
 ```{r grouped}
 dat_grp <- simulate_tls(
-  temps = seq(30, 42, by = 2), times = c(0.5, 1, 2, 4, 8), reps = 3, n = 20,
+  temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 3, n = 20,
   group = c("cool", "warm"), CTmax = c(34, 38), z = c(3, 5),
-  phi = 50, family = "beta_binomial", seed = 2
+  phi = 50, family = "beta_binomial", tref = 60, seed = 2
 )
 fit_grp <- fit_tls(
   tls_bf(
@@ -233,9 +247,9 @@ sub-parameter vary across groups drawn from a population — here `CTmax` varies
 
 ```{r random-effect}
 dat_re <- simulate_tls(
-  temps = seq(30, 42, by = 2), times = c(0.5, 1, 2, 4, 8), reps = 2, n = 20,
+  temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 2, n = 20,
   CTmax = 36, z = 4, phi = 50, family = "beta_binomial",
-  re_sd = 1.2, n_re_groups = 10, seed = 3
+  re_sd = 1.2, n_re_groups = 10, tref = 60, seed = 3
 )
 fit_re <- fit_tls(
   tls_bf(

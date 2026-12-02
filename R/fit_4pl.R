@@ -137,7 +137,19 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #'   `"beta"`. `NULL` picks beta for a proportion response, else beta-binomial.
 #' @param method Default interval method for downstream extraction
 #'   (`"profile"`, `"wald"`, or `"bootstrap"`); stored in the object.
-#' @param start,control,trace,quiet Passed to the engine [fit_tls()].
+#' @param start Initial values passed to the engine [fit_tls()].
+#' @param control A list containing optional `optimizer` controls for
+#'   [stats::nlminb()] and an optional logical `trace` flag. Optimizer settings
+#'   must be finite numeric values in their valid ranges; `scale` may be a
+#'   positive numeric vector passed to `nlminb()`, while `scale.init` is a
+#'   scalar. `abs.tol = 0` disables the absolute convergence check. Integer
+#'   controls must fit R's integer range. Bayesian HMC controls such as
+#'   `adapt_delta` and
+#'   `max_treedepth` are rejected because freqTLS does not run a sampler.
+#' @param trace Logical scalar; print optimiser progress. `NA` and non-logical
+#'   values are rejected.
+#' @param quiet Logical; suppress diagnostic messages and warnings from the
+#'   underlying fit when `TRUE`.
 #' @param ... Recognized bayesTLS-only fitting arguments are rejected with
 #'   guidance because freqTLS does not run Bayesian sampling. Use formulas for
 #'   random-intercept structure and `start`, `control`, and `quiet` for the
@@ -152,7 +164,8 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #'
 #' @seealso [standardize_data()], [make_4pl_formula()], [fit_tls()], [check_tls()]
 #' @examples
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
@@ -179,6 +192,8 @@ fit_4pl <- function(data,
                     fix_asymptotes = NULL,
                     lower = NULL, upper = NULL) {
   dots <- list(...)
+  control <- tdt_validate_optimizer_control(control)
+  trace <- tdt_validate_trace(trace)
   if (length(dots)) {
     dot_names <- names(dots)
     if (is.null(dot_names)) dot_names <- rep("", length(dots))

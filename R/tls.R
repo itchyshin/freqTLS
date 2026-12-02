@@ -33,8 +33,9 @@
 #'   from the fit's stored default), `"wald"`, or `"bootstrap"`. Absolute /
 #'   `lethal` always use bootstrap.
 #' @param level Confidence level (default 0.95).
-#' @param nboot,TC_rate_range,seed Passed to [extract_tdt()] for the bootstrap
-#'   path (absolute / LTx / `lethal`).
+#' @param nboot,seed Number of bootstrap replicates and optional random seed.
+#'   Used for both draw-level extraction and per-parameter interval fallback.
+#' @param TC_rate_range Passed to [extract_tdt()] for `T_crit`.
 #' @param mode,p Legacy bayesTLS aliases. mode = "relative" maps to the relative
 #'   target and cannot be combined with p; mode = "absolute" maps to p or 0.5.
 #'   If mode is omitted, p alone supplies the absolute target. Do not combine
@@ -42,11 +43,18 @@
 #' @param ... Recognized Bayesian-only arguments are rejected with guidance
 #'   when freqTLS cannot honor them. Unknown names also raise an explicit error.
 #' @return A `tls` object with `$summary` (`[<group>,] quantity, median, lower,
-#'   upper`), `$meta`, and `$draws` when a parametric bootstrap runs. Bootstrap
-#'   rows are frequentist refits, not posterior draws.
+#'   upper`) and `$meta`. The threshold in `$meta$mode` applies to CTmax and
+#'   `T_crit`. `$meta$z_definition` describes `z` as relative-midpoint thermal
+#'   sensitivity. The draw-level extraction path also returns `$draws`.
+#'   When [confint.profile_tls()] supplies intervals, `$meta$methods` and
+#'   `$meta$conf.status` record each parameter's method and status. Printed
+#'   summaries show those details when methods are mixed or a status is not
+#'   successful. Automatic fallback for individual parameters returns the
+#'   resulting intervals only.
 #' @seealso [fit_4pl()], [tls_z()], [tls_ctmax()], [confint.profile_tls()]
 #' @examples
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
@@ -173,7 +181,7 @@ tls <- function(object, by = NULL, params = "all",
   use_bootstrap <- !identical(target_surv, "relative") || isTRUE(lethal) ||
     identical(method, "bootstrap") ||
     (!pd_hessian && identical(method, "profile"))
-  bootstrap_output <- function() {
+  if (use_bootstrap) {
     et <- extract_tdt(object, target_surv = target_surv, lethal = lethal,
                       TC_rate_range = TC_rate_range, nboot = nboot,
                       level = level, seed = seed, by = by)
@@ -184,6 +192,7 @@ tls <- function(object, by = NULL, params = "all",
       draws = draws,
       meta = list(params = c(qsel, if (isTRUE(lethal)) "Tcrit"),
                   mode = et$meta$target_surv, method = "bootstrap", level = level,
+                  z_definition = et$meta$z_definition,
                   by = et$meta$by, tref = fit$tref,
                   pdHess = pd_hessian,
                   t_ref = meta$t_ref %||% fit$tref,
@@ -191,9 +200,8 @@ tls <- function(object, by = NULL, params = "all",
                   temp_mean = meta$temp_mean)
     )
     class(out) <- c("freq_tls_summary", "tls", "list")
-    out
+    return(out)
   }
-  if (use_bootstrap) return(bootstrap_output())
 
   est <- fit$estimates
   pat <- paste0("^(", paste(qsel, collapse = "|"), ")(:|$)")
@@ -205,10 +213,8 @@ tls <- function(object, by = NULL, params = "all",
       i = "Use matching no-intercept formulas such as {.code CTmax ~ 0 + group} and {.code log_z ~ 0 + group}; contrast-coded interactions do not identify the requested group means."
     ))
   }
-  ci <- confint(fit, parm = rows$parameter, level = level, method = method)
-  if (any(grepl("bootstrap", as.character(ci$method)))) {
-    return(bootstrap_output())
-  }
+  ci <- confint(fit, parm = rows$parameter, level = level, method = method,
+                nboot = nboot, boot_seed = seed)
   idx <- match(rows$parameter, ci$parameter)
 
   quantity <- sub(":.*$", "", rows$parameter)
@@ -230,13 +236,16 @@ tls <- function(object, by = NULL, params = "all",
                            lower = ci$conf.low[idx], upper = ci$conf.high[idx])
   }
 
-  methods_used <- unique(as.character(ci$method))
+  methods <- stats::setNames(as.character(ci$method[idx]), rows$parameter)
+  methods_used <- unique(methods)
   method_used <- if (length(methods_used) == 1L) methods_used else "mixed"
   out <- list(
     summary = summ,
     draws = NULL,
     meta = list(params = qsel, mode = target_surv, method = method_used,
-                methods = stats::setNames(as.character(ci$method), ci$parameter),
+                z_definition = "relative-midpoint thermal sensitivity",
+                methods = methods,
+                conf.status = stats::setNames(ci$conf.status[idx], rows$parameter),
                 level = level, by = if (grouped) by_name else NULL,
                 pdHess = pd_hessian,
                 tref = fit$tref, t_ref = meta$t_ref %||% fit$tref,
@@ -330,7 +339,8 @@ tls_flatten_tdt_draws <- function(et, qsel, lethal) {
 #'   upper, plus grouping columns. Draw output contains grouping columns,
 #'   .draw, value, quantity, and .valid when bounded inversions were requested.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' std <- standardize_data(d, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes")
 #' fit <- fit_4pl(std, family = "binomial", method = "bootstrap", quiet = TRUE)
@@ -369,10 +379,43 @@ get_tls_est <- function(x, what = c("summary", "draws"), params = NULL) {
 
 #' @export
 print.freq_tls_summary <- function(x, ...) {
-  cat(sprintf("<tls> %s threshold; quantities: %s (%s intervals; pdHess = %s)\n",
-              x$meta$mode, paste(x$meta$params, collapse = ", "), x$meta$method,
+  params <- x$meta$params
+  threshold_params <- intersect(params, c("CTmax", "Tcrit"))
+  labels <- c(
+    if ("z" %in% params) {
+      definition <- x$meta$z_definition %||% "relative-midpoint thermal sensitivity"
+      sprintf("z (%s)", definition)
+    },
+    if (length(threshold_params)) {
+      sprintf("%s at %s threshold", paste(threshold_params, collapse = ", "),
+              x$meta$mode)
+    }
+  )
+  cat(sprintf("<tls> %s (%s intervals, pdHess = %s)\n",
+              paste(labels, collapse = ", "), x$meta$method,
               x$meta$pdHess %||% NA))
   print(x$summary)
+  methods <- x$meta$methods
+  statuses <- x$meta$conf.status
+  if (length(methods)) {
+    parameter <- names(methods)
+    status <- unname(statuses[parameter])
+    details <- data.frame(
+      parameter = parameter,
+      method = unname(methods),
+      status = status,
+      stringsAsFactors = FALSE
+    )
+    mixed <- length(unique(details$method[!is.na(details$method)])) > 1L
+    nonstandard_status <- any(
+      !is.na(details$status) &
+        !details$status %in% c("ok", "bootstrap", "fixed")
+    )
+    if (mixed || nonstandard_status) {
+      cat("Interval method and status by parameter:\n")
+      print(details, row.names = FALSE)
+    }
+  }
   invisible(x)
 }
 
@@ -387,7 +430,8 @@ print.freq_tls_summary <- function(x, ...) {
 #' @return A one-row tibble of convergence diagnostics.
 #' @seealso [fit_4pl()], [check_tls()]
 #' @examples
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
@@ -437,7 +481,8 @@ diagnose_tdt_fit <- function(object) {
 #' @return A tibble with `parameter`, `group`, `median`, `lower`, `upper`.
 #' @seealso [tls()], [tidy_parameters()]
 #' @examples
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"

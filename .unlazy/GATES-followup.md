@@ -1,14 +1,14 @@
 # Daniel package follow-up acceptance gates
 
-Baseline candidate: `549f026384cdab2039b76d6641da1f4e28e2c2df`.
+Baseline candidate: `30514849e29b005cbff0aa0ace93d384ce62daee` (the branch point used for the earlier scoped fixes is `549f026384cdab2039b76d6641da1f4e28e2c2df`).
 Branch: `codex/freqtls-020-correctness`.
 Follow-up scope is in `.unlazy/PLAN-followup.md`. Manuscript-related files stay
 outside the repository and offline.
 
-- [x] G0: Current candidate, worktree, and path lease are verified.
-  CHECK: test "$(git branch --show-current)" = "codex/freqtls-020-correctness" && test "$(git rev-parse HEAD)" = "549f026384cdab2039b76d6641da1f4e28e2c2df" && LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --list freqTLS | grep -q "codex:freqtls-020-correctness" && printf 'G0_CANDIDATE_AND_LEASE_OK\\n'
+- [x] G0: Current candidate ancestry, worktree, and scoped path lease are verified.
+  CHECK: test "$(git branch --show-current)" = "codex/freqtls-020-correctness" && git merge-base --is-ancestor 30514849e29b005cbff0aa0ace93d384ce62daee HEAD && test "$(git merge-base HEAD 549f026384cdab2039b76d6641da1f4e28e2c2df)" = "549f026384cdab2039b76d6641da1f4e28e2c2df" && LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --list freqTLS | grep -q "codex:freqtls-020-correctness" && printf 'G0_CANDIDATE_AND_LEASE_OK\\n'
   EXPECT: G0_CANDIDATE_AND_LEASE_OK
-  EVIDENCE: previous lane claim superseded on 2026-12-01 after the source-path lease transfer; the current owner and expanded path list are recorded below.
+  EVIDENCE: commit graph inspection verified that the clean main-based candidate `30514849e29b005cbff0aa0ace93d384ce62daee` is an ancestor of the implementation branch and that the earlier scoped-fix branch point is `549f026384cdab2039b76d6641da1f4e28e2c2df`. Current tip is `e315c76ddee8be9190e30123efdc4bb9bcde366e`. Re-running the CHECK printed `G0_CANDIDATE_AND_LEASE_OK` and exited 0 with the gate-only lease active. The worktree is dirty with follow-up changes. The earlier broad code/test/design lease expired; on 2026-12-02 the lane renewed a gate-only lease over `.unlazy/GATES-followup.md` for this ledger correction. A broad implementation lease must be claimed again before code or test edits. Cursor PR #66, the main worktree, and manuscript materials remain excluded.
 
 - [x] G1: Left-censored Beta keeps the uncensored density exact, matches independent log-CDF values and AD derivatives across central/tail/underflow cases, regenerates censor flags in bootstrap refits, and has malformed-input tests; multiple random intercepts have focused deterministic recovery tests.
   CHECK: Rscript -e 'devtools::test()'
@@ -29,10 +29,11 @@ outside the repository and offline.
   EXPECT: FOLLOWUP_A_2PL_TESTS_OK
   EVIDENCE: exit=0; shell=/bin/sh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; path=3eac0f0649da/37 entries; output=logLik -233.2 | df 5 | AIC 476.4 | `T_crit` assumes a lethal endpoint; for sublethal data its steeper `z` makes it implausibly low.
 
-- [x] G4: Compatibility APIs, recognized Bayesian-only arguments, `proportion_eps`, rounding, plotting, heat-injury arguments, and installed S3 dispatch match the documented decisions.
+- [x] G4: Compatibility APIs, recognized Bayesian-only arguments, `proportion_eps`, rounding, plotting, heat-injury arguments, and installed S3 dispatch match the documented decisions on the current dirty implementation snapshot.
   CHECK: Rscript -e 'testthat::test_local(filter = "followup-b", stop_on_failure = TRUE); cat("FOLLOWUP_B_API_TESTS_OK\n")' && Rscript tools/smoke_installed_s3_load_order.R "$HOME/Dropbox/Github Local/bayesTLS"
   EXPECT: INSTALLED_S3_LOAD_ORDER_SMOKE_OK
   EVIDENCE: exit=0; R 4.6.0 macOS arm64; followup-b passed 136 assertions with no failures, warnings, or skips; installed S3 dispatch passed in both load orders against local bayesTLS 1.0.0.
+  CURRENT RECHECK: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'testthat::test_local(filter = "followup-b", reporter = "summary", stop_on_failure = TRUE); cat("FOLLOWUP_B_API_TESTS_OK\\n")' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'` exited 0 at dirty HEAD `e315c76ddee8be9190e30123efdc4bb9bcde366e`. All seven Follow-up B test files completed with `══ DONE ══`; both clean-session load orders passed against bayesTLS 1.0.0. G4 covers this dirty implementation snapshot; G5 remains required on the frozen candidate.
   CURRENT DIRTY-SNAPSHOT INSTALLED SMOKE: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R "/Users/z3437171/Dropbox/Github Local/bayesTLS"` exited 0 on local R 4.6.0 macOS arm64 at HEAD `549f026384cdab2039b76d6641da1f4e28e2c2df`; both fresh-session markers appeared (`INSTALLED_LOAD_ORDER_OK: bayesTLS-first`, `INSTALLED_LOAD_ORDER_OK: freqTLS-first`) and the final `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` marker was present. It installed freqTLS 0.2.0 into a temporary library and compared against bayesTLS 1.0.0.
   FULL DIRTY-SNAPSHOT SUITE: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter = "summary")'` exited 0 with `══ DONE ══` on local macOS arm64 under R 4.6.0, based at HEAD `549f026384cdab2039b76d6641da1f4e28e2c2df`; elapsed about 2m45s. The suite covered all package test files, including follow-up A/B, duration-unit, Hessian, and grouped-random-intercept regressions. Tracked-diff SHA-256 and untracked-file SHA-256 matched before and after the run (`f5146b53cd22c30d36206a677678419f6a423a4fc87bffe4a3208ed12ed77672`; `1662366e891f7645af444b9444e5cd1ea19aed8ddbc081e5df421bfc53d618aa`; 29 untracked files), so the tested dirty snapshot remained unchanged. This does not close G4/G5: the exact frozen candidate still needs installed-package, source-build, and `R CMD check` evidence.
   ADDITIONAL CHECK: `Rscript -e 'devtools::test(filter = "heat-injury", reporter = "summary")'`
@@ -44,14 +45,14 @@ outside the repository and offline.
   STATIC PKGDOWN CHECK: `Rscript -e 'pkgdown::check_pkgdown()'`
   STATIC PKGDOWN EVIDENCE: exit=0; `No problems found.` Pandoc emitted the existing deprecated `--katex` notices. This check does not replace the rebuilt-site and all-page accessibility audit below.
 
-- [x] G5: The current implementation passes a full source-package check.
+- [ ] G5: The current implementation passes a full source-package check.
   CHECK: Rscript -e 'devtools::check()'
   EXPECT: Status: OK
   EVIDENCE: Frozen package source commit `1d5b9f5570f8a251cca4a5c551756368be6b9436` passed the full package tests and source check. The exact source archive `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/freqTLS_0.2.0.tar.gz` (SHA-256 `20e169eafd4ffd5eac841e79323acae1e1698214bea82ca6d4542ae729388bfb`) passed `R CMD check --as-cran --no-manual`: `Status: OK`, 0 errors, warnings, or notes. Testthat reported 1,583 passes and 15 skips within the archived check. Saved check log: `/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/final-1d5b9f/R-CMD-check.log`.
   HISTORICAL PRIOR-CANDIDATE EVIDENCE: exit=0; shell=/bin/zsh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; R=4.6.0 macOS arm64; elapsed=4m49.5s; output=0 errors, 0 warnings, 0 notes. Superseded by the exact `1d5b9f` source and archive checks recorded below.
   CURRENT DIRTY-SNAPSHOT EVIDENCE: `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::check(document = FALSE)'` exited 0 on R 4.6.0, macOS arm64, at HEAD `549f026384cdab2039b76d6641da1f4e28e2c2df`; elapsed 4m48.7s; result `0 errors | 0 warnings | 0 notes`. Package build, installation, examples, full test suite, and vignette rebuild passed. Tracked-diff and untracked-file hashes matched before and after (`f5146b53cd22c30d36206a677678419f6a423a4fc87bffe4a3208ed12ed77672`; `6f013f1eaafb950f3e6e78e7e839f0a1cc729de0a487636b2b005f6ae1db09fb`; 29 untracked files). This remains dirty-snapshot evidence; rerun the standard exact-candidate check after the remaining inference changes and freeze.
 
-- [x] G6: The deployment-safe pkgdown build passes a complete HTML, local-link, fragment, image-alt, title, internal-page, and discovery-index check.
+- [ ] G6: The deployment-safe pkgdown build passes a complete HTML, local-link, fragment, image-alt, title, internal-page, and discovery-index check on the current candidate.
   CHECK: Rscript -e 'pkgdown::check_pkgdown()' && Rscript tools/build-site.R && python3 tools/check-generated-site.py
   EXPECT: PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK
   EVIDENCE: For package source commit `3a8088f986f34afab6af66518d0d120935dd9d3c`, `pkgdown::check_pkgdown()` reported no problems; the regenerated site contains 104 HTML pages and 107 images and passed `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`; 104/104 pages captured with zero visual failures; the bounded stale-wording search returned no matches. The only later source change through `1d5b9f5570f8a251cca4a5c551756368be6b9436` corrects a test fixture; package and documentation sources are unchanged, so the site evidence remains valid for that candidate. Exact build logs are in the private final-3a8088f evidence directory.
@@ -399,7 +400,7 @@ configuration evidence only; it does not establish candidate CI results or
 authorize a deploy. Local clean-site and page checks are recorded under G6;
 frozen-candidate package and installed checks remain open under G4.
 
-### Independent inference review findings awaiting integration
+### Initial independent inference review findings (historical; superseded below)
 
 Fisher's bounded review does not sign off on the current dirty snapshot. The
 following reported defects are in paths owned by the live
@@ -668,3 +669,675 @@ with zero errors, warnings, or notes. The fresh-process bayesTLS/freqTLS
 load-order smoke passed in both orders. Full output is in the private local
 check log recorded by `.unlazy/GATES.md`. These are current working-tree checks;
 they do not close G4 until one clean final candidate SHA is frozen.
+
+### Later implementation snapshot, 2026-12-02
+
+The contrast-profile refit, within-group threshold diagnostics, irregular
+profile statuses/plot captions, absolute-extraction `z` labeling, and random-
+effect guidance were updated after the earlier full-check snapshot. Focused
+checks passed for `group`, `grouped-diagnostics`, `profile`, `extract-tdt`,
+`censored-beta`, `random-effects`, and `multiple-ctmax-random-intercepts`.
+Exact commands and results are recorded in `.unlazy/GATES.md` under
+“Current inference repairs”. These later source changes reopen G5/G6; run
+complete tests, package check, and site verification only after implementation
+and documentation integration are finished.
+
+The approved DRAC campaign remains owned by its existing lane and was not
+restarted. At 2026-12-02 02:00 UTC, parent job `846332` was RUNNING at 11:35:30;
+the eight dependent continuations remained PENDING. The private output had
+reached group count 8, replicate 58/220, with the latest two fits both
+`fitted=TRUE` and `pdHess=TRUE`. This is an intermediate count, not coverage
+evidence or G7 completion.
+
+### Latest follow-up validation, 2026-12-02 03:17 UTC
+
+The invalid-center profile regression exposed a second defect: the general
+non-closing-profile fallback tried bootstrap after the profile center failed,
+and the Confidence Eye relabeled the diagnostic as an open interval. The new
+red assertions reproduced both failures; after the fixes,
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter="profile", reporter="summary", stop_on_failure=TRUE)'`
+passed. The full test suite also passed on this dirty snapshot; the only warning
+is deliberately produced by the non-zero-center test fixture. `devtools::check()`
+ended `Status: OK` with zero errors, warnings, or notes. Documentation
+regeneration, pkgdown checks, the 104-page site build, link/accessibility
+validation, and all 104 screenshot hash checks passed. All four contact sheets
+and the changed Confidence Eye, profile, and extract-TDT pages were inspected;
+the styled 404 image was inspected as well. The Python capture rerun is
+currently unavailable because this shell's Python does not have `playwright`;
+existing current-build screenshots and hashes remain available locally.
+
+G4 remains open because no final candidate SHA is frozen. G7 remains open:
+the live parent job `846332` was verified RUNNING at 12:45:36 elapsed, with
+dependent jobs `846345`–`846348` PENDING. Output had reached group count 8,
+replicate 85/220, and the latest fit reported `fitted=TRUE` and `pdHess=TRUE`.
+Do not count this progress as interval coverage evidence. G8 remains deferred
+until package implementation is complete; no manuscript or supplement files
+were opened.
+
+The fresh-process installed S3 load-order smoke was rerun on the same dirty
+snapshot:
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`.
+It exited 0, installed freqTLS 0.2.0 into a temporary library, and printed
+`INSTALLED_LOAD_ORDER_OK: bayesTLS-first`,
+`INSTALLED_LOAD_ORDER_OK: freqTLS-first`, and
+`INSTALLED_S3_LOAD_ORDER_SMOKE_OK`. This still does not close G4 until the
+final implementation is frozen and all candidate checks are rerun together.
+
+### Grouped censoring diagnostic, 2026-12-02
+
+A test-first regression exposed that an all-left-censored fitted group received
+no diagnostic when other groups had exact responses. The red run of
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'testthat::test_local(filter = "grouped-diagnostics", reporter = "summary", stop_on_failure = TRUE)'`
+failed because `all_left_censored_group` was absent. `check_tls_data()` now
+reports the affected group names; the recovery guide and known-limitations
+entry describe the warning. The regression was tightened to assert the warning
+text and avoid unrelated duration warnings. The green command
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::document(); testthat::test_local(filter = "grouped-diagnostics|followup-a-censored-beta", reporter = "summary", stop_on_failure = TRUE)'`
+exited 0 and ended `══ DONE ══`. The full suite, source check, pkgdown rebuild,
+and changed-page visual review must now be rerun on the updated snapshot.
+
+## Final dirty-snapshot validation, 2026-12-02 04:36 UTC
+
+Host and source: local Apple Silicon Mac, macOS Tahoe 26.7.3; branch
+`codex/freqtls-020-correctness`; HEAD
+`e315c76ddee8be9190e30123efdc4bb9bcde366e`. The worktree is dirty, so this is
+not exact-candidate closure.
+
+The exact combined command was
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SNAPSHOT_CHECK_OK\\n")'`.
+It exited 0. The full test suite ended `══ DONE ══` with one intentional
+invalid-profile-center warning. `R CMD check --as-cran --no-manual` completed
+with `Status: OK`, zero errors, warnings, or notes, and the wrapper printed
+`CURRENT_DIRTY_SNAPSHOT_CHECK_OK`. The complete output is in
+`/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/current-full-test-check.log`.
+
+`pkgdown::check_pkgdown()` reported `No problems found`. The site build and
+`tools/check-generated-site.py` passed with 104 HTML pages, 107 images, and
+`PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. An isolated temporary Playwright install
+was used for the fresh all-page capture; it reported
+`SITE_VISUAL_CAPTURE_OK pages=104 failures=0`. Manifest verification found 104
+rows and zero hash mismatches. The changed `check_tls` reference page was
+visually inspected after the example was corrected to use a matching 60-minute
+simulation and fit reference. The installed S3 load-order smoke passed in both
+orders and printed `INSTALLED_S3_LOAD_ORDER_SMOKE_OK`.
+
+G4/G5/G6 stay open until the full follow-up changes are integrated and
+rechecked against a frozen exact candidate. G7 coverage remains in progress,
+not passed. At 04:36 UTC, DRAC job `846332` was RUNNING at 14:06:04 elapsed and
+logged group 8 replicate 117/220; that is 557/1,100 datasets, with latest
+fits converged and positive-definite. The dependent jobs were PENDING. No
+coverage summary or Fisher sign-off exists yet. G8 paper review is deferred;
+manuscript files have not been opened. G9 packet is incomplete.
+### Dirty-snapshot recheck after mortality vignette correction, 2026-12-02
+
+The full tests and source check were repeated after the current case-study pages
+stopped claiming that a parametric bootstrap failed without a recorded run.
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SNAPSHOT_CHECK_OK\n")'` exited 0; testthat reached `══ DONE ══`, and `R CMD check --as-cran --no-manual` ended `Status: OK` with zero errors, warnings, or notes. Log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/current-full-test-check-after-mortality-docs.log`.
+
+The deployment-safe full site build, `pkgdown::check_pkgdown()`, generated-page/accessibility audit, and
+104-page visual capture passed. The installed-package S3 load-order smoke also
+passed in both orders. The candidate remains dirty and G4/G5 are open. The
+latest live DRAC observation was job `846332` RUNNING at 15:05:45 elapsed;
+140/220 eight-group datasets had completed, corresponding to 580/1,100 across
+the first three strata. Four dependent jobs remained pending. G7 has no final
+coverage result or Fisher sign-off. G8 stays deferred until package work is
+complete. Private manuscript materials have not been opened or uploaded.
+
+### Final visual and documentation sweep, 2026-12-02 06:25 UTC
+
+The `predict()` reference's display-math rendering was corrected to readable R
+notation. The getting-started article now names the supported random-effect
+coordinates and explicitly says `up` does not support random intercepts. The
+known-limitations Snow-gum summary now matches the component ledger: its
+separate CC BY-NC package-use authorization permits the recorded package
+distribution with notice, but does not authorize commercial redistribution or
+adaptations.
+
+After these edits, `devtools::document()` and `pkgdown::check_pkgdown()` passed;
+the latter printed `No problems found.` The deployment-safe site build and
+generated-site audit passed with 104 pages, 107 images, and
+`PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. An offline Playwright/Chrome full-page
+capture reported `SITE_VISUAL_CAPTURE_OK pages=104 failures=0`, and independent
+SHA verification found 104 manifest rows with zero mismatches. The revised
+getting-started article and `predict()` reference were inspected. The full
+test/source check also passed after the equation correction; logs are recorded
+in `.unlazy/GATES.md` and the phase report.
+
+At 06:25 UTC, DRAC job `846332` was RUNNING at 15:54:28 elapsed with group 8
+replicate 159/220 (599/1,100 cumulative). Jobs `846345`-`846348` remained
+pending. These are fit progress counters only. G7 remains open until the
+coverage output is complete, validated, and independently reviewed. The source
+tree is still dirty, so G4/G5 remain open. Private manuscript review is still
+deferred.
+
+## Historical profile-coverage interpretation correction, 2026-12-02
+
+Read `data-raw/coverage-study.R` and `inst/extdata/coverage_results.rds` before
+editing the profile-likelihood vignette. The legacy generator requested
+`method = "profile"` with default fallback enabled, and did not retain each
+returned method or status. The cached summary has `raw = NULL`, no package source
+SHA, and reports 200 converged datasets per family. It therefore cannot support
+a pure-profile or current-candidate calibration statement.
+
+The vignette now labels the June 2026 values as historical routed-interval
+coverage, gives the observed estimates without calling them pure profile
+coverage, and requires a source-pinned run with returned methods and statuses
+for future method-specific claims. The maintainer runner now records interval
+method/status, availability, source commit/dirty state, and R/TMB versions in
+future outputs, while preserving the aggregate summary for compatibility. No
+coverage simulation was launched and the installed cache was not changed.
+
+- **Render command:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::load_all(".", quiet=TRUE); rmarkdown::render("vignettes/profile-likelihood.Rmd", output_file="/tmp/freqtls-profile-likelihood-check.html", quiet=TRUE); cat("PROFILE_VIGNETTE_RENDER_OK\\n")'`
+- **Render result:** exit=0; R 4.6.0 macOS arm64; only the pre-existing deprecated `--mathjax` option warning appeared. Rendered HTML contains the historical-coverage caption and source-pinned-run guidance; stale “every profile closed” and “profile intervals are well calibrated” claims are absent.
+- **Script check command:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'exprs <- parse("data-raw/coverage-study.R"); env <- new.env(parent = globalenv()); wanted <- c("covers", "width", "ci_field", "by_method"); for (e in exprs) if (is.call(e) && identical(e[[1]], as.name("<-")) && as.character(e[[2]]) %in% wanted) eval(e, env); stopifnot(identical(env$covers(data.frame(conf.low = 35, conf.high = 37), 36), TRUE), is.na(env$covers(NULL, 36)), identical(env$ci_field(data.frame(method = "wald", conf.status = "ok"), "method", "unavailable"), "wald")); x <- data.frame(ctmax_method = c("profile", "wald"), ctmax_status = c("ok", "ok"), ctmax_cov = c(TRUE, FALSE), ctmax_low = c(35, 35), ctmax_high = c(37, 37), ctmax_width = c(2, 2)); z <- env$by_method(x, "binomial", "ctmax"); stopifnot(nrow(z) == 2L, setequal(z$method, c("profile", "wald")), all(z$n_available == 1L)); cat("COVERAGE_SCRIPT_HELPERS_OK\\n")' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'invisible(parse("data-raw/coverage-study.R")); cat("COVERAGE_SCRIPT_PARSE_OK\\n")' && git diff --check`
+- **Script check result:** exit=0; both markers printed; helper fixtures separated profile and Wald coverage and excluded unavailable intervals; `git diff --check` was clean. This is script-logic evidence only, not a rerun of the 400-fit study or a candidate calibration result.
+
+G4/G5 remain open. The source tree is still dirty and the cache remains historical; no candidate was frozen, no paper file was opened, and no external release or communication occurred.
+
+### Dirty-snapshot source check after coverage documentation and dependency fixes, 2026-12-02
+
+The first full check after correcting the historical coverage interpretation found one undeclared test dependency (`withr`) and one missing namespace import (`stats::contrasts<-`). `withr::local_options()` is used by the global-contrast regression. Added `withr` to `Suggests`, declared `contrasts<-` through roxygen, regenerated `NAMESPACE` and Rd files, and reran the focused group tests (41 passed, no failures or warnings).
+
+The updated full command was `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SNAPSHOT_CHECK_OK\\n")'`. It exited 0; the full test suite passed, `R CMD check --as-cran --no-manual` reported `Status: OK`, and the wrapper printed `CURRENT_DIRTY_SNAPSHOT_CHECK_OK`. The final log is `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/current-full-check-after-r-cmd-fixes.log`. This is a passing dirty-snapshot check, not G5 exact-frozen-candidate evidence.
+
+### Full suite and site recheck after targeted CRAN-check fixes, 2026-12-02 07:43 UTC
+
+The check warning and note were resolved: `DESCRIPTION` now declares the test-only `withr` dependency, and the package namespace imports `stats::contrasts<-`. `devtools::document()` regenerated the namespace and help files; the focused group regression passed 41 assertions. The subsequent full dirty-snapshot command exited 0, all test files reached `══ DONE ══`, and `R CMD check --as-cran --no-manual` reported `Status: OK` with no errors, warnings, or notes. The direct test run printed two expected invalid-profile-center warnings from `test-profile.R`; those tests verify that no interval is reported when the profile refit does not reproduce the fitted likelihood. Log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/current-full-check-after-r-cmd-fixes.log`.
+
+Visual review during the first updated capture caught a clipped five-column profile-calibration table. The vignette now selects five compact summary columns and labels the cached status field as a non-ok fraction for the June cache, because its old calculation counts every status other than `ok`, including fallback intervals. The updated maintainer script separately counts only explicit open-endpoint statuses and records that definition in summary schema 2. The rendered table fits the article column. After correction, `pkgdown::check_pkgdown()` reported `No problems found`; the safe site build and `python3 tools/check-generated-site.py` passed with 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. Offline Chrome capture returned `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`; the refreshed 104-row manifest had zero SHA mismatches. The full profile-likelihood article screenshot was inspected after the correction at `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/fullpage/articles_profile-likelihood.png`.
+
+The exact outputs are dirty-snapshot evidence only: the worktree remains uncommitted, so G4/G5/G6 are not closed. No coverage campaign was rerun, no manuscript or supplement file was opened, and no public upload, push, tag, CRAN submission, GitHub message, or collaborator contact occurred.
+
+### G7 live DRAC recheck, 2026-12-02 07:44 UTC
+
+Using the existing DRAC ControlMaster, `ssh -o BatchMode=yes drac 'squeue -j 846332,846345,846346,846347,846348 -o "%i %T %M %R"; tail -n 5 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846332.out'` exited 0. Job `846332` was RUNNING at 17:13:33; the stdout tail reached group 8, replicate 190/220, with `fitted=TRUE` and `pdHess=TRUE`. The five group counts are ordered 3, 5, 8, 14, 30, so this is 630/1,100 completed datasets; jobs `846345`-`846348` were PENDING on dependency. No final result exists.
+
+The study remains pinned to launch package SHA `30514849e29b005cbff0aa0ace93d384ce62daee`. Current dirty `R/confint.R` and `R/profile.R` changes postdate that launch. Therefore this study can support its launch source only; after it completes, compare its covered behavior with the final source and rerun any affected cells before treating it as final-candidate evidence. Do not restart or duplicate the running chain. G7 remains open.
+
+### Installed-package S3 load-order smoke after namespace change, 2026-12-02 07:45 UTC
+
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'` exited 0. The script installed the current dirty source in a temporary library and passed both `bayesTLS`-first and `freqTLS`-first orders, ending with `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` against bayesTLS 1.0.0. This validates the registered method dispatch on the current tree; it does not close exact-candidate G4.
+
+### Latest site artifact and active coverage recheck, 2026-12-02 08:01 UTC
+
+The post-status-label site artifact was checked against its own screenshot naming convention. The exact verifier recomputed SHA-256 for each PNG named from the manifest's `source` page and checked every row status; it found 104 rows, no missing PNGs, no hash mismatches, and no failed captures, then printed `FINAL_SITE_SCREENSHOTS_HASH_OK`. This confirms artifact integrity for the latest dirty-site capture; the preceding `pkgdown::check_pkgdown()`, deployment-safe build, and generated-site link/accessibility checks are recorded above. The checksum verification was run in a shell with Python 3.13. Site and package checks remain dirty-snapshot evidence, so G4/G5/G6 stay open for the eventual frozen candidate.
+
+At 08:01 UTC, the existing DRAC job `846332` was RUNNING at 17:30:42 elapsed. Its latest three records reached group 8, replicate 197/220, all with `fitted=TRUE` and `pdHess=TRUE`; the two earlier strata (3 and 5 groups) plus these 197 datasets give 637/1,100 completed fits. Dependent jobs `846345`-`846348` remain PENDING. The campaign is still pinned to launch SHA `30514849e29b005cbff0aa0ace93d384ce62daee`; it does not validate later dirty profile/confint edits. Do not restart or duplicate it. G7 remains open.
+
+### Profile warning and rendered-site recheck, 2026-12-02
+
+Pat's read-only user audit identified an adversarial comparison in the profile
+tutorial. The wording now says that freqTLS reports when the likelihood does
+not identify a parameter and that Bayesian estimates and intervals are
+conditional on the specified prior and model. Fisher and Rose independently
+confirmed that profile-warning item 10 had been described too narrowly: the
+code does not detect a boundary MLE; it warns when a profile refit achieves a
+better likelihood than the reported estimate, marks `optimizer_mismatch`, and
+notes that a boundary/non-interior solution is one possible explanation. The
+R comment, design inventory, and test assertions now describe that exact
+behavior. Fisher confirmed the corrected contract. Profile-t calibration
+evidence remains a separate open decision pending G7; no interval route or
+default was changed.
+
+- **Full dirty-snapshot command after the Bayesian wording edit:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SNAPSHOT_CHECK_OK\n")'`
+- **Full check result:** exit=0; complete test suite reached `══ DONE ══`; `R CMD check --as-cran --no-manual` reported `Status: OK`; zero errors, warnings, or notes; final marker `CURRENT_DIRTY_SNAPSHOT_CHECK_OK`. Log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/full-test-check-after-neutral-bayes-wording.log`. The subsequent profile comment, design wording, and two test assertions received a focused profile-test rerun, so this full check is not final-candidate evidence.
+- **Focused profile regression command:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'testthat::test_local(filter="profile", reporter="summary", stop_on_failure=TRUE); cat("PROFILE_WARNING_CONTRACT_OK\n")' && git diff --check`
+- **Focused result:** exit=0; `══ DONE ══` and `PROFILE_WARNING_CONTRACT_OK`; the two warnings were expected invalid-center fixtures confirming no interval is reported when the profile refit does not reproduce the fitted likelihood.
+- **Rendered-site command:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown()' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/build-site.R . && python3 tools/check-generated-site.py`. Exit=0; pkgdown reported no problems; generated-site check reported 104 HTML pages, 107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. The builder emitted only the existing Pandoc `--katex`/`--mathjax` deprecation notices. The generated-site result log is `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/generated-site-check-after-profile-contract.log`; the separate `pkgdown::check_pkgdown()` log is `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/pkgdown-check-after-profile-contract.log` and ends with `No problems found.`
+- **Full-page visual command:** `cd /tmp && python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/capture-site-pages.py`. Exit=0; `SITE_VISUAL_CAPTURE_OK pages=104 failures=0 min_height=1092 max_height=16425`.
+- **Screenshot integrity command:** `python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/verify-screenshot-manifest.py /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/fullpage/manifest.tsv`. Output: `rows=104 missing=0 mismatch=0 failed=0` and `SITE_SCREENSHOT_MANIFEST_OK`. I inspected the updated `articles_profile-likelihood.png`; the neutral comparison, historical coverage explanation, and table fit the page. A targeted rendered-site search found none of the former Bayesian wording, the inaccurate boundary-MLE claim, or stale duration/function-map phrases.
+
+The full suite/source check above and the focused regression/site checks apply to the current dirty tree, not a frozen source archive. G4/G5/G6 remain open until the complete exact-candidate gates are rerun. No paper materials were opened or uploaded and no external communication occurred.
+
+At 08:24 UTC, the existing DRAC job `846332` remained RUNNING at 17:53:23 elapsed and had reached group 8, replicate 206/220 (646/1,100 fits cumulatively); all three latest fits converged with positive-definite Hessians. Jobs `846345`-`846348` remained pending on dependency. G7 remains open and the campaign must not be restarted or duplicated.
+
+### Ownership lease renewal, 2026-12-02 08:25 UTC
+
+`env CODEX_ACTION=continue /Users/z3437171/shinichi-brain/tools/lane_preflight.sh .` confirmed branch `codex/freqtls-020-correctness`, Cursor PR #66 as a separate lane, and two other live worktrees. The expired local lease was renewed with `LANE_ID=codex:freqtls-020-correctness /Users/z3437171/shinichi-brain/tools/lane_lease.sh --claim freqTLS --paths 'R/,src/,tests/,man/,vignettes/,DESCRIPTION,NAMESPACE,NEWS.md,ROADMAP.md,SPEC.md,README.Rmd,_pkgdown.yml,data-raw/coverage-study.R,docs/design/,docs/dev-log/known-limitations.md,.unlazy/' --ttl 8 --note 'Continue Daniel Ecology Letters freqTLS 0.2.0 implementation and local verification; PR #66, check-log overlap, and manuscript materials excluded'`. A follow-up `lane_lease.sh --list freqTLS` exited 0 and showed `codex:freqtls-020-correctness` as live with exactly those paths. No other lane was edited.
+
+### Full current-snapshot suite after warning correction, 2026-12-02 08:33 UTC
+
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); cat("CURRENT_DIRTY_FULL_SUITE_OK\n")'` exited 0 on local R 4.6.0/macOS arm64. Testthat reached `══ DONE ══` and printed `CURRENT_DIRTY_FULL_SUITE_OK`. The only warnings were the two intentional invalid-profile-center fixtures, which assert that a profile refit that fails to reproduce the fitted likelihood yields no confidence interval. Log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/full-test-after-profile-contract.log`. This full suite postdates the warning comment, design description, and regression assertion edits; G5 still requires a source check on the final exact candidate.
+
+### Full dirty-snapshot source check after profile-warning correction, 2026-12-02 08:42 UTC
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SOURCE_CHECK_OK\n")'`
+
+**EXPECT:** `CURRENT_DIRTY_SOURCE_CHECK_OK` and `Status: OK` with zero errors, warnings, and notes.
+
+**EVIDENCE:** exit=0 on R 4.6.0/macOS arm64; package installation, code checks, examples, installed test suite, and rebuilt vignettes passed. The output ended with `Status: OK` and `CURRENT_DIRTY_SOURCE_CHECK_OK`. Log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/source-check-after-profile-contract.log`. This includes the profile-warning comment, design correction, test assertions, and neutral profile-vignette wording, but remains dirty-snapshot evidence; G5 still requires the exact frozen-candidate archive/check.
+
+### G7 checkpoint provenance and partial-status audit, 2026-12-02 08:42 UTC
+
+This supersedes the earlier G7 audit note that said the current campaign runner omitted loaded-package provenance. The live checkpoint itself records the required runtime fields: `candidate_base_sha=30514849e29b005cbff0aa0ace93d384ce62daee`, `candidate_worktree_dirty=FALSE`, package source SHA-256 `5a58bbccd46b7af84cd6575382cc885cc2abd96e65f7472f757777ea9d7ff8db`, loaded package path `/scratch/s/snakagaw/freqtls-coverage-3051484/source`, loaded DLL SHA-256 `a19a2963feeb4ec31305f120590b47f27a77c715886f5c07600b8635bfd12c27`, TMB `1.9.18`, runtime identity SHA-256 `f75c8bee82bc06a58d077b218435234c35e2fd2f3267e65ede1336935ccd7aee`, runner SHA-256 `da798b9a5a38d3c07561208ee2d629dbd79a29fe67f4b982f783f97268c77b22`, helper SHA-256 `e18262e9e500a56a61768bdf4e90b3d92e637b1760964a3a450b5dad6f938a7a`, `nsim=220`, `nboot=199`, and `npoints=20`.
+
+The exact remote audit loaded `StdEnv/2023 gcc/12.3 r-bundle-bioconductor/3.21` and read `/scratch/s/snakagaw/freqtls-coverage-3051484/full-results.rds.checkpoint.rds` with R. At the captured checkpoint, 3,270 interval rows represented 654 datasets: 3, 5, and 8 groups had 220, 220, and 214 datasets respectively. The returned-method/status table contained 654 profile `ok` rows, 1,308 bootstrap rows, 1,307 Wald `ok` rows, and one Wald `unavailable` row. It contained zero `invalid_center` results and zero requested/returned method mismatches. Raw stdout tail reported group 8 replicate 214/220 with `fitted=TRUE` and `pdHess=TRUE` for each latest fit. Full output: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/drac-checkpoint-audit-2026-12-02-0842.log`.
+
+This confirms that the run is provenance-pinned to its clean launch candidate, not that it matches the later dirty candidate. The zero `invalid_center` count is not informative because the launch code had no such status. The zero fallback count is structurally expected because the runner requests `fallback=FALSE`; neither count establishes that the later `confint()` invalid-center routing leaves all campaign rows unchanged. Fit diagnostics and the four non-profile rows per dataset (CTmax Wald/bootstrap and sigma_CTmax Wald/bootstrap) may be retained as launch-provenance, method-specific supporting evidence because their fit, Wald, bootstrap, TMB, and runner paths are unchanged. They do not satisfy exact-candidate G7. Profile CTmax rows still require current-path reconciliation across the requested datasets, or a documented per-method provenance verifier. Do not restart or duplicate the active chain. G7 remains open pending validation of all 1,100 datasets × 5 rows, result-verifier success, and Fisher's statistical review.
+
+### G7 launch/current profile-endpoint parity, 2026-12-02
+
+To assess the known endpoint-bracketing change while the full baseline study runs, I applied the same saved script, `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/profile-parity-one-dataset.R`, in the clean launch worktree at `30514849e29b005cbff0aa0ace93d384ce62daee` and the current dirty worktree at `e315c76ddee8be9190e30123efdc4bb9bcde366e`. The deterministic 8-group data use the study's `n_groups=8`, `replicate=1` seed `718001`, and profile `CTmax` with `fallback=FALSE`, `npoints=20`.
+
+**CHECK:** in the launch worktree, run `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/profile-parity-one-dataset.R /tmp/freqtls-profile-parity-launch.rds`; in the current worktree, use the same command with `/tmp/freqtls-profile-parity-current.rds`. Then run `Rscript /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/compare-profile-parity.R`.
+
+**EXPECT:** matching seed, CTmax estimate, profile status, method, convergence code, and `pdHess`; endpoint differences below `1e-10`.
+
+**EVIDENCE:** exit=0; launch and current estimates were both `36.14487944046397`; `conf.status=ok`, method `profile`, fit code 0, and `pdHess=TRUE` in both. The maximum endpoint difference was `1.59e-12`. A preliminary exact floating-point comparison was too strict and failed on that 1e-12 difference; the documented `1e-10` numerical check passed. Logs and RDS outputs are local in the evidence directory and `/tmp`. This is a single deterministic parity check for one regular profile case only; it does not establish current-source profile coverage, invalid-center behavior, campaign failure/status rates, or a replacement for G7's 5,500-row run and review.
+
+### G7 live checkpoint failure-count reconciliation, 2026-12-02 08:52 UTC
+
+A read-only checkpoint summary found 657 completed datasets (3,285 interval rows): zero fit failures, zero non-positive-definite Hessians, one unavailable interval, zero method fallbacks, and zero failed bootstrap refits. The rows by group count were 3 groups=220 datasets, 5 groups=220, and 8 groups=217; no rows exist yet for 14 or 30 groups. Log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/drac-partial-failure-counts-2026-12-02.log`. This is partial progress only, not a coverage result or G7 pass.
+
+### Current pkgdown top-fold review, 2026-12-02 09:00 UTC
+
+The latest generated site snapshot was reviewed visually from all five current contact sheets (`contact-current-00.jpg` through `contact-current-04.jpg`), covering the top fold of all 104 HTML pages. The 404 page is the expected not-found template. No broken headers, clipping, overlap, or visibly malformed page layout was found. The updated full-page profile-likelihood page was also inspected separately; its table and revised warning explanation are legible. This is visual evidence for the dirty generated snapshot only; it does not close frozen-candidate G6. Screenshot manifest validation remains 104 rows, zero missing files, zero hash mismatches, zero failures.
+
+### G7 live DRAC recheck, 2026-12-02 09:02 UTC
+
+Using the existing Tamia ControlMaster, the read-only command `ssh -S /Users/z3437171/.ssh/cm-snakagaw@tamia.alliancecan.ca:22 -o BatchMode=yes tamia 'squeue -j 846332,846345,846346,846347,846348 -o "%i %T %M %R"; tail -n 8 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846332.out'` exited 0. Job `846332` is RUNNING at 18:30:50; `846345`–`846348` remain pending on dependency. The output shows all 220 fits in the 8-group stratum completed with `fitted=TRUE` and `pdHess=TRUE`, bringing fit progress to 660/1,100 datasets across the 3-, 5-, and 8-group strata. This tail is not the final checkpoint-row verifier. No 14- or 30-group output is present yet. Preserve launch provenance; G7 remains open, and the active chain must not be restarted or duplicated.
+
+### Independent Rose re-review, 2026-12-02 09:05 UTC
+
+Rose re-reviewed the corrected profile-warning contract read-only. She confirmed that the implementation, regression assertions, design inventory, after-task note, and rendered profile article agree: the code reports a better likelihood at a refit and uses `optimizer_mismatch`; boundary/non-interior optimum and optimizer mismatch are possible explanations, not a direct boundary-MLE detector. The rendered article contains only qualified boundary caveats. No stale direct-detection statement remains in this scope. Rose's review applies to the dirty snapshot and is not frozen-candidate sign-off.
+
+### Full-page band review of all rendered pages, 2026-12-02
+
+To check content below the fold across the entire site, I generated 13 offline contact sheets from the 104-page full-page capture manifest. The 312 panels sample the top, middle, and bottom of every rendered page (short pages contribute their distinct available bands). I reviewed all sheets. No clipping, overlapping content, broken figures, or malformed layout was visible; the 404 page is the expected not-found capture. This supplements the top-fold pass and per-page screenshot/hash checks. It is a visual-layout review, not a line-by-line scientific-content audit, and applies to the dirty snapshot only.
+
+**CHECK:** `/usr/bin/python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/make-full-page-band-sheets.py`
+
+**EXPECT:** `FULL_PAGE_BAND_SHEETS_OK pages=104 panels=312 sheets=13`
+
+**EVIDENCE:** exit=0; all 13 offline sheets were reviewed. Generator and sheets are private under `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/` (`make-full-page-band-sheets.py`, `page-bands-00.jpg`–`page-bands-12.jpg`).
+
+### G7 live DRAC progress, 2026-12-02 09:47 UTC
+
+A follow-up read-only poll of the existing chain showed job `846332` RUNNING at 19:14 elapsed and `846345`–`846348` PENDING on dependency. Its latest output reached the 14-group stratum, replicate 10/220, after completing the 3-, 5-, and 8-group strata. This is 670/1,100 fits with observed `fitted=TRUE` and `pdHess=TRUE`; it is not a verified interval-row total or coverage result. The study remains pinned to its clean launch SHA, and G7 remains open.
+
+### Recheck of prior inference findings on the current dirty source, 2026-12-02 10:09 UTC
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'testthat::test_local(filter = "followup-a-2pl|followup-a-absolute-thresholds", reporter = "summary", stop_on_failure = TRUE); cat("OPEN_INVERSION_AND_FIXED_ASYMPTOTE_REGRESSIONS_OK\\n")'`
+
+**EXPECT:** `OPEN_INVERSION_AND_FIXED_ASYMPTOTE_REGRESSIONS_OK`
+
+**EVIDENCE:** exit=0 on local macOS arm64, R 4.6.0; both files reached `══ DONE ══` and the success marker printed. The test suite exercises the valid fixed `.61/.84` pair and requires percentile limits to be withheld when only 3 of the requested absolute-threshold inversions are usable; it also checks inversion counts and retained draws.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgload::load_all(".", quiet = TRUE); d <- expand.grid(temp = seq(30, 42, by = 2), time = c(30, 60, 120, 240, 480)); codes <- withCallingHandlers(freqTLS:::check_tls_data(y = rep(0, nrow(d)), n = rep(1, nrow(d)), time = d$time, temp = d$temp, left_censored = rep(TRUE, nrow(d)), censor_limit = rep(0.02, nrow(d)), family_code = 2L), warning = function(w) invokeRestart("muffleWarning")); stopifnot("all_left_censored" %in% codes); cat("ALL_CENSORED_DIAGNOSTIC_CODES:", paste(codes, collapse = ","), "\\nALL_CENSORED_DIAGNOSTIC_OK\\n")'`
+
+**EXPECT:** output includes `all_left_censored` and `ALL_CENSORED_DIAGNOSTIC_OK`.
+
+**EVIDENCE:** exit=0 on local macOS arm64, R 4.6.0; codes were `all_left_censored,up_not_approached`; marker printed. These rechecks confirm the prior all-censored, fixed-asymptote, and minimum-inversion findings are fixed on the current dirty snapshot. They do not close G4 or replace exact-candidate checks and review.
+
+### G7 live DRAC progress, 2026-12-02 10:34 UTC
+
+The existing DRAC chain is still RUNNING, with dependent jobs `846345`–`846348` pending. Output has reached the 14-group stratum, replicate 20/220: 680/1,100 fits across completed 3-, 5-, and 8-group strata plus 20 of 220 at 14 groups. The most recent fit reports `fitted=TRUE` and `pdHess=TRUE`. This is a fit-progress count, not verified interval coverage; no 30-group result exists yet. G7 remains open.
+
+### G7 progress at overnight checkpoint, 2026-12-02 11:40 UTC
+
+At the latest read-only DRAC poll, parent job `846332` was RUNNING at 21:07:56; dependent jobs `846345`–`846348` remain PENDING on dependency. The 14-group stratum reached replicate 33/220, bringing fit progress to 693/1,100 across the first four strata. The last reported fit had `fitted=TRUE` and `pdHess=TRUE`. The 30-group stratum has not started; this is not a verified interval-row total or coverage result. The clean launch SHA and candidate-provenance limitations remain as documented above. Do not restart or duplicate the campaign. G7 remains open.
+
+### G7 last live poll before overnight checkpoint, 2026-12-02 11:43 UTC
+
+Parent job `846332` is RUNNING at 21:12:30. Its latest log reached the 14-group stratum, replicate 34/220, bringing fit progress to 694/1,100. The most recent fit converged with `pdHess=TRUE`; dependent continuation jobs remain pending. No result verifier has run, the 30-group stratum has not started, and G7 remains open.
+
+### Focused follow-up regression refresh and G7 live poll, 2026-12-02 12:09 UTC
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'testthat::test_local(filter = "followup-a|followup-b|censored-beta|multiple-ctmax", reporter = "summary", stop_on_failure = TRUE); cat("DAN_FOLLOWUP_REGRESSIONS_OK\n")' && git diff --check`
+
+**EXPECT:** Exit 0, `══ DONE ══`, `DAN_FOLLOWUP_REGRESSIONS_OK`, and no whitespace errors.
+
+**EVIDENCE:** Exit 0 on the active dirty worktree at `e315c76ddee8be9190e30123efdc4bb9bcde366e`; testthat completed the fixed-asymptote 2PL, group-varying absolute inversion, left-censored Beta, likelihood-stability, bayesTLS compatibility, and multiple independent CTmax random-intercept test files. The success marker printed, and `git diff --check` passed. This is focused regression evidence, not the exact frozen-candidate G4/G5 result.
+
+**G7 live CHECK:** Read-only `squeue`/`scontrol` and stdout poll of the already-running DRAC chain. At 12:09 UTC, parent `846332` remained RUNNING at 21:35 elapsed; continuation jobs `846345`–`846348` remained pending on dependency. The last stdout line reached 14 groups, replicate 39/220, bringing fit progress to 699/1,100; the latest reported fit had `fitted=TRUE` and `pdHess=TRUE`. The durable checkpoint file had not advanced past its 07:03 UTC timestamp, so this is log progress only and not a verified interval-row count. The 30-group stratum and final result verifier remain outstanding. Preserve the clean launch-candidate provenance and do not restart or duplicate the job.
+
+**G7 checkpoint CHECK:**
+
+```sh
+ssh -o BatchMode=yes -o ControlPath=/Users/z3437171/.ssh/cm-snakagaw@tamia.alliancecan.ca:22 tamia 'module load StdEnv/2023 gcc/12.3 r-bundle-bioconductor/3.21 >/dev/null 2>&1 && Rscript -e '\''x <- readRDS("/scratch/s/snakagaw/freqtls-coverage-3051484/full-results.rds.checkpoint.rds"); d <- x$replicate_results; key <- paste(d$n_groups, d$replicate, sep = ":"); cat("DATASETS:", length(unique(key)), "ROWS:", nrow(d), "\\n"); cat("ROWS_PER_DATASET_ALL_FIVE:", all(table(key) == 5L), "\\n"); print(table(d$n_groups)); cat("REQUESTED_METHODS:\\n"); print(table(d$target, d$method_requested)); cat("RETURNED_STATUS:\\n"); print(table(d$method_returned, d$conf_status, useNA = "ifany")); cat("FIT_STATUS:\\n"); print(table(d$fit_converged, d$pd_hess, useNA = "ifany")); cat("FAILED_BOOTSTRAPS:", sum(d$n_boot_failed, na.rm = TRUE), "\\n"); cat("RUNTIME:", x$meta$runtime_identity_sha256, "TMB:", x$meta$tmb_version, "UPDATED:", format(x$meta$updated), "\\n")'\'''
+```
+
+Summarize `replicate_results` by dataset, target, requested method, returned method/status, convergence/Hessian state, and failed bootstrap count.
+
+**EXPECT:** each completed dataset has exactly five rows; metadata retains the pinned candidate/runtime; summaries distinguish unavailable intervals and failed bootstrap refits.
+
+**EVIDENCE:** Exit 0 using `StdEnv/2023 gcc/12.3 r-bundle-bioconductor/3.21` against `/scratch/s/snakagaw/freqtls-coverage-3051484/full-results.rds.checkpoint.rds`. Checkpoint metadata updated at `2026-12-02 07:12:55` and retains base SHA `30514849e29b005cbff0aa0ace93d384ce62daee`, runtime identity `f75c8bee82bc06a58d077b218435234c35e2fd2f3267e65ede1336935ccd7aee`, TMB `1.9.18`, 220 replicates per group cell, 199 bootstrap refits, and 20 profile points. It contains 701 distinct datasets and 3,505 rows; every observed dataset has all five rows. For each target/method pair, requested counts equal 701. The returned-status table contains 701 profile `ok`, 1,401 Wald `ok`, 1 Wald `unavailable`, and 1,402 bootstrap rows. All 3,505 fits converged with `pdHess=TRUE`; failed bootstrap refits total zero. Group 30 is absent, so this remains partial progress, not a coverage estimate or G7 pass. The parent job remains RUNNING and the dependent continuation jobs remain pending; no restart or duplicate was made.
+
+**G7 later checkpoint advancement:** Repeated the exact read-only structural/status summary command above against the same checkpoint after it advanced. It now contains 702 datasets and 3,510 rows, all five rows per dataset, with 220 datasets each for groups 3, 5, and 8 and 42 datasets for group 14. The status counts are 702 profile `ok`, 1,403 Wald `ok`, 1 Wald `unavailable`, and 1,404 bootstrap rows. All 3,510 fits converged with positive-definite Hessians, and failed bootstrap refits remain zero. Metadata was updated at `2026-12-02 07:17:40`; group 30 is still absent. This is checkpoint progress only, not a coverage result or G7 pass.
+
+**Current-source edge-case parity CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgload::load_all(".", quiet = TRUE); ng <- 3L; replicate_i <- 193L; seed <- 710000L + ng * 1000L + replicate_i; d_hours <- simulate_tls(temps = seq(30, 42, by = 2), times = c(0.5, 1, 2, 4, 8), reps = 3, n = 20, low = 0.02, up = 0.98, k = 5, CTmax = 36, z = 4, family = "binomial", re_sd = 1.5, n_re_groups = ng, re_group_name = "colony", tref = 1, seed = seed); d <- standardize_data(d_hours, temp = "temp", duration = "duration", n_total = "total", n_surv = "survived", duration_unit = "hours"); fit <- suppressWarnings(fit_tls(tls_bf(survived | trials(total) ~ time(duration) + temp(temp), CTmax ~ 1 + (1 | colony)), data = d, family = "binomial", tref = 60, quiet = TRUE)); ci <- suppressWarnings(suppressMessages(confint(fit, parm = "sigma_CTmax", level = 0.95, method = "wald", fallback = FALSE))); stopifnot(fit$convergence$code == 0L, isTRUE(fit$convergence$pdHess), ci$conf.status == "unavailable", is.finite(ci$estimate), !is.finite(ci$conf.high)); cat(sprintf("CURRENT_PROFILE_SOURCE_UNAVAILABLE_WALD_REPRODUCED seed=%d estimate=%.17g low=%.17g high=%s status=%s pdHess=%s\\n", seed, ci$estimate, ci$conf.low, format(ci$conf.high), ci$conf.status, fit$convergence$pdHess))'`
+
+**EXPECT:** the deterministic seed reproduces a converged `pdHess=TRUE` fit with a `sigma_CTmax` Wald interval marked unavailable because its upper limit is non-finite.
+
+**EVIDENCE:** Exit 0 on the current dirty source. Baseline metadata reports estimate `1.9388156679805036e-05`, limits `[0, Inf]`, status `unavailable`; current source reports `1.9388156535517358e-05`, the same limits and status, and `pdHess=TRUE` (absolute estimate difference `1.44e-13`). This checks only this one unavailable variance interval and does not substitute for current-source profile reconciliation across all datasets.
+
+### Installed-package S3 load-order refresh, 2026-12-02
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+
+**EXPECT:** Both fresh-session order markers and `INSTALLED_S3_LOAD_ORDER_SMOKE_OK`.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64, installing the current dirty source into a temporary library and testing against local bayesTLS 1.0.0. `INSTALLED_LOAD_ORDER_OK: bayesTLS-first`, `INSTALLED_LOAD_ORDER_OK: freqTLS-first`, and the final success marker were present. This confirms installed method dispatch for both load orders on this snapshot; the frozen candidate and independent review are still required to close G4.
+
+### Full dirty-snapshot suite and package-check refresh, 2026-12-02 13:27 UTC
+
+**CHECK:** From `/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS`, run `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); cat("CURRENT_DIRTY_FULL_SUITE_OK\\n")'`.
+
+**EXPECT:** Exit 0, `══ DONE ══`, and `CURRENT_DIRTY_FULL_SUITE_OK`.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64 at HEAD `e315c76ddee8be9190e30123efdc4bb9bcde366e`. The complete suite covered the original package tests and the current Follow-up A/B regression files; it reached `══ DONE ══` and printed the success marker. Two deliberate invalid-profile-center warning fixtures were reported as expected. This verifies the dirty snapshot only.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SOURCE_CHECK_OK\\n")'`.
+
+**EXPECT:** Exit 0, `Status: OK`, zero errors, warnings, and notes, and `CURRENT_DIRTY_SOURCE_CHECK_OK`.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64 at the same dirty HEAD. `R CMD check --as-cran --no-manual` completed package build, installation, examples, tests, and vignette rebuild, reporting `Status: OK` with zero errors, warnings, and notes; the wrapper printed `CURRENT_DIRTY_SOURCE_CHECK_OK`.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown()'`.
+
+**EXPECT:** Exit 0 and `✔ No problems found.`
+
+**EVIDENCE:** Exit 0 on the same dirty snapshot; pkgdown reported `No problems found.` It printed existing deprecated `--katex` configuration warnings. This is the pkgdown configuration check, not a new rendered-site capture.
+
+**G7 live CHECK:** Read-only query of the already-running DRAC chain through the existing Tamia ControlMaster at 2026-12-02 13:31:41 UTC. Parent `846332` remained RUNNING at 23:00:53 elapsed; dependent jobs `846345`-`846348` remained PENDING. Stdout reached the 14-group stratum, replicate 57/220, giving 717/1,100 fit progress after the completed 3-, 5-, and 8-group strata. The latest two fits reported `fitted=TRUE` and `pdHess=TRUE`. This is progress only; the 30-group stratum, complete result-row verification, interval-coverage analysis, and Fisher's final review remain open. The worktree is dirty, so G4/G5 remain open as well.
+
+### Canonical reference-time default correction, 2026-12-02
+
+The SPEC's conceptual `fit_tls()` signature still listed `tref=1`, although the implemented public default is `tref=NULL`, resolved to 60 minutes. I updated the signature to match `R/fit_tls.R` and clarified that bare column/formula inputs must already use minutes. `simulate_tls()` retains its separate `tref=1` default, and the end-to-end example explicitly sets that matching reference.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'testthat::test_local(filter="reference-time|followup-a-bootstrap-inversion", reporter="summary", stop_on_failure=TRUE); stopifnot(is.null(formals(freqTLS::fit_tls)$tref)); cat("REFERENCE_TIME_AND_BOOTSTRAP_INVERSION_OK\\n")'`
+
+**EXPECT:** Exit 0, `══ DONE ══`, and `REFERENCE_TIME_AND_BOOTSTRAP_INVERSION_OK`.
+
+**EVIDENCE:** The R command exited 0 and printed the success marker. It passed the one-hour/default reference-time regressions and the draw-specific crossed `CTmax`/`z` plus shape-coefficient bootstrap-inversion regressions. An initially overbroad static search also matched the valid explicit `tref=1` end-to-end example and made its wrapper exit 1; the focused signature check below distinguishes the function default from that example.
+
+**STATIC CHECK:** `if rg -n '^`fit_tls\\([^`]*tref=1' SPEC.md; then echo 'STALE_FIT_TLS_DEFAULT_FOUND'; exit 1; fi; git diff --check; printf 'SPEC_REFERENCE_TIME_DEFAULT_OK\\n'`
+
+**EXPECT:** Exit 0 and `SPEC_REFERENCE_TIME_DEFAULT_OK`.
+
+**EVIDENCE:** Exit 0; the signature search found no stale `fit_tls(..., tref=1)` default, `git diff --check` passed, and the success marker printed. `SPEC.md` is internal specification text and is not included in the package help-site build.
+
+### Beta censor-input and extreme-curvature regressions, 2026-12-02
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(filter="censoring-standardize|likelihood-stability", stop_on_failure=TRUE)' && git diff --check`
+
+**EXPECT:** Exit 0, `[ FAIL 0 | WARN 0 | SKIP 0 | PASS 128 ]`, and no whitespace errors.
+
+**EVIDENCE:** Exit 0 on the dirty `codex/freqtls-020-correctness` worktree, R 4.6 arm64. The tests confirm that exact Beta values below their declared limit are rejected before clamping; explicitly flagged placeholders stay unchanged even when `proportion_eps` exceeds their limit; exact values at the limit are accepted; saturated logits at ±710 have finite Hessians; and censor limits of `1e-10` with small Beta shapes and `1e-155` have finite values, scores, and Hessians matching R `pbeta()` and finite-difference references. This is focused G1/G2 evidence, not the frozen-candidate G4 gate.
+
+**OPEN NUMERICAL FINDING:** An independent probe found the uncensored Beta density loses score accuracy at `phi = 1e17` (`dbeta()` value and TMB score disagree). A trial stable-value implementation restored the likelihood value but did not restore the AD score, so that trial was reverted. The exact-density high-`phi` case remains open for a separately verified fix; no accuracy claim is made for it.
+
+### Exact Beta precision and draw-specific inversion repairs, 2026-12-02
+
+The high-precision exact Beta finding above was resolved with a stable deviance
+form for large shapes. Independent threshold review also found that bootstrap
+inversions could use original-fit rather than draw-specific coefficients, that
+an exact asymptote endpoint in an unrelated one-hot cell could discard a valid
+draw, and that a named temperature column was omitted by a duplicate extraction
+whitelist. The candidate now updates draw coefficients, handles one-hot
+endpoints directly, and uses the already-validated temperature-variable set.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::document(); cat("DOCUMENTATION_REGENERATED_OK\\n")'`
+
+**EXPECT:** Exit 0 and `DOCUMENTATION_REGENERATED_OK`.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64. Roxygen regenerated the help files
+for the corrected public extraction and prediction descriptions and printed
+the success marker.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(filter = "likelihood-stability|censored-beta|revision-likelihood|followup-a-bootstrap-inversion|followup-a-absolute-thresholds|extract-tdt|^predict$|^fit-beta$|^fit-beta-binomial$|beta-binomial-phi", reporter = "summary", stop_on_failure = TRUE); cat("CURRENT_NUMERICS_AND_INVERSION_REGRESSIONS_OK\\n")' && git diff --check`
+
+**EXPECT:** Exit 0, `══ DONE ══`, the success marker, and a clean whitespace
+check.
+
+**EVIDENCE:** Exit 0 on the shared worktree at dirty HEAD
+`e315c76ddee8be9190e30123efdc4bb9bcde366e`. The selected numerical, censoring,
+likelihood, beta-family recovery, prediction, extraction, absolute-threshold,
+and bootstrap-inversion test files all completed without failures; the success
+marker printed and `git diff --check` passed. The draw-specific public test
+checks all eight roots per quantity (four crossed cells by two engineered
+draws); each `CTmax` root at 240 minutes and `T_crit` root at 80 minutes
+reproduces target survival 0.43 from its matched draw, including a one-hot
+asymptote at its exact lower endpoint.
+
+At `p = y = 0.5`, `phi = 1e17`, the compiled exact Beta NLL is
+`-19.3461819378047`, within `3.6e-15` of R `dbeta()`, and its `log_phi` score is
+`-0.5`; a mixed exact/censored row gives score `-0.500000020679515` with a
+finite Hessian. A 392-point probe through `phi = 1e17` found no nonfinite
+Hessians. This does not claim representability for extreme off-center log
+densities beyond double-precision range.
+
+### Full dirty-snapshot and local-site verification after likelihood/inversion fixes, 2026-12-02
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); cat("CURRENT_DIRTY_FULL_SUITE_OK\\n")'`
+
+**EXPECT:** Exit 0, `══ DONE ══`, and `CURRENT_DIRTY_FULL_SUITE_OK`.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64 at dirty HEAD
+`e315c76ddee8be9190e30123efdc4bb9bcde366e`. The complete suite covered the
+original tests and current Follow-up A/B regression files and reached `══ DONE
+══`. Two deliberately invalid profile-center fixtures produced their expected
+warnings; all assertions passed. This is not a frozen-candidate check.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'chk <- devtools::check(document=FALSE); stopifnot(chk$error == 0L, chk$warning == 0L, chk$note == 0L); cat("CURRENT_DIRTY_SOURCE_CHECK_OK\\n")'`
+
+**EXPECT:** Exit 0, `Status: OK`, zero errors/warnings/notes, and the success
+marker.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64 using R 4.6.0 and Apple clang. The
+source package built, installed, ran examples and tests, rebuilt every
+package vignette, and ended `Status: OK` with zero errors, warnings, or notes.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'pkgdown::check_pkgdown()' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/build-site.R . && python3 tools/check-generated-site.py`
+
+**EXPECT:** Exit 0, pkgdown reports no problems, generated-site validation
+reports all HTML pages and images checked, and the accessibility/link marker is
+printed.
+
+**EVIDENCE:** Exit 0. `pkgdown::check_pkgdown()` reported no problems (with
+the existing deprecated `--katex` option notices). The safe site builder
+finished and removed the internal AGENTS/CLAUDE/SPEC pages. The generated-site
+checker reported `HTML_PAGES=104`, `IMAGES_CHECKED=107`, and
+`PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`.
+
+**CHECK:** `PYTHONPATH=/tmp/freqtls-playwright-audit python3 /Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-inference-repair/capture-site-pages.py`
+
+**EXPECT:** Exit 0, `SITE_VISUAL_CAPTURE_OK pages=104 failures=0`, and one
+manifest row with screenshot hash per generated page.
+
+**EVIDENCE:** Exit 0; all 104 generated HTML pages loaded locally and were
+captured with no failures. Heights ranged from 1,092 to 16,425 pixels. The
+index, getting-started, prediction, extraction, profile-likelihood, and
+heat-injury pages were visually inspected; they rendered their current content
+and figures without layout failures. External status badges are blocked by the
+offline capture's network policy, so their fetched icons are not part of this
+visual evidence.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+
+**EXPECT:** Exit 0, both package load-order markers, and
+`INSTALLED_S3_LOAD_ORDER_SMOKE_OK`.
+
+**EVIDENCE:** Exit 0 after installing the current source in a temporary
+library. The installed-package checks passed with `bayesTLS` 1.0.0 loaded
+first and with `freqTLS` loaded first.
+
+**G7 LIVE CHECK:** `ssh -o BatchMode=yes drac 'squeue -j 846334,846332,846345,846346,846347,846348 -o "%i %T %M %R"; tail -n 3 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846334.out; stat -c "%y %s" /scratch/s/snakagaw/freqtls-coverage-3051484/full-results.rds.checkpoint.rds'`
+
+**EXPECT:** Identify each live/terminal job and check that a running job is
+advancing its log and durable checkpoint; never restart a healthy process.
+
+**EVIDENCE:** At 2026-12-02 15:18 UTC, parent job `846332` was `TIMEOUT`; its
+one-day time limit had been reached. Continuation `846334` remained `RUNNING`
+and had reached group 14 replicate 80/220; the checkpoint advanced to
+`2026-12-02 10:18:30 EST`. It contains 739 distinct datasets (3,695 rows),
+with exactly five rows per dataset and group counts 220, 220, 220, and 79 for
+3, 5, 8, and 14 random-effect levels, respectively. All 3,695 fits converged
+with positive-definite Hessians and no failed bootstrap refits. Metadata pins
+base SHA `30514849e29b005cbff0aa0ace93d384ce62daee`, clean source, runner SHA
+`da798b9a5a38d3c07561208ee2d629dbd79a29fe67f4b982f783f97268c77b22`, and
+runtime identity `f75c8bee82bc06a58d077b218435234c35e2fd2f3267e65ede1336935ccd7aee`.
+That base predates the current candidate, so these remain old-base progress,
+not candidate calibration evidence.
+
+At the same time, duplicate continuation `846345` failed after 9:31 because it
+could not rename the shared temporary checkpoint file. It and `846334` started
+from the same 730-dataset checkpoint at the same time; dependent jobs
+`846346`–`846348` refused automatic retry. No new job was started, and the
+healthy `846334` process was left untouched. The experiment launcher/checkpoint
+collision needs repair before the new, frozen-candidate study is submitted.
+
+### Coverage checkpoint single-writer guard, 2026-12-02
+
+The coverage runner now acquires an exclusive lock directory beside its
+private output before reading or writing a resumable checkpoint. The lock
+records PID, host, and UTC start time; an existing lock fails closed and
+requires the operator to confirm that the owner is inactive before removing a
+stale lock. Checkpoint writes use a unique temporary file in the checkpoint
+directory before atomic replacement. Resume validation now compares the
+coverage-helper source hash as well as runner and package fingerprints, and
+lock acquisition occurs after those fingerprints are computed. The existing
+remote old-base campaign was not restarted or modified.
+
+An independent reproducibility review then identified alias-path, runtime,
+and operating-system boundaries. Output paths are now canonicalized before
+both the lock and checkpoint names are formed. Checkpoints bind R version,
+platform, and `RNGkind()` in their metadata and runtime identity. The
+resumable runner fails early on Windows because replacement relies on POSIX
+atomic rename; it remains intended for macOS and Linux. The lock guidance
+covers any aborted run, including validation errors, because these paths leave
+the lock in place for explicit stale-owner inspection.
+
+**CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(filter = "coverage-checkpoint-lock", reporter = "summary", stop_on_failure = TRUE)'`
+
+**EXPECT:** Exit 0 and `══ DONE ══`.
+
+**EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64; both ownership/refusal/release
+and unique-temp atomic replacement tests passed.
+
+**CHECK:** `mkdir -p /tmp/freqtls-coverage-lock-20261202 && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --stop-after-one`
+
+**EXPECT:** Exit 0, `CHECKPOINT_SMOKE_STOPPED_AFTER_ONE_REPLICATE`, a durable
+checkpoint, and no remaining `.lock` directory.
+
+**EVIDENCE:** Exit 0; the first 3-group replicate fitted and had a positive
+definite Hessian, the checkpoint marker printed, and the shell's subsequent
+resume command verified that the lock directory was absent.
+
+**CHECK:** `test ! -d /tmp/freqtls-coverage-lock-20261202/output.rds.lock && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --resume`
+
+**EXPECT:** Exit 0, a one-replicate resume message, complete two-replicate
+smoke output, and no remaining `.lock` directory.
+
+**EVIDENCE:** Exit 0; resumed after one completed dataset, fitted the second
+replicate with a positive definite Hessian, wrote all ten requested intervals
+as available without fallback, and released the lock after writing the result.
+This is a smoke test of checkpoint ownership, not coverage calibration.
+
+**CURRENT REVIEW RESPONSE CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(filter = "coverage-checkpoint-lock", reporter = "summary", stop_on_failure = TRUE); cat("COVERAGE_LOCK_RUNTIME_PATH_TESTS_OK\\n")' && Rscript --vanilla -e 'invisible(parse("data-raw/re-interval-coverage-study.R")); invisible(parse("tools/interval-coverage-checks.R")); cat("COVERAGE_RUNNER_PARSE_OK\\n")'`
+
+**CURRENT REVIEW RESPONSE EXPECT:** Exit 0, 14 coverage-lock assertions,
+`COVERAGE_LOCK_RUNTIME_PATH_TESTS_OK`, and `COVERAGE_RUNNER_PARSE_OK`.
+
+**CURRENT REVIEW RESPONSE EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64. The
+suite passed the exclusive lock, stale-lock refusal, unique atomic temporary
+write, `..` and symlink path canonicalization, and runtime-fingerprint
+mismatch cases.
+
+**CURRENT RUNTIME RESUME CHECK:** `mkdir -p /tmp/freqtls-coverage-lock-20261202-v4 && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202-v4/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --stop-after-one && test ! -d /tmp/freqtls-coverage-lock-20261202-v4/output.rds.lock && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202-v4/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --resume`
+
+**CURRENT RUNTIME RESUME EVIDENCE:** Exit 0; the runner stopped after one
+converged fit with positive-definite Hessian, resumed after one dataset, and
+completed the two-dataset smoke with ten available interval rows and no
+fallback. The saved output records R 4.6.0, the macOS arm64 platform, and the
+three RNG kinds. This is checkpoint plumbing evidence only.
+
+**FINAL INDEPENDENT REVIEW:** Grace's read-only re-review confirmed that R,
+platform, RNG, POSIX replacement, stale-lock guidance, and output alias
+findings were addressed. Grace identified a dangling final-component symlink
+that could still reach a second lock key; the output canonicalizer now rejects
+such paths before lock creation, and a regression covers the case. The final
+review found no remaining actionable issue in this runner slice.
+
+**FINAL REVIEW RESPONSE CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(filter = "coverage-checkpoint-lock", reporter = "summary", stop_on_failure = TRUE); cat("COVERAGE_LOCK_PATH_EDGE_TESTS_OK\\n")' && git diff --check`
+
+**FINAL REVIEW RESPONSE EVIDENCE:** Exit 0; all 16 focused expectations
+passed, including refusal of dangling output symlinks. `git diff --check`
+passed. Grace independently ran the same focused test file and a direct
+temporary symlink reproduction.
+
+**FINAL RUNNER STOP/RESUME CHECK:** `mkdir -p /tmp/freqtls-coverage-lock-20261202-v5 && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202-v5/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --stop-after-one && test ! -d /tmp/freqtls-coverage-lock-20261202-v5/output.rds.lock && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202-v5/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --resume`
+
+**FINAL RUNNER STOP/RESUME EVIDENCE:** Exit 0. The first process checkpointed
+after one converged fit and removed its lock. The resume matched all stored
+source and runtime fingerprints, fitted the second dataset, and wrote ten
+available interval rows with no fallback. This validates the final runner
+slice, not few-group interval coverage.
+
+**CURRENT RECHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(filter = "followup-a|followup-b|censored-beta|multiple-ctmax|coverage-checkpoint-lock", reporter = "summary", stop_on_failure = TRUE); cat("FOLLOWUP_AND_COVERAGE_LOCK_TESTS_OK\\n")' && mkdir -p /tmp/freqtls-coverage-lock-20261202-v2 && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202-v2/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --stop-after-one && test ! -d /tmp/freqtls-coverage-lock-20261202-v2/output.rds.lock && env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-20261202-v2/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke --resume`
+
+**CURRENT EVIDENCE:** Exit 0 on R 4.6.0/macOS arm64. All focused Follow-up A/B,
+censoring, multiple-intercept, and coverage-lock test files reached `══ DONE
+══` and printed `FOLLOWUP_AND_COVERAGE_LOCK_TESTS_OK`. The fresh private smoke
+stopped after one fitted dataset, then resumed after exactly one and completed
+both fits with positive-definite Hessians. Ten interval rows were available
+without fallback. This validates changed runner fingerprints and restart
+behavior; it is not coverage evidence.
+
+**CHECK:** `mkdir /tmp/freqtls-coverage-lock-negative-20261202/output.rds.lock && if env FREQTLS_INTERVAL_COVERAGE_OUT=/tmp/freqtls-coverage-lock-negative-20261202/output.rds OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla data-raw/re-interval-coverage-study.R smoke > /tmp/freqtls-coverage-lock-negative-20261202/run.log 2>&1; then cat /tmp/freqtls-coverage-lock-negative-20261202/run.log; rmdir /tmp/freqtls-coverage-lock-negative-20261202/output.rds.lock; exit 1; else rc=$?; grep -F 'A coverage run lock already exists' /tmp/freqtls-coverage-lock-negative-20261202/run.log; rmdir /tmp/freqtls-coverage-lock-negative-20261202/output.rds.lock; test "$rc" -eq 1; fi`
+
+**EXPECT:** Exit 0 from the shell wrapper after the runner rejects the
+pre-existing lock with exit 1 and the exact fail-closed message.
+
+**EVIDENCE:** The runner exited 1 before reading or changing the output and
+printed `A coverage run lock already exists`; the wrapper confirmed that status
+and removed only the test lock. An initial wrapper attempt used zsh's reserved
+`status` variable and exited before cleanup; the test lock was then removed and
+the corrected `rc` wrapper passed. No study output or active job was touched.
+
+### G7 read-only checkpoint after control/site verification, 2026-12-02
+
+Read-only DRAC query through the existing connection showed job `846334`
+`RUNNING` at 2:28:00 elapsed. Its latest stdout reached the 14-group stratum,
+replicate 101/220; cumulative progress is 761/1,100 dataset fits across the
+completed 3-, 5-, 8-group strata and the current 14-group stratum. The latest
+fit records report `fitted=TRUE` and `pdHess=TRUE`. The durable checkpoint
+advanced to `2026-12-02 11:58:03 -0500`. This is fit progress, not verified
+interval coverage. No job was restarted or duplicated. The campaign remains
+pinned to older source SHA `30514849e29b005cbff0aa0ace93d384ce62daee` and does
+not establish calibration for the current dirty candidate. G7 remains open.
+
+### Full package check and site recapture, 2026-12-02
+
+The current dirty snapshot passed `devtools::test()` and `devtools::check()`.
+The exact command is
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); print(chk); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("CURRENT_DIRTY_SNAPSHOT_CHECK_OK\\n")'`.
+The complete test suite reached `══ DONE ══`; its two warnings are expected
+profile-center rejection cases. The source check completed in 5m 36.2s with
+`Status: OK` and zero errors, warnings, or notes. One initial run exposed an
+incorrect test assertion about an exact observation equal to its censor limit;
+the correct value remains `0.0005`. The focused tests and full rerun passed.
+Full output is `/tmp/freqtls-current-dirty-check-2026-12-02-rerun.log`.
+
+`pkgdown::check_pkgdown()` printed `No problems found.` The safe site build and
+generated-site checker passed with 104 HTML pages, 107 images, and
+`PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. An offline Chrome capture rendered all
+104 pages with zero failures; the four contact sheets were reviewed and the 404
+was separately recaptured with local site assets. Private evidence is at
+`/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-02-fullpage/`.
+The installed-package S3 smoke verified both package load orders and printed
+`INSTALLED_S3_LOAD_ORDER_SMOKE_OK`.
+
+**Live coverage status:** read-only Slurm accounting found `846332` TIMED OUT;
+the existing continuation `846334` remains RUNNING. At 2026-12-02 17:52 UTC it
+had run 3:20:35 and logged 112/220 replicates in the 14-group stratum. The
+latest four fits reported `fitted=TRUE` and `pdHess=TRUE`. Dependent jobs
+`846345`-`846348` had failed at the prior poll. This campaign remains pinned
+to older source SHA `30514849e29b005cbff0aa0ace93d384ce62daee`; these counters
+are not coverage results and cannot pass G7 for the current candidate. No job
+was restarted or duplicated.
+
+G4/G5 remain open because the source is still dirty and not frozen. The private
+paper review remains deferred until package implementation is complete. No
+manuscript, supplement, response-letter, or reviewer-comment material was
+opened, uploaded, or added to this repository.

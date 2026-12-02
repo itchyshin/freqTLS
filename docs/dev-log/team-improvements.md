@@ -67,3 +67,13 @@ SHA.
   Removing legacy page paths still allowed historical snippets containing the
   generic word `shrimp`; the post-build filter now rejects generic shrimp and
   life-stage terms as well as object names.
+
+## 2026-12-02 -- Serialize resumable coverage jobs by output path
+
+The private interval-coverage continuation had two Slurm jobs start from the
+same checkpoint and write the same `.tmp` path. One writer failed during the
+atomic rename, while the other remained active. Before the next study, add an
+exclusive run lock keyed by the private output path, use a unique checkpoint
+temporary file, and verify that exactly one job owns the checkpoint before
+submitting a continuation. A resume should refuse an active lock and require
+an explicit stale-lock check after a job terminates.

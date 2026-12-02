@@ -36,7 +36,8 @@
 #'   asymptotes, or `"none"` when confidence intervals were not requested.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' tidy_parameters(fit)
@@ -109,7 +110,8 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' @return A [tibble][tibble::tibble] of the `CTmax` row(s) from
 #'   [tidy_parameters()].
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_ctmax(fit)
@@ -128,7 +130,8 @@ get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' @return A [tibble][tibble::tibble] of the `z` row(s) from
 #'   [tidy_parameters()].
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_z(fit)
@@ -154,7 +157,8 @@ get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #'   `phi` for the beta-binomial family), including any covariate coefficients,
 #'   from [tidy_parameters()].
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_shape(fit)

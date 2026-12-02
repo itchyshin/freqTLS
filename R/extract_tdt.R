@@ -30,15 +30,20 @@
 #'   (50% survival), or a numeric survival level in `(0, 1)` for an LTx CTmax.
 #'   An absolute target must have one crossing inside the observed temperature
 #'   range for every fitted group. Constant or cell-mean shapes use the closed
-#'   form; temperature-varying shapes use a bounded inverse.
+#'   form; temperature-varying shapes use a bounded inverse. This target changes
+#'   `CTmax` (and `T_crit` when requested); returned `z` remains the model's
+#'   thermal-sensitivity coordinate at the relative curve midpoint.
 #' @param lethal If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
 #'   temperature, using a one-hour anchor for constant shapes and a bounded
 #'   inverse at the equivalent duration for temperature-varying shapes. `rate`
 #'   is log-uniform over `TC_rate_range`.
-#' @param TC_rate_range Damage-rate floor range (percent of lethal dose per hour)
-#'   for `T_crit`. Default `c(0.1, 1)`.
+#' @param TC_rate_range Two finite positive damage-rate floor endpoints (percent
+#'   of lethal dose per hour) for `T_crit`, in non-decreasing order. Equal
+#'   endpoints specify a fixed rate. Used only when `lethal = TRUE`; default
+#'   `c(0.1, 1)`.
 #' @param nboot Number of bootstrap replicates (default 1000; smaller is faster).
-#' @param level Confidence level (default 0.95).
+#' @param level Confidence level, one number strictly between zero and one
+#'   (default 0.95).
 #' @param seed Optional RNG seed for reproducible replicates / rate draws.
 #' @param by Optional name or names of source-data grouping columns; defaults to
 #'   the fit moderator. Crossed cell-means fits can report multiple columns.
@@ -47,11 +52,14 @@
 #'   follow bayesTLS: `z_median/z_lower/z_upper` for z; `temp_median/temp_lower/
 #'   temp_upper` for CTmax and T_crit; per-draw value columns are `z` / `temp`.
 #'   `$meta$tref` records the reference time; `$meta$duration_unit` is retained
-#'   when the input is a [fit_4pl()] workflow.
+#'   when the input is a [fit_4pl()] workflow. `$meta$z_definition` clarifies
+#'   that `z` remains the relative-midpoint model coordinate even when an
+#'   absolute survival target was used for `CTmax` or `T_crit`.
 #' @seealso [fit_4pl()], [tls()], [get_z_summary()], [get_ctmax_summary()]
 #' @examples
 #' \donttest{
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
@@ -70,6 +78,17 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     fit <- object; meta <- list()
   } else {
     cli::cli_abort("{.arg object} must be a {.cls freq_tls} or {.cls profile_tls} fit.")
+  }
+
+  tls_validate_level(level)
+  if (isTRUE(lethal) &&
+      (!is.numeric(TC_rate_range) || length(TC_rate_range) != 2L ||
+       any(!is.finite(TC_rate_range)) || any(TC_rate_range <= 0) ||
+       TC_rate_range[[1L]] > TC_rate_range[[2L]])) {
+    cli::cli_abort(c(
+      "When {.arg lethal = TRUE}, {.arg TC_rate_range} must contain two finite positive rates in non-decreasing order.",
+      i = "Equal endpoints are allowed for a fixed damage-rate floor."
+    ))
   }
 
   if (is.character(target_surv)) {
@@ -166,13 +185,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     fixed_rhs <- fit$fixed_terms$CTmax %||% NULL
     matched <- vapply(names(shape_designs), function(role) {
       X <- shape_designs[[role]]
-      if (tls_is_constant_design(X)) return(TRUE)
-      rhs <- fit$shape_terms[[role]] %||% NULL
-      shape_vars <- if (is.null(rhs)) character() else
-        all.vars(tls_formula_rhs(rhs))
-      temp_curve <- role %in% temperature_shapes &&
-        all(shape_vars %in% c("temp", "temp_c", "group", by_names))
-      if (temp_curve) return(TRUE)
+      if (tls_is_constant_design(X) || role %in% temperature_shapes) return(TRUE)
       grouped && identical(unname(X), unname(fit$tmb_inputs$data$X_CT)) &&
         same_rhs(fit$shape_terms[[role]], fixed_rhs)
     }, logical(1))
@@ -377,6 +390,7 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     T_crit = if (isTRUE(lethal)) list(draws = bind(t_d), summary = bind(t_s)) else NULL,
     meta = list(
       target_surv = if (identical(mode, "relative")) "relative" else sprintf("p=%.3f", p),
+      z_definition = "relative-midpoint thermal sensitivity",
       mode = mode, p = p, lethal = lethal, TC_rate_range = TC_rate_range,
       by = if (grouped) by_names else NULL,
       nboot = nrow(R), nboot_requested = boot$nboot,
@@ -428,7 +442,8 @@ stop_if_not_freq_tdt <- function(et) {
 #' @return A tibble (see [extract_tdt()] for the column contract).
 #' @examples
 #' \donttest{
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                     CTmax = 36, z = 4, tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"

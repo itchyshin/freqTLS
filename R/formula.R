@@ -359,9 +359,9 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
   ct_f <- formula$sub_formulas[["CTmax"]]
   lz_f <- formula$sub_formulas[["log_z"]]
 
-  # CTmax and log_z may each carry a single random intercept `(1 | group)`. The
-  # bar is stripped here, so the shared-design comparison below sees only the
-  # fixed parts.
+  # CTmax may carry multiple additive random intercepts; log_z may carry one.
+  # Their grouping factors may differ. The bars are stripped here, so the
+  # shared-design comparison below sees only the fixed parts.
   ct_rhs_expr <- if (is.null(ct_f)) quote(1) else tls_formula_rhs(ct_f)
   lz_rhs_expr <- if (is.null(lz_f)) quote(1) else tls_formula_rhs(lz_f)
   ct_re <- tls_extract_re(ct_rhs_expr, data, "CTmax", quiet = quiet,
@@ -443,6 +443,7 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
     n = counts$n,
     time = axes$time,
     temp = axes$temp,
+    temp_variable = axes$temp_variable,
     X_CT = ct_design$X,
     X_logz = lz_design$X,
     X_low = low_design$X,
@@ -605,7 +606,11 @@ tls_parse_axes <- function(response_formula, data) {
 
   list(
     time = eval_axis(time_expr, "time"),
-    temp = eval_axis(temp_expr, "temp")
+    temp = eval_axis(temp_expr, "temp"),
+    # Prediction APIs use `temp` for the fitted temperature coordinate. Retain
+    # its source column so temperature-dependent shape formulas can be rebuilt
+    # from that coordinate when it was named differently in `temp(<column>)`.
+    temp_variable = if (is.name(temp_expr)) as.character(temp_expr) else NULL
   )
 }
 
@@ -631,8 +636,8 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
                                 fitted_columns = NULL) {
   if (tls_contains_random_bar(tls_formula_rhs(rhs))) {
     cli::cli_abort(c(
-      "Random effects are supported on {.code CTmax}, {.code log_z}, {.code low}, and {.code log_k} (a single {.code (1 | group)} each), not the upper-asymptote gap {.code up}.",
-      i = "{.code up} has no random-intercept term in the compiled objective; put the random intercept on {.code low} / {.code log_k} / {.code CTmax} / {.code log_z}, or use {.code {role} ~ block} for grouped fixed effects."
+      "Random intercepts are supported on {.code CTmax}, {.code log_z}, {.code low}, and {.code log_k}, but not {.code up}.",
+      i = "Multiple additive independent grouping terms are supported on {.code CTmax}; {.code log_z}, {.code low}, and {.code log_k} support one each. Use a fixed-effects formula for {.code up}."
     ))
   }
 

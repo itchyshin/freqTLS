@@ -16,7 +16,11 @@
 #     Rscript data-raw/re-interval-coverage-study.R full --approved --resume
 #
 # Full runs require an explicit persistent private output path outside the
-# package tree through FREQTLS_INTERVAL_COVERAGE_OUT.
+# package tree through FREQTLS_INTERVAL_COVERAGE_OUT. Resumable checkpoint
+# writes require POSIX atomic rename semantics and are supported on macOS and
+# Linux. An exclusive `.lock` directory prevents concurrent writers. After an
+# aborted run, confirm that no process is active before explicitly removing a
+# stale lock and resuming.
 
 if (requireNamespace("pkgload", quietly = TRUE) && file.exists("DESCRIPTION")) {
   suppressMessages(pkgload::load_all(".", quiet = TRUE))
@@ -24,7 +28,7 @@ if (requireNamespace("pkgload", quietly = TRUE) && file.exists("DESCRIPTION")) {
   library(freqTLS)
 }
 
-source("tools/interval-coverage-checks.R")
+source("R/coverage_checks.R")
 
 sha256_path <- function(path) {
   sha256sum <- Sys.which("sha256sum")
@@ -90,9 +94,12 @@ if (identical(mode, "pilot")) {
   if (!nzchar(out_file)) {
     stop("For smoke and full runs, set FREQTLS_INTERVAL_COVERAGE_OUT to a private persistent path outside the package tree.")
   }
-  dir.create(dirname(out_file), showWarnings = FALSE, recursive = TRUE)
+  if (identical(.Platform$OS.type, "windows")) {
+    stop("Resumable coverage checkpoints require POSIX atomic rename semantics; run smoke/full on macOS or Linux.")
+  }
+  out_file <- coverage_canonical_output_path(out_file)
   repo_root <- normalizePath(".", winslash = "/")
-  result_dir <- normalizePath(dirname(out_file), winslash = "/", mustWork = TRUE)
+  result_dir <- dirname(out_file)
   if (identical(result_dir, repo_root) || startsWith(result_dir, paste0(repo_root, "/"))) {
     stop("The output path must be outside the package tree.")
   }
@@ -102,7 +109,6 @@ checkpoint_enabled <- mode %in% c("smoke", "full")
 if (resume && !checkpoint_enabled) {
   stop("--resume is available only in smoke or full mode.")
 }
-
 runner_path <- "data-raw/re-interval-coverage-study.R"
 runner_sha256 <- tryCatch({
   sha256_path(runner_path)
@@ -110,7 +116,7 @@ runner_sha256 <- tryCatch({
 if (is.na(runner_sha256) || !nzchar(runner_sha256)) {
   stop("Could not compute the runner SHA-256 fingerprint.")
 }
-coverage_helper_sha256 <- sha256_path("tools/interval-coverage-checks.R")
+coverage_helper_sha256 <- sha256_path("R/coverage_checks.R")
 git_head <- tryCatch(
   system2("git", c("rev-parse", "HEAD"), stdout = TRUE, stderr = FALSE)[[1L]],
   error = function(e) NA_character_
@@ -132,9 +138,13 @@ if (is.na(package_source_sha256) || !nzchar(package_source_sha256)) {
   stop("Could not compute the package-source SHA-256 fingerprint.")
 }
 runtime_identity_file <- tempfile("freqtls-runtime-identity-")
+r_version <- as.character(getRversion())
+r_platform <- R.version$platform
+rng_kind <- paste(RNGkind(), collapse = "/")
 writeLines(paste(
   git_head, package_source_sha256, loaded_package_path,
-  loaded_dll_sha256, tmb_version, sep = "\n"
+  loaded_dll_sha256, tmb_version, r_version, r_platform, rng_kind,
+  sep = "\n"
 ), runtime_identity_file)
 runtime_identity_sha256 <- sha256_path(runtime_identity_file)
 unlink(runtime_identity_file)
@@ -151,22 +161,25 @@ checkpoint_file <- if (checkpoint_enabled) paste0(out_file, ".checkpoint.rds") e
 completed <- character()
 
 if (checkpoint_enabled) {
+  release_run_lock <- coverage_acquire_run_lock(out_file)
   if (resume) {
     if (!file.exists(checkpoint_file)) {
       stop("Cannot resume: no checkpoint exists at ", checkpoint_file)
     }
     checkpoint <- readRDS(checkpoint_file)
     expected <- list(
-      runner_sha256 = runner_sha256, candidate_base_sha = git_head,
+      runner_sha256 = runner_sha256,
+      coverage_helper_sha256 = coverage_helper_sha256,
+      candidate_base_sha = git_head,
       package_source_sha256 = package_source_sha256,
       candidate_worktree_dirty = git_dirty, group_counts = group_counts,
       loaded_package_path = loaded_package_path,
       loaded_dll_sha256 = loaded_dll_sha256, tmb_version = tmb_version,
+      r_version = r_version, r_platform = r_platform, rng_kind = rng_kind,
       runtime_identity_sha256 = runtime_identity_sha256,
       nsim = nsim, nboot = nboot, npoints = npoints, truth = truth
     )
-    actual <- checkpoint$meta[ names(expected) ]
-    if (!identical(actual, expected)) {
+    if (!coverage_checkpoint_metadata_matches(checkpoint$meta, expected)) {
       stop("Cannot resume: the checkpoint metadata does not match this runner and design.")
     }
     saved_rows <- checkpoint$replicate_results
@@ -305,22 +318,20 @@ for (ng in group_counts) {
           candidate_worktree_dirty = git_dirty, group_counts = group_counts,
           loaded_package_path = loaded_package_path,
           loaded_dll_sha256 = loaded_dll_sha256, tmb_version = tmb_version,
+          r_version = r_version, r_platform = r_platform, rng_kind = rng_kind,
           runtime_identity_sha256 = runtime_identity_sha256,
           nsim = nsim, nboot = nboot, npoints = npoints, truth = truth,
           updated = Sys.time()
         )
       )
-      checkpoint_tmp <- paste0(checkpoint_file, ".tmp")
-      saveRDS(checkpoint, checkpoint_tmp)
-      if (!file.rename(checkpoint_tmp, checkpoint_file)) {
-        stop("Could not atomically replace checkpoint at ", checkpoint_file)
-      }
+      coverage_write_checkpoint(checkpoint, checkpoint_file)
     }
     cat(sprintf("mode=%s groups=%d replicate=%d/%d fitted=%s pdHess=%s elapsed=%.1f min\n",
                 mode, ng, rep_i, nsim, fitted, pd_hess,
                 as.numeric(difftime(Sys.time(), started, units = "mins"))))
     if (stop_after_one) {
       cat("CHECKPOINT_SMOKE_STOPPED_AFTER_ONE_REPLICATE\n")
+      if (checkpoint_enabled) release_run_lock()
       quit(save = "no", status = 0L)
     }
   }
@@ -391,6 +402,7 @@ out <- list(
     coverage_helper_sha256 = coverage_helper_sha256,
     loaded_package_path = loaded_package_path,
     loaded_dll_sha256 = loaded_dll_sha256, tmb_version = tmb_version,
+    r_version = r_version, r_platform = r_platform, rng_kind = rng_kind,
     runtime_identity_sha256 = runtime_identity_sha256,
     checkpoint_file = checkpoint_file, resumed = resume
   )
@@ -404,3 +416,4 @@ if (any(!replicate_results$interval_available)) {
     c("n_groups", "replicate", "target", "method_requested", "method_returned", "error")
   ], row.names = FALSE)
 }
+if (checkpoint_enabled) release_run_lock()

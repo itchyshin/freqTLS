@@ -58,8 +58,10 @@ from the fit's stored default), \code{"wald"}, or \code{"bootstrap"}. Absolute /
 
 \item{level}{Confidence level (default 0.95).}
 
-\item{nboot, TC_rate_range, seed}{Passed to \code{\link[=extract_tdt]{extract_tdt()}} for the bootstrap
-path (absolute / LTx / \code{lethal}).}
+\item{nboot, seed}{Number of bootstrap replicates and optional random seed.
+Used for both draw-level extraction and per-parameter interval fallback.}
+
+\item{TC_rate_range}{Passed to \code{\link[=extract_tdt]{extract_tdt()}} for \code{T_crit}.}
 
 \item{mode, p}{Legacy bayesTLS aliases. mode = "relative" maps to the relative
 target and cannot be combined with p; mode = "absolute" maps to p or 0.5.
@@ -70,8 +72,14 @@ these aliases with target_surv.}
 when freqTLS cannot honor them. Unknown names also raise an explicit error.}
 }
 \value{
-A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}), \verb{$meta}, and \verb{$draws} when a parametric bootstrap runs. Bootstrap
-rows are frequentist refits, not posterior draws.
+A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}. The threshold in \verb{$meta$mode} applies to CTmax and
+\code{T_crit}. \verb{$meta$z_definition} describes \code{z} as relative-midpoint thermal
+sensitivity. The draw-level extraction path also returns \verb{$draws}.
+When \code{\link[=confint.profile_tls]{confint.profile_tls()}} supplies intervals, \verb{$meta$methods} and
+\verb{$meta$conf.status} record each parameter's method and status. Printed
+summaries show those details when methods are mixed or a status is not
+successful. Automatic fallback for individual parameters returns the
+resulting intervals only.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::tls()}. Reads a \code{\link[=fit_4pl]{fit_4pl()}} (\code{freq_tls})
@@ -81,7 +89,8 @@ one row per group when the fit is grouped. Uncertainty uses the engine's
 profile-likelihood intervals by default (or Wald / bootstrap via \code{method}).
 }
 \examples{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
   n_total = "total", n_surv = "survived", duration_unit = "minutes"

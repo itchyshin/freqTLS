@@ -66,8 +66,9 @@
 #' @param re_group_name Name of the grouping column added to the output for the
 #'   random-effect mode (default `"colony"`).
 #' @param tref Reference time at which `CTmax` is defined, in minutes (default
-#'   `1`, one minute). Supply `tref = 60` to simulate the package's one-hour
-#'   fitting default.
+#'   `1`, one minute). To match the package's one-hour fitting default, supply
+#'   `tref = 60` together with minute-valued durations such as
+#'   `times = c(30, 60, 120, 240, 480)`.
 #' @param seed Optional integer seed for reproducibility.
 #'
 #' @return A base `data.frame` with columns `temp`, `duration`, the true

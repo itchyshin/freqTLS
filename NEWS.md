@@ -5,6 +5,12 @@
 * Accept legacy `tls(mode, p)` threshold aliases, quantity vectors including
   `tcrit` (with explicit `lethal = TRUE`), and report recognized bayesTLS
   tuning arguments that freqTLS cannot honor.
+* Make `fit_4pl()` and `fit_tls()` reject Bayesian HMC settings such as
+  `adapt_delta` and `max_treedepth`, and validate the supported `nlminb`
+  optimizer-control names, value types, and ranges so misspelled or malformed
+  settings are not silently coerced. Both entry points also reject non-logical
+  `trace` values, accept `abs.tol = 0`, and pass vector `scale` to the
+  correct `nlminb()` argument while requiring scalar `scale.init`.
 
 * Support an explicit left-censored observation mechanism for the Beta family.
   Supply both a censor flag and an assay detection limit; zero values are not
@@ -38,21 +44,40 @@
   Exact fixed asymptotes retain exact limits and are labeled as fixed.
 * Require exact Beta responses to respect declared detection limits, use censor
   bounds in data-adequacy checks, and reserve the binomial-limit warning for
-  beta-binomial fits.
+  beta-binomial fits. Warn separately when every response in a fitted group is
+  left-censored, even if other groups contain exact responses.
+* Reject below-limit exact Beta values in `standardize_data()` before its
+  boundary clamp can turn them into apparently valid exact observations. Use a
+  saturation-safe inverse logit and a log-prefactor continued fraction for very
+  small valid censoring limits, preserving finite likelihood Hessians. Evaluate
+  high-precision exact Beta densities with a stable deviance form that retains
+  accurate `log_phi` scores through `phi = 1e17`.
+* Preserve exact interior Beta values and censored placeholders during explicit
+  left-censored standardization. Clamp only exact endpoints, and fail clearly
+  when an upper-endpoint clamp would cross its detection limit. Direct fitting
+  likewise clamps only exact boundary rows.
 * Validate `tls()` interval methods before choosing relative, absolute, or
   lethal extraction paths; correct profile-fallback and 0.2.0 capability
   descriptions across the help, vignettes, README, and design notes.
+* Print per-parameter interval methods and statuses for mixed `tls()` summaries,
+  and show how to inspect confidence status separately from the Confidence Eye
+  plot.
+* Validate `extract_tdt()` confidence levels and lethal damage-rate ranges
+  before running bootstrap refits; fixed rates remain available by supplying
+  equal range endpoints.
 
 ## Correctness fixes from the initial 0.2.0 candidate
 
 * Corrected the beta-binomial normalizing term to use the same floored shapes as the rest of the likelihood, and surface a non-positive-definite Hessian through `check_tls()` and `tls()`.
 * Reject missing formula predictors in R before `model.matrix()` can drop rows, including the issue #67 failure path.
 * Require an explicit `duration_unit` in `standardize_data()`. Standardized durations and reference times use minutes; `fit_4pl()` converts legacy standardized data with a recorded non-minute unit and informs the user.
-* Define `T_crit` at the one-hour reference and allow an explicit `target_surv` in `derive_tcrit()`. Evaluate temperature-varying shapes row by row in lethal-time and heat-injury predictions. `derive_ctmax()` remains a straight-curve inverse; `extract_tdt()` also supports absolute-threshold extraction with temperature-varying shapes using a bounded search over observed temperatures.
+* Define `T_crit` at the one-hour reference and allow an explicit `target_surv` in `derive_tcrit()`. Evaluate temperature-varying shapes row by row in lethal-time and heat-injury predictions. `derive_ctmax()` and `extract_tdt()` support bounded absolute-threshold inversion when shape formulas vary with temperature.
 * Keep covariate shape coefficients and their Wald limits on the link scale, preserve response-scale summaries for constant or cell-mean shapes, and identify exponentiated `z` coefficients as natural-scale multipliers.
 * Evaluate extrapolation diagnostics from the CTmax design matrix so contrast-coded interaction coefficients are not mistaken for fitted cell values.
 * Preserve separate shape predictors in new-data predictions, reject ambiguous absolute-threshold extraction and mislabeled group summaries, and label the displayed estimate scale in `tidy_parameters()`.
 * Give `tls()` results a dedicated `freq_tls_summary` print method and include the effective `low`, `up`, and `k` formulas in `fit_4pl()` output.
+* Check the 50% survival threshold within each fitted group. Mark non-monotone, failed, or optimizer-mismatched profile curves with a non-success status; identify `extract_tdt()`'s `z` as the relative-midpoint thermal-sensitivity coordinate even when `CTmax` uses an absolute target.
+* Do not replace an `invalid_center` profile with bootstrap limits: a non-zero deviance at the fitted estimate is a refit inconsistency that needs inspection.
 * Keep constant-shape defaults; use case-specific shape formulas when reproducing paper-matched empirical comparisons.
 * Validate `proportion_eps` as one finite number in `(0, 0.5)` before clamping
   continuous proportions. Convert mortality proportions by rounding survivors
@@ -151,13 +176,13 @@ and bootstrap, instead of a posterior. Forked from **profileTLS** (commit
 
 ## Inference and calibration
 
-* Small-sample **Bates–Watts profile-t / Wald-t calibration**: confidence
-  intervals reference a t distribution with residual df = n − p, restoring
-  nominal coverage at small n and reducing to the asymptotic interval as n grows.
-  The evidence is a coverage + width simulation (repository-only
-  `data-raw/calibration-study.R`, not installed):
-  at df ≈ 10 the asymptotic 95% interval covers ~0.93 and the t-correction
-  restores ~0.96.
+* **Small-sample t calibration evidence:** in one binomial design with three
+  temperatures, one replicate per cell, and median residual df 10, the 95%
+  normal-Wald `CTmax` interval covered 0.927 of 494 usable fits; the t(df =
+  n − p) Wald interval covered 0.964. Monte Carlo SE was 0.010. This is one
+  simulated design, not a general coverage guarantee. The design and results
+  are recorded in `data-raw/calibration-study.R` and
+  `inst/extdata/calibration_results.rds`.
 * A three-way **benchmark** (repository-only
   `data-raw/benchmark-vs-bayes.R`, not installed): freqTLS reproduces
   bayesTLS's CTmax to ~0.07 °C on the brown-shrimp data, beside the classical

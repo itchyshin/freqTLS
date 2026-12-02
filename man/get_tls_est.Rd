@@ -26,7 +26,8 @@ method = "bootstrap" or an absolute threshold / lethal = TRUE path.
 These are frequentist bootstrap refits, not posterior draws.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 std <- standardize_data(d, temp = "temp", duration = "duration",
   n_total = "total", n_surv = "survived", duration_unit = "minutes")
 fit <- fit_4pl(std, family = "binomial", method = "bootstrap", quiet = TRUE)

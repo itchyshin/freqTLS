@@ -94,8 +94,9 @@ deviations alongside \code{re_sd} / \code{re_sd_z}; realised deviations are in
 random-effect mode (default \code{"colony"}).}
 
 \item{tref}{Reference time at which \code{CTmax} is defined, in minutes (default
-\code{1}, one minute). Supply \code{tref = 60} to simulate the package's one-hour
-fitting default.}
+\code{1}, one minute). To match the package's one-hour fitting default, supply
+\code{tref = 60} together with minute-valued durations such as
+\code{times = c(30, 60, 120, 240, 480)}.}
 
 \item{seed}{Optional integer seed for reproducibility.}
 }

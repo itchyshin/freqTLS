@@ -22,19 +22,24 @@ extract_tdt(
 (50\% survival), or a numeric survival level in \verb{(0, 1)} for an LTx CTmax.
 An absolute target must have one crossing inside the observed temperature
 range for every fitted group. Constant or cell-mean shapes use the closed
-form; temperature-varying shapes use a bounded inverse.}
+form; temperature-varying shapes use a bounded inverse. This target changes
+\code{CTmax} (and \code{T_crit} when requested); returned \code{z} remains the model's
+thermal-sensitivity coordinate at the relative curve midpoint.}
 
 \item{lethal}{If \code{TRUE}, also derive \code{T_crit} (the damage-rate-floor critical
 temperature, using a one-hour anchor for constant shapes and a bounded
 inverse at the equivalent duration for temperature-varying shapes. \code{rate}
 is log-uniform over \code{TC_rate_range}.}
 
-\item{TC_rate_range}{Damage-rate floor range (percent of lethal dose per hour)
-for \code{T_crit}. Default \code{c(0.1, 1)}.}
+\item{TC_rate_range}{Two finite positive damage-rate floor endpoints (percent
+of lethal dose per hour) for \code{T_crit}, in non-decreasing order. Equal
+endpoints specify a fixed rate. Used only when \code{lethal = TRUE}; default
+\code{c(0.1, 1)}.}
 
 \item{nboot}{Number of bootstrap replicates (default 1000; smaller is faster).}
 
-\item{level}{Confidence level (default 0.95).}
+\item{level}{Confidence level, one number strictly between zero and one
+(default 0.95).}
 
 \item{seed}{Optional RNG seed for reproducible replicates / rate draws.}
 
@@ -46,7 +51,9 @@ A list with \verb{$z}, \verb{$CTmax}, (\verb{$T_crit} when \code{lethal}), and \
 Each quantity is \verb{list(draws = <tibble>, summary = <tibble>)}. Column names
 follow bayesTLS: \code{z_median/z_lower/z_upper} for z; \code{temp_median/temp_lower/ temp_upper} for CTmax and T_crit; per-draw value columns are \code{z} / \code{temp}.
 \verb{$meta$tref} records the reference time; \verb{$meta$duration_unit} is retained
-when the input is a \code{\link[=fit_4pl]{fit_4pl()}} workflow.
+when the input is a \code{\link[=fit_4pl]{fit_4pl()}} workflow. \verb{$meta$z_definition} clarifies
+that \code{z} remains the relative-midpoint model coordinate even when an
+absolute survival target was used for \code{CTmax} or \code{T_crit}.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::extract_tdt()}. Runs a parametric bootstrap
@@ -68,7 +75,8 @@ successful crossings over the pooled fitted temperature range.
 }
 \examples{
 \donttest{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
   n_total = "total", n_surv = "survived", duration_unit = "minutes"

@@ -66,10 +66,16 @@ parameters in \code{src/profile_tls.cpp} (\code{beta_low}, \code{beta_up}, \code
 \code{beta_CT}, \code{beta_logz}, \code{log_phi}).}
 
 \item{control}{List of optimiser controls; \code{optimizer} is passed to
-\code{\link[stats:nlminb]{stats::nlminb()}}'s \code{control}, and \code{trace} toggles optimiser output.}
+\code{\link[stats:nlminb]{stats::nlminb()}}'s \code{control}, and \code{trace} toggles optimiser output.
+Optimizer settings must be finite numeric values in their valid ranges;
+\code{scale} may be a positive numeric vector and is passed to \code{nlminb()};
+\code{scale.init} is one positive scalar, and \code{abs.tol = 0} disables the
+absolute convergence check. Integer controls must fit R's integer range.
+Unrecognised controls and Bayesian
+HMC settings such as \code{adapt_delta} and \code{max_treedepth} are rejected.}
 
-\item{trace}{Logical; print optimiser progress. A shortcut for
-\code{control$trace}.}
+\item{trace}{Logical scalar; print optimiser progress. \code{NA} and non-logical
+values are rejected. \code{TRUE} also enables \code{control$trace}.}
 
 \item{quiet}{Logical; if \code{TRUE}, suppress freqTLS's own data-adequacy and
 identifiability diagnostic warnings and messages (the few-groups, beta
@@ -152,7 +158,8 @@ effects fits.
 }
 
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 fit$estimates

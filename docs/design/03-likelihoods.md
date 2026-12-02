@@ -55,10 +55,30 @@ form `lchoose(n,y) + lbeta(y+a,yf+b) - lbeta(a,b)`, including at extreme `phi`.
 
 ## Beta likelihood with explicit left censoring (family_code 2)
 
-For an uncensored continuous proportion, the contribution remains
-`-dbeta(y_i, a_i, b_i, log = TRUE)`. A row marked by the explicit logical
-`left_censored` input contributes the probability that the latent proportion
-falls at or below its supplied detection limit `L_i`:
+For an uncensored continuous proportion, the contribution is the Beta log
+density with `a_i = max(p_i * phi, 1e-8)` and
+`b_i = max((1 - p_i) * phi, 1e-8)`. When both shapes are at least 16, the
+implementation combines the Stirling normalization and observation terms as
+
+```
+log f(y_i) = -phi * KL(Bernoulli(p_i) || Bernoulli(y_i))
+             + 0.5 * log(phi * p_i * (1 - p_i))
+             - log(sqrt(2 * pi)) - log(y_i * (1 - y_i))
+             + C(phi) - C(a_i) - C(b_i),
+```
+
+where `C(x)` is the Stirling correction to `log Gamma(x)`. A Taylor series for
+`r - log(1 + r)` retains the quadratic deviance when `y_i` is very close to
+`p_i`; this preserves the log-precision score instead of subtracting nearly
+equal large log-Gamma values. If either shape is below 16, a scaled log-Gamma
+increment computes the normalization. The value and score agree with R's
+`dbeta()` through `phi = 1e17` in focused tests, including mixed exact and
+censored data. At more extreme precision with off-center observations, the
+log density can exceed double-precision range.
+
+A row marked by the explicit logical `left_censored` input contributes the
+probability that the latent proportion falls at or below its supplied
+detection limit `L_i`:
 
 ```
 nll_i = -log F_Beta(L_i; a_i, b_i),
@@ -66,12 +86,24 @@ nll_i = -log F_Beta(L_i; a_i, b_i),
 
 where `a_i = max(p_i * phi, 1e-8)` and
 `b_i = max((1 - p_i) * phi, 1e-8)`, matching the exact-density path. The
-likelihood evaluates the regularized incomplete-beta CDF in log space, with a
-continued-fraction tail calculation and a central large-shape Edgeworth
-approximation; the compiled value and `log_phi` derivative are checked against
-R's `pbeta()`. Both inputs are required together, and zero responses are never
-automatically interpreted as censored. Bootstrap replicates redraw latent Beta
-values and apply each row's limit to generate new censor flags.
+likelihood evaluates the regularized incomplete-beta CDF in log space.
+Small-shape tails use a continued fraction; for fixed limits below `1e-8`, a
+log-prefactor continued fraction keeps second derivatives finite. Near the mean
+with large shapes, a three-node Gauss-Legendre integral starts from a nearby
+TOMS 708 anchor to avoid differentiating its square-root expansion at zero;
+other cases use TOMS 708 directly. Values, scores, and Hessians are checked
+against R's `pbeta()` over ordinary, tail, and central cases. Both censoring
+inputs are required together, and zero responses are never automatically
+interpreted as censored. Bootstrap replicates redraw latent Beta values and
+apply each row's limit to generate new censor flags.
+
+When censoring columns are supplied, standardization preserves exact interior
+proportions and flagged placeholders. It clamps only exact 0/1 endpoints for
+the Beta density; an exact upper endpoint is rejected if the requested
+`proportion_eps` would clamp it below its detection limit. Direct fitting also
+changes only exact uncensored endpoints, leaving other exact observations and
+censored placeholders untouched. Without censoring columns, the documented
+`proportion_eps` range clamp continues to apply to exact proportions.
 
 ## REPORT and ADREPORT
 
@@ -83,7 +115,7 @@ REPORT(low); REPORT(up); REPORT(k); REPORT(phi);
 REPORT(beta_CT); REPORT(z_group); REPORT(p_fitted);
 ADREPORT(low); ADREPORT(up); ADREPORT(k);
 ADREPORT(beta_CT); ADREPORT(beta_logz); ADREPORT(z_group);
-if (family_code == 1) ADREPORT(phi);
+if (family_code >= 1) ADREPORT(phi);
 ```
 
 `z_group = exp(beta_logz)` is the per-group thermal sensitivity on the natural

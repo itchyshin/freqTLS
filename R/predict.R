@@ -11,8 +11,8 @@
 #' controls the curve's steepness. The model fits `log_z = log(z)` internally,
 #' then reports positive natural-scale `z` values.
 #'
-#' \deqn{mid = \log_{10}(t_{ref}) - (temp - CTmax_g) / z_g}
-#' \deqn{p = low + (up - low)\,\mathrm{plogis}(-k(\log_{10}(duration) - mid)).}
+#' In R notation, `mid = log10(tref) - (temp - CTmax) / z` and
+#' `p = low + (up - low) * plogis(-k * (log10(duration) - mid))`.
 #'
 #' @details
 #' Four response types are available:
@@ -40,6 +40,9 @@
 #' @param newdata A data frame with numeric columns `temp` and `duration`, plus
 #'   every predictor used in the fitted `CTmax`, `log_z`, `low`, `up`, and
 #'   `log_k` fixed designs. Include `group` for a grouped column-interface fit.
+#'   For a formula fit whose `temp()` axis uses another source-column name,
+#'   temperature-dependent shape predictions rebuild that source column from
+#'   `newdata$temp`.
 #'   Conditional random-effect predictions additionally require every fitted
 #'   grouping column. `duration` must be strictly positive (it is
 #'   `log10`-transformed). For `type = "midpoint"` or `"parameters"`, `duration`
@@ -57,10 +60,11 @@
 #'   numeric vector with one element per row; survival values lie in `(0, 1)`.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
-#' nd <- expand.grid(temp = c(34, 36, 38), duration = c(1, 2, 4))
+#' nd <- expand.grid(temp = c(34, 36, 38), duration = c(60, 120, 240))
 #' predict(fit, nd, type = "survival")
 #'
 #' # A continuous predictor used by CTmax and log_z must also be in newdata.
@@ -70,11 +74,12 @@
 #'          CTmax ~ x, log_z ~ x),
 #'   data = d, family = "binomial", tref = 60
 #' )
-#' predict(fit_x, data.frame(temp = 36, duration = 2, x = c(-1, 1)))
+#' predict(fit_x, data.frame(temp = 36, duration = 60, x = c(-1, 1)))
 #'
 #' \donttest{
 #' # Choose population or fitted-group prediction explicitly for an RE fit.
 #' dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+#'                     times = c(30, 60, 120, 240, 480), tref = 60,
 #'                     re_sd = 1, n_re_groups = 8, seed = 2)
 #' fit_re <- fit_tls(
 #'   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -82,7 +87,7 @@
 #'   data = dre, family = "binomial", tref = 60
 #' )
 #' colony <- as.character(ranef(fit_re)$group[1])
-#' nd_re <- data.frame(temp = 36, duration = 2, colony = colony)
+#' nd_re <- data.frame(temp = 36, duration = 60, colony = colony)
 #' predict(fit_re, nd_re, re.form = "population")
 #' predict(fit_re, nd_re, re.form = "conditional")
 #' }
@@ -207,6 +212,14 @@ predict.freq_tls <- function(object, newdata,
 #' @noRd
 tls_predict_pars <- function(fit, newdata, re.form = "population",
                              include_shapes = TRUE) {
+  temp_variable <- fit$prediction_meta$temp_variable %||% NULL
+  if (!is.null(temp_variable) && !identical(temp_variable, "temp") &&
+      "temp" %in% names(newdata)) {
+    # The response formula's `temp(<column>)` identifies the same physical
+    # coordinate used by predict()'s `newdata$temp`. Rebuild the source column
+    # from that coordinate so shape slopes cannot be evaluated at a stale value.
+    newdata[[temp_variable]] <- newdata$temp
+  }
   est <- fit$estimates
   levels_g <- fit$group_levels
   ng <- length(levels_g)
@@ -326,7 +339,13 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
         x = "Prediction columns: {.val {colnames(Xn)}}."
       ))
     }
-    as.numeric(Xn %*% beta_of(beta_name))
+    beta <- beta_of(beta_name)
+    if (any(is.infinite(beta)) && tls_is_onehot(Xn)) {
+      # A rounded asymptote can map to an infinite logit. Select the active
+      # cell directly so zero weights never multiply another cell's infinity.
+      return(beta[max.col(Xn, ties.method = "first")])
+    }
+    as.numeric(Xn %*% beta)
   }
 
   # CTmax and log_z share a fixed design. The legacy grouped-factor path above
@@ -494,10 +513,11 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
 #'   (and `group` when the fit is grouped).
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
-#' head(predict_survival_surface(fit, temps = c(34, 36, 38), times = c(1, 2, 4)))
+#' head(predict_survival_surface(fit, temps = c(34, 36, 38), times = c(60, 120, 240)))
 #'
 #' @export
 predict_survival_surface <- function(object, temps = NULL, times = NULL,
@@ -573,7 +593,7 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #' Survival follows
 #' `p = low + (up - low) * plogis(-k (log10(duration) - mid))`, so the duration
 #' at which survival equals a target `p` solves
-#' \deqn{\log_{10}(duration) = mid - \mathrm{qlogis}\!\left(\frac{p - low}{up - low}\right) / k.}
+#' `log10(duration) = mid - qlogis((p - low) / (up - low)) / k`.
 #' The target must lie strictly between `low` and `up` for a finite crossing;
 #' otherwise the survival curve never reaches `p` and `derive_lt()` aborts with
 #' an explanatory message (confidence-language, never silent).
@@ -595,7 +615,8 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #'   duration unit; `standardize_data()` fits use minutes.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' # Absolute 50% survival duration at 36 C:
@@ -682,7 +703,7 @@ tls_observed_temp_bounds <- function(fit) {
 tls_absolute_threshold_root <- function(fit, target, duration, group = NULL,
                                          bounds = tls_observed_temp_bounds(fit),
                                          cell = list()) {
-  cell <- tls_validate_derived_cell(cell)
+  cell <- tls_validate_derived_cell(cell, fit = fit)
   value <- function(temp) {
     nd <- as.data.frame(c(list(temp = temp), cell), stringsAsFactors = FALSE)
     if (!is.null(group) && is.null(cell$group)) {
@@ -696,7 +717,7 @@ tls_absolute_threshold_root <- function(fit, target, duration, group = NULL,
   tls_bounded_root(value, target = target, bounds = bounds)
 }
 
-tls_validate_derived_cell <- function(cell) {
+tls_validate_derived_cell <- function(cell, fit = NULL) {
   if (is.null(cell)) return(list())
   if (is.data.frame(cell)) {
     if (nrow(cell) != 1L) {
@@ -713,17 +734,34 @@ tls_validate_derived_cell <- function(cell) {
       i = "For a crossed CTmax design, supply every source column needed by the fitted CTmax and shape formulas, using factor values with their fitted levels when appropriate."
     ))
   }
+  temperature_vars <- c("temp", "temp_c")
+  if (!is.null(fit$prediction_meta$temp_variable)) {
+    temperature_vars <- c(temperature_vars, fit$prediction_meta$temp_variable)
+  }
+  overridden_temperature <- intersect(names(cell), unique(temperature_vars))
+  if (length(overridden_temperature)) {
+    cli::cli_abort(c(
+      "Temperature predictors cannot be supplied in {.arg cell} for an absolute threshold inversion.",
+      i = "The inversion solves for temperature, so remove {.val {overridden_temperature}} from {.arg cell}."
+    ))
+  }
   cell
 }
 
 tls_temperature_varying_shapes <- function(
-    fit, allowed_vars = c("temp", "temp_c", "group")) {
+    fit, allowed_vars = NULL) {
+  temperature_vars <- unique(c(
+    "temp", "temp_c", fit$prediction_meta$temp_variable %||% NULL
+  ))
+  allowed_vars <- unique(c(
+    allowed_vars %||% "group", temperature_vars
+  ))
   varying <- tls_bootstrap_varying_shapes(fit)
   varying[vapply(varying, function(role) {
     rhs <- fit$shape_terms[[role]] %||% NULL
     if (is.null(rhs)) return(FALSE)
     vars <- all.vars(tls_formula_rhs(rhs))
-    any(vars %in% c("temp", "temp_c")) &&
+    any(vars %in% temperature_vars) &&
       all(vars %in% allowed_vars)
   }, logical(1))]
 }
@@ -751,16 +789,48 @@ tls_fit_with_boot_draw <- function(fit, draw) {
   at <- match(out$estimates$parameter, names(draw))
   if (anyNA(at)) return(NULL)
   out$estimates$estimate <- as.numeric(draw[at])
+
+  X_CT <- fit$tmb_inputs$data$X_CT
+  X_logz <- fit$tmb_inputs$data$X_logz
+  general_fixed <- ncol(X_CT) > 1L && is.null(fit$diag_data$group)
+  if (general_fixed) {
+    ct_labels <- paste0("CTmax:", colnames(X_CT))
+    z_labels <- paste0("z:", colnames(X_logz))
+    if (!all(c(ct_labels, z_labels) %in% names(draw))) return(NULL)
+    ix_ct <- which(names(out$par) == "beta_CT")
+    ix_logz <- which(names(out$par) == "beta_logz")
+    ct_values <- unname(draw[ct_labels])
+    z_values <- unname(draw[z_labels])
+    if (length(ix_ct) != length(ct_values) ||
+        length(ix_logz) != length(z_values) ||
+        any(!is.finite(ct_values)) || any(!is.finite(z_values)) ||
+        any(z_values <= 0)) return(NULL)
+    out$par[ix_ct] <- ct_values
+    out$par[ix_logz] <- log(z_values)
+  }
+
   for (spec in list(
     list(role = "low", beta = "beta_low", natural = "low", X = fit$tmb_inputs$data$X_low),
     list(role = "up", beta = "beta_up", natural = "up", X = fit$tmb_inputs$data$X_up),
     list(role = "log_k", beta = "beta_logk", natural = "k", X = fit$tmb_inputs$data$X_logk)
   )) {
-    if (tls_is_constant_design(spec$X) || tls_is_onehot(spec$X)) next
+    if (tls_is_constant_design(spec$X)) next
     labels <- paste0(spec$natural, ":", colnames(spec$X))
     ix <- which(names(out$par) == spec$beta)
     vals <- draw[labels]
     if (length(ix) != length(vals) || any(!is.finite(vals))) return(NULL)
+    if (tls_is_onehot(spec$X)) {
+      if (identical(spec$role, "log_k")) {
+        if (any(vals <= 0)) return(NULL)
+        vals <- log(vals)
+      } else {
+        bounds <- fit$tmb_inputs$data
+        lower <- bounds[[paste0(spec$role, "_min")]]
+        width <- bounds[[paste0(spec$role, "_w")]]
+        if (any(vals < lower | vals > lower + width)) return(NULL)
+        vals <- stats::qlogis(pmin((vals - lower) / width, 1))
+      }
+    }
     out$par[ix] <- vals
   }
   out
@@ -776,19 +846,20 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #' threshold critical temperature (the analogue of the `bayesTLS`
 #' `extract_tdt()` absolute mode), with the asymmetry correction
 #' `qlogis((surv - low) / (up - low)) / k` built in.
-#' If a shape varies with temperature, `derive_ctmax()` instead uses a 201-point
-#' bounded scan and refines one detected crossing inside `temp_bounds` (the
-#' observed range by default). Crossings closer than the scan spacing may not be
-#' distinguished.
+#' For a supplied absolute `surv` target, a temperature-varying shape uses a
+#' 201-point bounded scan and refines one crossing detected inside `temp_bounds`
+#' (the observed range by default). The relative default uses the analytic
+#' inverse. Crossings closer than the scan spacing may not be distinguished.
 #'
 #' @details
 #' Solving `surv = low + (up - low) * plogis(-k (log10(duration) - mid))` with
 #' `mid = log10(tref) - (temp - CTmax) / z` for the temperature gives
-#' \deqn{temp = CTmax - z\Big(\log_{10} duration - \log_{10} t_{ref} +
-#'   \mathrm{qlogis}\!\big(\tfrac{surv - low}{up - low}\big) / k\Big).}
+#' `temp = CTmax - z * (log10(duration) - log10(tref) +
+#' qlogis((surv - low) / (up - low)) / k)`.
 #' The target `surv` must lie strictly between `low` and `up`.
-#' A temperature-varying shape uses bounded numerical inversion and requires
-#' one crossing detected by the fixed grid inside the search interval.
+#' For a supplied absolute `surv` target, a temperature-varying shape uses bounded
+#' numerical inversion and requires one crossing detected by the fixed grid
+#' inside the search interval. The relative default is evaluated analytically.
 #' For a random-effects fit this is a population-level derived quantity; it does
 #' not add a group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
@@ -803,17 +874,20 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #'   formula uses one of the source columns, for example
 #'   `cell = list(group = factor("A", levels = c("A", "B")),
 #'   site = factor("north", levels = c("north", "south")))` for
-#'   `CTmax ~ group:site`.
+#'   `CTmax ~ group:site`. For an absolute inversion, omit `temp`, `temp_c`,
+#'   and the source column named in `temp()`; the inversion sets those from its
+#'   candidate temperature.
 #' @param temp_bounds Optional finite increasing temperature bounds for the
 #'   numerical inverse used when a fitted shape depends on temperature. The
 #'   default is the fitted data's observed temperature range.
 #' @return A numeric vector of temperatures (degrees C), one per `duration`.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' derive_ctmax(fit)                                  # ~ CTmax (relative, at tref)
-#' derive_ctmax(fit, surv = 0.5, duration = c(1, 4))  # absolute 50% survival
+#' derive_ctmax(fit, surv = 0.5, duration = c(60, 240)) # absolute 50% survival
 #' @export
 derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
                          temp_bounds = NULL, cell = NULL) {
@@ -822,7 +896,7 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
   group <- tls_validate_derived_group(object, group)
-  cell <- tls_validate_derived_cell(cell)
+  cell <- tls_validate_derived_cell(cell, fit = object)
   if (is.null(duration)) duration <- object$tref
   if (!is.numeric(duration) || length(duration) == 0L) {
     cli::cli_abort("{.arg duration} must be a non-empty numeric vector.")
@@ -832,7 +906,9 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
   }
   absolute_target <- !is.null(surv)
   varying_shapes <- tls_bootstrap_varying_shapes(object)
-  temperature_shapes <- tls_temperature_varying_shapes(object)
+  temperature_shapes <- tls_temperature_varying_shapes(
+    object, allowed_vars = unique(c("temp", "temp_c", "group", names(cell)))
+  )
   if (absolute_target && length(varying_shapes)) {
     if (length(setdiff(varying_shapes, temperature_shapes))) {
       cli::cli_abort(c(
@@ -912,9 +988,9 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #' `rate`. It is the maximum-likelihood analogue of the `bayesTLS`
 #' `extract_tdt()` absolute-family `T_crit`. It first expresses the requested
 #' survival threshold at one hour, then applies the rate floor:
-#' \deqn{T_{crit} = CTmax - z\log_{10}(60/tref) -
-#' z\,\mathrm{qlogis}((target\_surv-low)/(up-low))/k +
-#' z\log_{10}(rate/100).}
+#' `T_crit = CTmax - z * log10(60 / tref) -
+#' z * qlogis((target_surv - low) / (up - low)) / k +
+#' z * log10(rate / 100)`.
 #' At `rate = 100`, the result is the one-hour temperature at `target_surv`.
 #' Lower rates place `T_crit` below that one-hour threshold for constant shapes.
 #' For temperature-varying shapes, freqTLS instead solves for a unique crossing
@@ -955,11 +1031,14 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #' @param target_surv One survival probability strictly between the fitted
 #'   asymptotes. `NULL` (default) selects the relative midpoint.
 #' @param cell Optional named list of one-row predictor values for a general
-#'   formula design whose CTmax cells combine source columns.
+#'   formula design whose CTmax cells combine source columns. For an absolute
+#'   inversion, omit `temp`, `temp_c`, and the source column named in `temp()`;
+#'   the inversion sets those from its candidate temperature.
 #' @return A numeric vector of critical temperatures (degrees C), one per `rate`.
 #' @seealso [derive_ctmax()] for the absolute-threshold critical temperature.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' derive_tcrit(fit, rate = c(0.1, 1)) # lower thermal thresholds
@@ -970,10 +1049,12 @@ derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL,
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
-  varying_shapes <- tls_bootstrap_varying_shapes(object)
-  temperature_shapes <- tls_temperature_varying_shapes(object)
   group <- tls_validate_derived_group(object, group)
-  cell <- tls_validate_derived_cell(cell)
+  cell <- tls_validate_derived_cell(cell, fit = object)
+  varying_shapes <- tls_bootstrap_varying_shapes(object)
+  temperature_shapes <- tls_temperature_varying_shapes(
+    object, allowed_vars = unique(c("temp", "temp_c", "group", names(cell)))
+  )
   absolute_target <- !is.null(target_surv)
   if (!is.numeric(rate) || length(rate) == 0L || anyNA(rate) ||
       any(!is.finite(rate)) || any(rate <= 0)) {

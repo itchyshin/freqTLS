@@ -162,6 +162,7 @@ interpretation.
 ```{r logz-re}
 set.seed(2)
 dz <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                   times = c(30, 60, 120, 240, 480), tref = 60,
                    re_sd_z = 0.3, n_re_groups = 14, seed = 2)
 fit_z <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -188,6 +189,7 @@ variances (all cross-correlations forced to zero) and warns:
 ```{r combined}
 set.seed(3)
 db <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                   times = c(30, 60, 120, 240, 480), tref = 60,
                    re_sd = 1.2, re_sd_z = 0.3, n_re_groups = 14, seed = 3)
 # Both random intercepts on the same `colony` grouping. This fits, but emits a
 # warning that the two variances are independent (no correlation term); we pass

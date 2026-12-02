@@ -190,7 +190,9 @@ the Laplace ML path does not). For `sigma_CTmax`, simulation with 30 groups and
 (≈ the between-group coefficient of variation of `z`), so it is multiplicative, not
 additive; read `exp(sigma_logz)` as the fold-spread. The fixed effects `CTmax`/`z`
 recover essentially unbiased in both cases. Treat the variance components
-cautiously with few groups; the parser warns below three levels.
+cautiously with few groups; the formula parser warns below eight levels. The
+warning says the variance component may be weakly identified and that coverage
+is still under evaluation; it does not recommend one interval method.
 
 ## Phase 2
 

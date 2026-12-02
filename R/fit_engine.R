@@ -1,3 +1,110 @@
+# Validate the only optimizer controls consumed by the shared TMB engine.
+tdt_validate_trace <- function(trace) {
+  if (!is.logical(trace) || length(trace) != 1L || is.na(trace)) {
+    cli::cli_abort("{.arg trace} must be one non-missing logical value.")
+  }
+  trace
+}
+
+tdt_validate_optimizer_control <- function(control) {
+  if (is.null(control)) control <- list()
+  if (!is.list(control)) {
+    cli::cli_abort("{.arg control} must be a named list.")
+  }
+  control_names <- names(control)
+  if (anyDuplicated(control_names)) {
+    duplicate_names <- unique(control_names[duplicated(control_names)])
+    cli::cli_abort("Duplicate control name{?s}: {.val {duplicate_names}}.")
+  }
+  if (length(control) &&
+      (is.null(control_names) || any(!nzchar(control_names)))) {
+    cli::cli_abort("Every element in {.arg control} must have a name.")
+  }
+  hmc_controls <- intersect(control_names, c("adapt_delta", "max_treedepth"))
+  if (length(hmc_controls)) {
+    cli::cli_abort(c(
+      "Recognized Bayesian HMC control{?s} in {.arg control} are not used by freqTLS: {.val {hmc_controls}}.",
+      i = "freqTLS uses maximum likelihood. Put supported optimizer settings in {.code control = list(optimizer = list(...))}."
+    ))
+  }
+  unknown_controls <- setdiff(control_names, c("optimizer", "trace"))
+  if (length(unknown_controls)) {
+    cli::cli_abort(
+      "Argument{?s} {.val {unknown_controls}} in {.arg control} not recognized by freqTLS."
+    )
+  }
+  if ("trace" %in% control_names &&
+      (!is.logical(control$trace) || length(control$trace) != 1L ||
+       is.na(control$trace))) {
+    cli::cli_abort("{.arg control$trace} must be one non-missing logical value.")
+  }
+  if ("optimizer" %in% control_names && !is.null(control$optimizer)) {
+    if (!is.list(control$optimizer)) {
+      cli::cli_abort("{.arg control$optimizer} must be a named list.")
+    }
+    optimizer_names <- names(control$optimizer)
+    if (anyDuplicated(optimizer_names)) {
+      duplicate_names <- unique(optimizer_names[duplicated(optimizer_names)])
+      cli::cli_abort("Duplicate optimizer control name{?s}: {.val {duplicate_names}}.")
+    }
+    if (length(control$optimizer) &&
+        (is.null(optimizer_names) || any(!nzchar(optimizer_names)))) {
+      cli::cli_abort("Every element in {.arg control$optimizer} must have a name.")
+    }
+    allowed_optimizer_controls <- c(
+      "eval.max", "iter.max", "trace", "abs.tol", "rel.tol", "x.tol",
+      "xf.tol", "step.min", "step.max", "sing.tol", "scale.init", "diff.g",
+      "scale"
+    )
+    unknown_optimizer_controls <- setdiff(
+      optimizer_names, allowed_optimizer_controls
+    )
+    if (length(unknown_optimizer_controls)) {
+      cli::cli_abort(
+        "optimizer control{?s} {.val {unknown_optimizer_controls}} not recognized by stats::nlminb."
+      )
+    }
+    for (name in optimizer_names) {
+      value <- control$optimizer[[name]]
+      if (name == "scale.init" && length(value) != 1L) {
+        cli::cli_abort("optimizer control {.val scale.init} must be one finite numeric value.")
+      }
+      valid_shape <- if (name == "scale") length(value) > 0L else
+        length(value) == 1L
+      if (!is.numeric(value) || !valid_shape || any(!is.finite(value))) {
+        cli::cli_abort(c(
+          "optimizer control {.val {name}} must contain finite numeric value{?s}.",
+          i = "Use one value, except {.arg scale}, which is expanded to the parameter vector."
+        ))
+      }
+      if (name %in% c("eval.max", "iter.max")) {
+        if (any(value < 1) || any(value != floor(value)) ||
+            any(value > .Machine$integer.max)) {
+          cli::cli_abort(
+            "optimizer control {.val {name}} must contain positive integer value{?s} within the R integer range."
+          )
+        }
+      } else if (name == "trace") {
+        if (value < 0 || value != floor(value) ||
+            value > .Machine$integer.max) {
+          cli::cli_abort(
+            "optimizer control {.val {name}} must be a non-negative integer within the R integer range."
+          )
+        }
+      } else if (name == "abs.tol") {
+        if (any(value < 0)) {
+          cli::cli_abort("optimizer control {.val abs.tol} must be non-negative.")
+        }
+      } else if (any(value <= 0)) {
+        cli::cli_abort(
+          "optimizer control {.val {name}} must contain positive value{?s}."
+        )
+      }
+    }
+  }
+  control
+}
+
 #' Fit the freqTLS TMB objective and extract its state
 #'
 #' Internal engine: assembles the TMB AD function, optimises it with
@@ -38,12 +145,17 @@ fit_tls_engine <- function(tmb_data, parameters, map = list(), control = list(),
     silent = silent
   )
 
+  optimizer_control <- control$optimizer %||% list()
+  optimizer_scale <- optimizer_control$scale %||% 1
+  optimizer_control$scale <- NULL
+
   opt <- tryCatch(
     stats::nlminb(
       start = obj$par,
       objective = obj$fn,
       gradient = obj$gr,
-      control = control$optimizer %||% list()
+      scale = optimizer_scale,
+      control = optimizer_control
     ),
     error = function(e) e
   )
