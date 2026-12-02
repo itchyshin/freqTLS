@@ -501,8 +501,9 @@ tls_mle_par_list <- function(fit, template) {
 tls_profile_ci_curve <- function(fit, target, level, npoints, trace) {
   nll_hat <- -fit$logLik
   df_t <- tls_ci_df(fit)
-  # Bates-Watts profile-t: compare the deviance to t^2 (not chi-square_1) so the
-  # interval is small-sample calibrated (t^2 -> chi-square_1 as df -> Inf).
+  # Bates-Watts profile-t cutoff: compare the deviance to t^2 (not chi-square_1).
+  # This cutoff approaches chi-square_1 as df -> Inf; that limit does not imply
+  # finite-sample coverage for every design.
   cutoff <- stats::qt(1 - (1 - level) / 2, df = df_t)^2
   nll_fun <- tls_profile_nll_fun(fit, target, trace)
   theta_hat <- target$theta_hat
@@ -568,7 +569,7 @@ tls_profile_ci_curve <- function(fit, target, level, npoints, trace) {
   if (is.finite(min_dev) && min_dev < -1e-3) {
     cli::cli_warn(c(
       "The profile deviance for {.val {target$parm}} dips below zero away from the reported MLE (min {signif(min_dev, 3)}).",
-      i = "The reported optimum may be on a boundary or not a true interior maximum; the profile-t calibration of the interval is unreliable."
+      i = "The reported optimum may be on a boundary or not a true interior maximum; the profile-t approximation may be unreliable."
     ))
   }
 

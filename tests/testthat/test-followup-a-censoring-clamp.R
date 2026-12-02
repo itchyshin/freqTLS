@@ -57,3 +57,21 @@ test_that("direct censored Beta fitting clamps only exact boundary rows", {
   expect_equal(fit$tmb_inputs$data$y[3], 5e-7)
   expect_identical(fit$tmb_inputs$data$left_censored[3], 1L)
 })
+
+test_that("direct censored Beta fitting rejects an endpoint clamp below its limit", {
+  dat <- simulate_tls(
+    family = "beta", times = rep(c(1, 2, 4, 8), length.out = 12),
+    CTmax = 36, z = 4, phi = 40, seed = 142
+  )
+  dat$prop[1] <- 1
+  dat$left_censored <- rep(FALSE, nrow(dat))
+  dat$censor_limit <- pmax(1e-8, pmin(dat$prop / 2, 0.1))
+  dat$censor_limit[1] <- 0.9999995
+
+  expect_error(
+    fit_tls(dat, y = prop, time = duration, temp = temp,
+            family = "beta", tref = 1, quiet = TRUE,
+            left_censored = left_censored, censor_limit = censor_limit),
+    "cannot be clamped above its detection limit"
+  )
+})

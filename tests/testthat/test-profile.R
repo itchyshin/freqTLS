@@ -53,7 +53,10 @@ test_that("non-monotone profile curves warn", {
 
 test_that("profile rejects a non-zero deviance at the fitted estimate", {
   fixture <- profile_warning_fixture(function(theta) 1 + theta^2)
-  result <- tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE)
+  expect_warning(
+    result <- tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE),
+    "not approximately zero"
+  )
 
   expect_identical(result$conf.status, "invalid_center")
   expect_true(is.na(result$conf.low) && is.na(result$conf.high))
@@ -61,8 +64,11 @@ test_that("profile rejects a non-zero deviance at the fitted estimate", {
 
 test_that("profile requires the fitted center to lie inside the confidence set", {
   fixture <- profile_warning_fixture(function(theta) 0.0005 + theta^2)
-  result <- tls_profile_ci_curve(
-    fixture$fit, fixture$target, level = 0.001, npoints = 31, trace = FALSE
+  expect_warning(
+    result <- tls_profile_ci_curve(
+      fixture$fit, fixture$target, level = 0.001, npoints = 31, trace = FALSE
+    ),
+    "not approximately zero"
   )
 
   expect_identical(result$conf.status, "invalid_center")
@@ -145,7 +151,7 @@ test_that("negative deviance away from the MLE warns about an optimizer mismatch
   )
   expect_true(any(grepl("dips below zero away from the reported MLE", warnings)))
   expect_true(any(grepl("reported optimum may be on a boundary or not a true interior maximum", warnings)))
-  expect_true(any(grepl("profile-t calibration of the interval is unreliable", warnings)))
+  expect_true(any(grepl("profile-t approximation may be unreliable", warnings)))
   expect_identical(result$conf.status, "optimizer_mismatch")
   mle_index <- which.min(abs(result$profile_value - fixture$target$estimate))
   expect_equal(result$deviance[[mle_index]], 0, tolerance = 1e-12)

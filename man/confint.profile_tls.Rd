@@ -85,8 +85,9 @@ back-transformed.
 intervals: survival counts are regenerated at the observed design from the
 fitted 4PL, the model is refitted \code{nboot} times, and the interval is the
 percentile range of the replicate estimates. This is a frequentist
-resampling interval, not a posterior or credible interval. It returns a finite interval
-only when enough stable, non-degenerate refits remain.
+resampling interval, not a posterior or credible interval. A finite interval
+requires at least 20 usable refits; otherwise limits are \code{NA} with
+\code{conf.status = "bootstrap_unstable"}.
 }
 
 When a fixed-effects profile does not close on one side, or the fitted Hessian

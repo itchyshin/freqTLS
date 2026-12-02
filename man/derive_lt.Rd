@@ -35,6 +35,8 @@ Survival follows
 \code{p = low + (up - low) * plogis(-k (log10(duration) - mid))}, so the duration
 at which survival equals a target \code{p} solves
 \code{log10(duration) = mid - qlogis((p - low) / (up - low)) / k}.
+The implementation evaluates this logit as \code{log(p - low) - log(up - p)}
+to retain finite values for targets very close to either asymptote.
 The target must lie strictly between \code{low} and \code{up} for a finite crossing;
 otherwise the survival curve never reaches \code{p} and \code{derive_lt()} aborts with
 an explanatory message (confidence-language, never silent).

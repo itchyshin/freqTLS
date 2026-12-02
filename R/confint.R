@@ -20,8 +20,9 @@
 #'   intervals: survival counts are regenerated at the observed design from the
 #'   fitted 4PL, the model is refitted `nboot` times, and the interval is the
 #'   percentile range of the replicate estimates. This is a frequentist
-#'   resampling interval, not a posterior or credible interval. It returns a finite interval
-#'   only when enough stable, non-degenerate refits remain.
+#'   resampling interval, not a posterior or credible interval. A finite interval
+#'   requires at least 20 usable refits; otherwise limits are `NA` with
+#'   `conf.status = "bootstrap_unstable"`.
 #'
 #' When a fixed-effects profile does not close on one side, or the fitted Hessian
 #' is not positive definite (`pdHess = FALSE`), `confint()` attempts a parametric
@@ -175,8 +176,9 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
 
   # Weak-phi fallback. Profiling CTmax / z / log_z under a weakly-identified
   # beta-binomial dispersion under-covers: the profiled-out phi runs to the
-  # binomial limit and the interval goes too narrow, while the Wald interval stays
-  # calibrated (the joint Hessian propagates the flat-phi uncertainty). Route the
+  # binomial limit and the interval goes too narrow. The joint Wald interval
+  # propagates flat-phi uncertainty and had better coverage in tested designs,
+  # but that is not a general coverage guarantee. Route the
   # affected coordinates to Wald when `fallback = TRUE`, mirroring the
   # non-closing -> bootstrap fallback below. This alters no likelihood -- it is
   # purely interval-method routing -- and `fallback = FALSE` keeps the raw profile.
@@ -187,7 +189,7 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
       if (length(weak)) {
         cli::cli_inform(c(
           "!" = "The beta-binomial dispersion {.code phi} is weakly identified (relative SE {round(rel_se, 1)}).",
-          "i" = "The profile for {.val {weak}} can under-cover; returning the calibrated Wald interval{?s} instead. Set {.code fallback = FALSE} for the raw profile."
+          "i" = "The profile for {.val {weak}} can under-cover; returning a Wald interval{?s} as a heuristic fallback, not a general coverage guarantee. Set {.code fallback = FALSE} for the raw profile."
         ))
         general_parm <- union(general_parm, weak)
         prof_parm <- setdiff(prof_parm, weak)

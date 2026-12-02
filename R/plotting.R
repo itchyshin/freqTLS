@@ -173,7 +173,7 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
     method <- "wald"
   }
   # An RE-fit eye drawn on Wald (whether forced above or requested) carries an
-  # on-figure note that the calibrated profile interval is one call away, so the
+  # on-figure note that the profile-likelihood interval is one call away, so the
   # narrower interval is never shown without that signpost.
   re_wald <- tls_has_re(fit) && identical(method, "wald")
   if (!is.character(parm) || length(parm) == 0L) {

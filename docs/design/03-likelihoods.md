@@ -85,7 +85,8 @@ nll_i = -log F_Beta(L_i; a_i, b_i),
 ```
 
 where `a_i = max(p_i * phi, 1e-8)` and
-`b_i = max((1 - p_i) * phi, 1e-8)`, matching the exact-density path. The
+`b_i = max((1 - p_i) * phi, 1e-8)`, matching the exact-density path. Bootstrap
+simulation uses the same shape floor when generating latent proportions. The
 likelihood evaluates the regularized incomplete-beta CDF in log space.
 Small-shape tails use a continued fraction; for fixed limits below `1e-8`, a
 log-prefactor continued fraction keeps second derivatives finite. Near the mean

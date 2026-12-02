@@ -24,7 +24,7 @@ template:
 # freqTLS has no released/CRAN site yet: publish the current experimental
 # development documentation as the single site at the advertised root URL.
 development:
-  mode: release
+  mode: unreleased
 
 home:
   title: freqTLS — frequentist inference for thermal death-time models
@@ -34,7 +34,7 @@ home:
     model, fitted by maximum likelihood via TMB. The likelihood complement to
     bayesTLS.
   sidebar:
-    structure: [links, badges, license, community, citation, authors, dev]
+    structure: [links, badges, license, community, citation, authors]
     components:
       badges:
         title: Status

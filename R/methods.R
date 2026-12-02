@@ -20,6 +20,32 @@
 #' @keywords internal
 NULL
 
+tls_fit_print_details <- function(x, digits = 4) {
+  data_inputs <- x$tmb_inputs$data
+  details <- character()
+  fixed_parts <- c(
+    if (identical(as.integer(data_inputs$fixed_low), 1L))
+      paste0("low = ", tls_fmt(data_inputs$fixed_low_value, digits)),
+    if (identical(as.integer(data_inputs$fixed_up), 1L))
+      paste0("up = ", tls_fmt(data_inputs$fixed_up_value, digits))
+  )
+  if (length(fixed_parts)) {
+    details <- c(details, paste0("Fixed asymptotes: ",
+                                 paste(fixed_parts, collapse = "; ")))
+  }
+  ds <- x$data_summary
+  if (identical(x$family$family, "beta") &&
+      isTRUE(ds$n_left_censored > 0L)) {
+    limits <- x$diag_data$censor_limit[x$diag_data$left_censored]
+    details <- c(details, paste0(
+      "Left-censored Beta rows: ", ds$n_left_censored,
+      "; detection limits: ", tls_fmt(min(limits), digits), " to ",
+      tls_fmt(max(limits), digits)
+    ))
+  }
+  details
+}
+
 #' @describeIn profile_tls-methods Print a compact, readable summary: the call,
 #'   the family, `tref`, the data summary, the natural-scale estimates table,
 #'   and the convergence state.
@@ -49,7 +75,7 @@ print.profile_tls <- function(x, digits = 4, ...) {
     "{tls_fmt(ds$time_range[2], digits)}]"
   )
   if (identical(x$family$family, "beta")) {
-    if (ds$n_left_censored > 0L) {
+    if (isTRUE(ds$n_left_censored > 0L)) {
       if (ds$n_exact > 0L) {
         cli::cli_text(
           "      Exact-row mean proportion {tls_fmt(ds$mean_exact_proportion, digits)} from {ds$n_exact} rows; {ds$n_left_censored} left-censored rows"
@@ -68,6 +94,9 @@ print.profile_tls <- function(x, digits = 4, ...) {
     cli::cli_text(
       "      {ds$total_successes} survivor{?s} of {ds$total_trials} trial{?s}"
     )
+  }
+  for (detail in tls_fit_print_details(x, digits)) {
+    cli::cli_text("{detail}")
   }
   for (blk in tls_re_blocks(x)) {
     cli::cli_text(
@@ -122,12 +151,20 @@ summary.profile_tls <- function(object, ...) {
   }
   z <- est$estimate / est$std.error
   pval <- 2 * stats::pnorm(abs(z), lower.tail = FALSE)
+  fixed_rows <- vapply(est$parameter, function(parameter) {
+    !is.null(tls_fixed_asymptote_value(object, parameter))
+  }, logical(1))
+  scales[fixed_rows] <- "fixed (natural)"
+  standard_error <- est$std.error
+  standard_error[fixed_rows] <- NA_real_
+  z[fixed_rows] <- NA_real_
+  pval[fixed_rows] <- NA_real_
   coefficients <- data.frame(
     parameter = est$parameter,
     group = est$group,
     scale = scales,
     estimate = est$estimate,
-    std.error = est$std.error,
+    std.error = standard_error,
     statistic = z,
     p.value = pval,
     stringsAsFactors = FALSE
@@ -139,6 +176,7 @@ summary.profile_tls <- function(object, ...) {
       tref = object$tref,
       group_levels = object$group_levels,
       data_summary = object$data_summary,
+      print_details = tls_fit_print_details(object),
       coefficients = coefficients,
       logLik = object$logLik,
       df = object$df,
@@ -166,6 +204,9 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
   cli::cli_text("Data: {ds$n_obs} observation{?s}, {group_txt}")
   if (!is.null(x$model_formulas)) {
     cli::cli_text("Shape formulas: low {x$model_formulas[['low']]}; up {x$model_formulas[['up']]}; k {x$model_formulas[['k']]}")
+  }
+  for (detail in x$print_details %||% character()) {
+    cli::cli_text("{detail}")
   }
 
   cat("\nCoefficients (scale shown per row; Wald z-test):\n")

@@ -16,21 +16,24 @@
 #' frequentist estimate, not a posterior draw. `*_median` is the
 #' maximum-likelihood point estimate and `*_lower` / `*_upper` are bootstrap
 #' percentiles.
-#' For temperature-varying shape formulas, each absolute-threshold bootstrap
-#' draw is inverted over the observed temperature range. A draw without exactly
-#' one detected crossing is retained as `NA` with `.valid = FALSE`; counts by
-#' quantity and fitted group are returned in `meta$inversion_counts`, including
-#' requested and converged bootstrap refits. For temperature-varying shapes,
-#' percentile limits are withheld when fewer than 20 bootstrap inversions remain
-#' usable for a quantity and fitted group. Reported percentiles condition on
-#' successful crossings over the pooled fitted temperature range.
+#' Absolute-target bootstrap values are calculated or inverted for each refit.
+#' A draw whose target lies outside its refit's asymptotes, or has no unique
+#' crossing for a temperature-varying shape, is retained as `NA` with
+#' `.valid = FALSE`; counts by quantity and fitted group are returned in
+#' `meta$inversion_counts`. Absolute-target percentile limits are conditional on
+#' converged refits whose asymptotes bracket the target. For temperature-varying
+#' shapes, a usable draw must also have one detected crossing over the pooled
+#' fitted temperature range. Limits are withheld when fewer than 20 usable
+#' refits remain for a target and group. If no refit converges, extraction
+#' errors because there are no draws to return.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
 #' @param target_surv `"relative"` (curve midpoint, default), `"absolute"`
 #'   (50% survival), or a numeric survival level in `(0, 1)` for an LTx CTmax.
-#'   An absolute target must have one crossing inside the observed temperature
-#'   range for every fitted group. Constant or cell-mean shapes use the closed
-#'   form; temperature-varying shapes use a bounded inverse. This target changes
+#'   An absolute target must lie strictly between the fitted `low` and `up`
+#'   asymptotes. Temperature-varying shapes also require one crossing inside the
+#'   observed temperature range for each fitted group. Constant or cell-mean
+#'   shapes use the closed form; temperature-varying shapes use a bounded inverse. This target changes
 #'   `CTmax` (and `T_crit` when requested); returned `z` remains the model's
 #'   thermal-sensitivity coordinate at the relative curve midpoint.
 #' @param lethal If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
@@ -42,6 +45,10 @@
 #'   endpoints specify a fixed rate. Used only when `lethal = TRUE`; default
 #'   `c(0.1, 1)`.
 #' @param nboot Number of bootstrap replicates (default 1000; smaller is faster).
+#'   Percentile limits require at least 20 usable refits per quantity and group.
+#'   With fewer usable refits, limits are `NA`; converged draws and the
+#'   requested/converged/failed counts remain available. The examples request
+#'   50 refits to allow some failures while still demonstrating finite limits.
 #' @param level Confidence level, one number strictly between zero and one
 #'   (default 0.95).
 #' @param seed Optional RNG seed for reproducible replicates / rate draws.
@@ -54,7 +61,8 @@
 #'   `$meta$tref` records the reference time; `$meta$duration_unit` is retained
 #'   when the input is a [fit_4pl()] workflow. `$meta$z_definition` clarifies
 #'   that `z` remains the relative-midpoint model coordinate even when an
-#'   absolute survival target was used for `CTmax` or `T_crit`.
+#'   absolute target was used. `$meta$interval_counts` records usable refits and
+#'   the status of each percentile interval.
 #' @seealso [fit_4pl()], [tls()], [get_z_summary()], [get_ctmax_summary()]
 #' @examples
 #' \donttest{
@@ -65,7 +73,7 @@
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
-#' tdt <- extract_tdt(fit, nboot = 10, seed = 1)
+#' tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 #' tdt$CTmax$summary
 #' }
 #' @export
@@ -198,16 +206,41 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   }
 
   alpha <- (1 - level) / 2; qs <- c(alpha, 1 - alpha)
-  min_usable_inversions <- 20L
+  min_usable_bootstrap <- 20L
   boot <- tls_bootstrap_replicates(fit, nboot = nboot, seed = seed)
   R <- boot$replicates[boot$converged, , drop = FALSE]
-  if (nrow(R) < 2L)
-    cli::cli_abort("Too few converged bootstrap replicates ({nrow(R)}); increase {.arg nboot}.")
+  if (!nrow(R))
+    cli::cli_abort("No bootstrap refits converged; increase {.arg nboot} or inspect the fitted model.")
 
   # Grouped iff coefficients are level-tagged ("CTmax:lvl"); an ungrouped fit's
   # single "all"/intercept level is not surfaced as a group column.
   z_d <- z_s <- c_d <- c_s <- t_d <- t_s <- vector("list", nrow(ct_rows))
   inversion_counts <- list()
+  interval_counts <- list()
+  bootstrap_interval <- function(quantity, gl, values) {
+    valid <- is.finite(values)
+    n_usable <- sum(valid)
+    group_label <- if (is.null(gl) || !length(gl)) NA_character_ else
+      paste(paste(names(gl), unlist(gl, use.names = FALSE), sep = "="),
+            collapse = ", ")
+    interval_counts[[length(interval_counts) + 1L]] <<- data.frame(
+      quantity = quantity, group = group_label,
+      n_requested = boot$nboot, n_converged = nrow(R),
+      n_failed = boot$nboot - nrow(R),
+      n_usable = n_usable, n_unusable = nrow(R) - n_usable,
+      conf.status = if (n_usable >= min_usable_bootstrap)
+        "bootstrap" else "bootstrap_unstable",
+      stringsAsFactors = FALSE
+    )
+    if (n_usable < min_usable_bootstrap) {
+      cli::cli_warn(c(
+        "Only {n_usable} of {boot$nboot} requested bootstrap refits are usable for {.val {quantity}}{if (!is.na(group_label)) paste0(' in ', group_label)}.",
+        i = "The percentile limits are unavailable below {min_usable_bootstrap} usable refits; returning {.val NA} limits. Usable draws remain in the returned draw table."
+      ))
+      return(c(NA_real_, NA_real_))
+    }
+    stats::quantile(values[valid], qs, names = FALSE)
+  }
   for (i in seq_len(nrow(ct_rows))) {
     g  <- ct_rows$group[i]; gl <- label_for(g)
     zi <- if (is.na(g)) 1L else match(g, z_rows$group)
@@ -215,7 +248,8 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     ctr_v <- R[, ct_rows$parameter[i]]; ctr_mle <- ct_rows$estimate[i]
 
     z_d[[i]] <- mk_draws(gl, z_v, "z")
-    z_s[[i]] <- mk_summ(gl, z_mle, stats::quantile(z_v, qs, names = FALSE),
+    z_q <- bootstrap_interval("z", gl, z_v)
+    z_s[[i]] <- mk_summ(gl, z_mle, z_q,
                         c("z_median", "z_lower", "z_upper"))
 
     if (identical(mode, "absolute")) {
@@ -251,12 +285,6 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
             i = "Those draws are retained as {.code NA} and counted in {.field meta$inversion_counts}."
           ))
         }
-        if (sum(valid_ct) < min_usable_inversions) {
-          cli::cli_warn(c(
-            "Only {sum(valid_ct)} usable bootstrap inversions are available for CTmax group {.val {g}}.",
-            i = "At least {min_usable_inversions} are required for percentile limits; returning {.val NA} limits."
-          ))
-        }
       } else {
         shape_col <- function(name) {
           if (name %in% colnames(R)) name else {
@@ -273,29 +301,44 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
         low_mle <- est$estimate[est$parameter == low_col]
         up_mle <- est$estimate[est$parameter == up_col]
         k_mle <- est$estimate[est$parameter == k_col]
-        valid_target <- is.finite(low_v) & is.finite(up_v) & p > low_v & p < up_v
-        if (!all(valid_target) || !(p > low_mle && p < up_mle)) {
+        valid_target <- is.finite(low_v) & is.finite(up_v) &
+          is.finite(ctr_v) & is.finite(z_v) & is.finite(k_v) & k_v != 0 &
+          p > low_v & p < up_v
+        if (!(p > low_mle && p < up_mle)) {
           cli::cli_abort(c(
-            "The absolute {.arg target_surv} {.val {p}} is not attainable in the fitted curve or {sum(!valid_target)} bootstrap refits for group {.val {gl}}.",
+            "The absolute {.arg target_surv} {.val {p}} is not attainable in the fitted curve for group {.val {gl}}.",
             i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
           ))
         }
-        ct_v   <- ctr_v   - z_v   * stats::qlogis((p - low_v)  / (up_v  - low_v))  / k_v
-        ct_mle <- ctr_mle - z_mle * stats::qlogis((p - low_mle) / (up_mle - low_mle)) / k_mle
+        ct_v <- rep(NA_real_, length(low_v))
+        ct_v[valid_target] <- ctr_v[valid_target] -
+          z_v[valid_target] * tls_logit_between(
+            p, low_v[valid_target], up_v[valid_target]
+          ) / k_v[valid_target]
+        ct_mle <- ctr_mle - z_mle *
+          tls_logit_between(p, low_mle, up_mle) / k_mle
+        valid_ct <- is.finite(ct_v)
+        inversion_counts[[length(inversion_counts) + 1L]] <- data.frame(
+          quantity = "CTmax", group = as.character(g),
+          n_requested = boot$nboot, n_converged = nrow(R),
+          n_usable = sum(valid_ct), n_unusable = sum(!valid_ct),
+          stringsAsFactors = FALSE
+        )
+        if (any(!valid_ct)) {
+          cli::cli_warn(c(
+            "{sum(!valid_ct)} of {nrow(R)} converged bootstrap refits could not reach the absolute target for group {.val {gl}}.",
+            i = "Those draws are retained as {.code NA} and counted in {.field meta$inversion_counts}."
+          ))
+        }
       }
     } else {
       ct_v <- ctr_v; ct_mle <- ctr_mle
     }
     ct_valid <- is.finite(ct_v)
     c_d[[i]] <- mk_draws(gl, ct_v, "temp",
-                         extra = if (identical(mode, "absolute") &&
-                                     length(temperature_shapes))
+                         extra = if (identical(mode, "absolute"))
                            list(.valid = ct_valid) else NULL)
-    ct_minimum <- if (identical(mode, "absolute") && length(temperature_shapes))
-      min_usable_inversions else 2L
-    ct_q <- if (sum(ct_valid) >= ct_minimum) {
-      stats::quantile(ct_v[ct_valid], qs, names = FALSE)
-    } else c(NA_real_, NA_real_)
+    ct_q <- bootstrap_interval("CTmax", gl, ct_v)
     c_s[[i]] <- mk_summ(gl, ct_mle, ct_q,
                         c("temp_median", "temp_lower", "temp_upper"))
 
@@ -348,17 +391,10 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
             i = "Those draws are retained as {.code NA} and counted in {.field meta$inversion_counts}."
           ))
         }
-        if (sum(valid_tc) < min_usable_inversions) {
-          cli::cli_warn(c(
-            "Only {sum(valid_tc)} usable bootstrap inversions are available for T_crit group {.val {g}}.",
-            i = "At least {min_usable_inversions} are required for percentile limits; returning {.val NA} limits."
-          ))
-        }
       } else if (identical(mode, "absolute")) {
-        ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref) -
-          z_v * stats::qlogis((p - low_v) / (up_v - low_v)) / k_v
+        ctmax_1h <- ct_v - z_v * log10(60 / fit$tref)
         ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref) -
-          z_mle * stats::qlogis((p - low_mle) / (up_mle - low_mle)) / k_mle
+          z_mle * tls_logit_between(p, low_mle, up_mle) / k_mle
       } else {
         ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref)
         ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref)
@@ -368,16 +404,26 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
         tc_mle <- ctmax_1h_mle + z_mle * log10(rate_mid / 100)
       }
       tc_valid <- is.finite(tc_v)
+      if (identical(mode, "absolute") && !length(temperature_shapes)) {
+        inversion_counts[[length(inversion_counts) + 1L]] <- data.frame(
+          quantity = "T_crit", group = as.character(g),
+          n_requested = boot$nboot, n_converged = nrow(R),
+          n_usable = sum(tc_valid), n_unusable = sum(!tc_valid),
+          stringsAsFactors = FALSE
+        )
+        if (any(!tc_valid)) {
+          cli::cli_warn(c(
+            "{sum(!tc_valid)} of {nrow(R)} converged bootstrap refits could not reach the absolute T_crit target for group {.val {gl}}.",
+            i = "Those draws are retained as {.code NA} and counted in {.field meta$inversion_counts}."
+          ))
+        }
+      }
       t_d[[i]] <- mk_draws(gl, tc_v, "temp", extra = c(
         list(log10_rate = log10(rate)),
-        if (identical(mode, "absolute") && length(temperature_shapes))
+        if (identical(mode, "absolute"))
           list(.valid = tc_valid) else list()
       ))
-      tc_minimum <- if (identical(mode, "absolute") &&
-                        length(temperature_shapes)) min_usable_inversions else 2L
-      tc_q <- if (sum(tc_valid) >= tc_minimum) {
-        stats::quantile(tc_v[tc_valid], qs, names = FALSE)
-      } else c(NA_real_, NA_real_)
+      tc_q <- bootstrap_interval("T_crit", gl, tc_v)
       t_s[[i]] <- mk_summ(gl, tc_mle, tc_q,
                           c("temp_median", "temp_lower", "temp_upper"))
     }
@@ -394,7 +440,10 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
       mode = mode, p = p, lethal = lethal, TC_rate_range = TC_rate_range,
       by = if (grouped) by_names else NULL,
       nboot = nrow(R), nboot_requested = boot$nboot,
-      n_converged = nrow(R), level = level, tref = fit$tref,
+      n_converged = nrow(R), n_failed = boot$nboot - nrow(R),
+      min_usable_bootstrap = min_usable_bootstrap,
+      interval_counts = do.call(rbind, interval_counts),
+      level = level, tref = fit$tref,
       duration_unit = meta$duration_unit %||% NULL,
       input_duration_unit = meta$input_duration_unit %||% NULL,
       inversion_counts = if (length(inversion_counts))
@@ -419,6 +468,11 @@ print.freq_tdt <- function(x, ...) {
   if (x$meta$n_unusable_inversions > 0L) {
     cat(sprintf("  %d bootstrap threshold inversions were unusable; see $meta$inversion_counts\n",
                 x$meta$n_unusable_inversions))
+  }
+  unavailable <- x$meta$interval_counts
+  if (!is.null(unavailable) && any(unavailable$conf.status == "bootstrap_unstable")) {
+    cat(sprintf("  Percentile limits require %d usable refits; unavailable quantities and counts are in $meta$interval_counts\n",
+                x$meta$min_usable_bootstrap))
   }
   invisible(x)
 }
@@ -449,7 +503,7 @@ stop_if_not_freq_tdt <- function(et) {
 #'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
-#' tdt <- extract_tdt(fit, nboot = 10, seed = 1)
+#' tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 #' get_z_summary(tdt)
 #' get_ctmax_draws(tdt)
 #' }

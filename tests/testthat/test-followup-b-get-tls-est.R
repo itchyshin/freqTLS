@@ -4,7 +4,18 @@ test_that("get_tls_est exposes bootstrap summaries and paired draws", {
                           n_total = "total", n_surv = "survived",
                           duration_unit = "minutes")
   fit <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)
-  out <- tls(fit, method = "bootstrap", nboot = 12, seed = 5)
+  warning_text <- character()
+  withCallingHandlers(
+    out <- tls(fit, method = "bootstrap", nboot = 12, seed = 5),
+    warning = function(w) {
+      warning_text <<- c(warning_text, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_true(any(grepl("unavailable below 20 usable refits", warning_text,
+                        fixed = TRUE)))
+  expect_true(all(is.na(out$summary$lower) & is.na(out$summary$upper)))
+  expect_true(all(out$meta$interval_counts$n_usable == 12L))
   summary <- get_tls_est(out)
   draws <- get_tls_est(out, what = "draws")
   ct <- get_tls_est(out, what = "draws", params = "ctmax")
@@ -40,7 +51,7 @@ test_that("get_tls_est rejects a generic tls object and invalid mixed selections
                           n_total = "total", n_surv = "survived",
                           duration_unit = "minutes")
   fit <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)
-  out <- tls(fit, method = "bootstrap", nboot = 8, seed = 6)
+  out <- suppressWarnings(tls(fit, method = "bootstrap", nboot = 8, seed = 6))
   expect_error(get_tls_est(out, params = c("CTmax", "typo")),
                "Unknown.*typo")
 })

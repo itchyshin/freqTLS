@@ -365,6 +365,22 @@ test_that("bootstrap resamples regenerate censoring and keep replicate rows", {
   expect_length(boot$converged, 4L)
 })
 
+test_that("Beta bootstrap preserves exact interiors and respects high limits", {
+  applied <- tls_apply_beta_censoring(
+    c(5e-7, 0.9999999, 1, 0),
+    c(0, 0.9999998, 0.9999998, 0)
+  )
+
+  expect_equal(applied$y[1:2], c(5e-7, 0.9999999))
+  expect_equal(applied$y[3], 0.9999998)
+  expect_equal(applied$y[4], 1e-6)
+  expect_false(any(applied$left_censored))
+  expect_true(all(applied$y > 0 & applied$y < 1))
+  expect_true(all(applied$y >= c(0, 0.9999998, 0.9999998, 0)))
+  uncensored <- tls_apply_beta_censoring(c(5e-7, 0.5, 1), c(0, 0, 0))
+  expect_equal(uncensored, c(5e-7, 0.5, 1 - 1e-6))
+})
+
 test_that("grouped contrast refits receive censoring inputs", {
   dat <- make_censored_beta_data(grouped = TRUE, seed = 137)
   fit <- fit_tls(dat, y = prop, time = duration, temp = temp, group = group,

@@ -31,11 +31,12 @@ Commands use zsh on the local Mac. Record exact status, timestamp, and decisive 
   HELP CHECK: `Rscript -e 'for (f in c("man/tls_bf.Rd", "man/plot_tdt_curve.Rd", "man/plot_survival_curves.Rd", "man/plot_survival_surface.Rd", "man/plot_heat_injury.Rd")) { invisible(tools::checkRd(f)); cat(basename(f), "RD_OK\\n") }'`
   HELP EVIDENCE: exit=0; all five changed Rd topics parsed and passed `tools::checkRd()`.
 
-- [x] G3: The aphid comparison is reproduced against pinned comparator builds.
-  CHECK: Rscript /tmp/freqtls-g3-2026-11-30.R > /tmp/freqtls-g3-2026-11-30.log 2>&1 && tail -n 1 /tmp/freqtls-g3-2026-11-30.log
-  EXPECT: APHID_COMPARATOR_CHECK_OK
+- [ ] G3: The aphid comparison is reproduced against pinned comparator builds on the final candidate and checked against the revision's Section 17 tolerances.
+  PRIOR CHECK: Rscript /tmp/freqtls-g3-2026-11-30.R > /tmp/freqtls-g3-2026-11-30.log 2>&1 && tail -n 1 /tmp/freqtls-g3-2026-11-30.log
+  CHECK: FREQTLS_CANDIDATE_SHA="$(git rev-parse HEAD)" && Rscript /Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/reproduce-aphid-candidate.R "$FREQTLS_CANDIDATE_SHA" > /Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/aphid-candidate.log 2>&1 && tail -n 1 /Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/aphid-candidate.log
+  EXPECT: APHID_COMPARATOR_CHECK_OK candidate_sha=<40-character clean candidate SHA>
   CWD: /Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS
-  EVIDENCE: exit=0; shell=/bin/sh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; path=3eac0f0649da/37 entries; output=APHID_COMPARATOR_CHECK_OK
+  PRIOR-SOURCE EVIDENCE: exit=0; shell=/bin/sh; cwd=/Users/z3437171/.codex/worktrees/freqtls-020-correctness/freqTLS; path=3eac0f0649da/37 entries; output=APHID_COMPARATOR_CHECK_OK. This comparison predates the final follow-up candidate and is not current-candidate evidence. Rerun the pinned comparison against the frozen candidate and reconcile the reported 0.043 °C and 4% interval-width differences with the private Section 17 source before passing G3.
 
 - [ ] G4: Exact candidate source snapshot passes tests, R CMD check, pkgdown, and fresh-process load-order smoke checks.
   CHECK: env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("FINAL_FROZEN_CANDIDATE_OK\n")'
@@ -399,3 +400,37 @@ manifest and images remain private at
 
 G4/G5 remain open: source is dirty, no candidate SHA is frozen, full follow-up
 coverage evidence remains incomplete, and final scoped reviews are pending.
+
+### G7 read-only closeout, 2026-12-02 19:35 UTC
+
+The existing DRAC parent `846332` reached `TIMEOUT` after 1 day, 7 seconds;
+dependent jobs `846345`-`846348` are `FAILED`. Its last stdout was the
+14-group stratum, replicate 70/220. This is fit progress only, on an older
+source SHA; no full result verifier or coverage analysis ran. No restart or
+duplicate was launched. G7 remains open for the frozen candidate.
+
+### Current dirty-snapshot full check and rendered-page review, 2026-12-02 21:28 UTC
+
+At dirty HEAD `20a122560e5d534e9e0c5f21f4a9df01f256e0cc`,
+`git diff --check && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); print(chk); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("CURRENT_DOC_UPDATED_FULL_CHECK_OK\n")'`
+exited 0. The full test suite reached `══ DONE ══`; `R CMD check --as-cran --no-manual`
+reported `Status: OK`, zero errors, warnings, and notes. The
+package check took 5m 53.7s on R 4.6.0 / macOS Tahoe 26.7.3 / arm64. Exact log:
+`/Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/current-doc-updated-full-check.log`.
+
+Pkgdown reported `No problems found`. The sanitized site build plus
+`tools/check-generated-site.py` passed with 104 HTML pages, 107 images, and
+`PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. The installed S3 smoke passed fresh
+sessions in both package load orders. All 104 generated pages were captured
+with zero failures, and all five contact sheets were inspected. The homepage,
+roadmap, changelog, `derive_ctmax()` reference, and model-math article received
+individual visual inspection. Offline captures block remote assets; a
+separate homepage capture loaded all 10 badge/logo images with zero failures,
+and the rebuilt math article rendered 43 KaTeX nodes without errors. Private
+logs, screenshots, and manifest are under
+`/Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/`.
+
+This is dirty-snapshot evidence only. G4/G5 and G7 remain open: a clean exact
+candidate, candidate-qualified coverage result, and required independent
+reviews are still outstanding. No manuscript or supplement files were opened
+or uploaded.

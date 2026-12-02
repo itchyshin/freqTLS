@@ -19,7 +19,7 @@ outside the repository and offline.
   ADDITIONAL CHECK: `git diff --check && Rscript -e 'devtools::test(filter = "doc-consistency|plot-duration-units|methods|multiple-ctmax-random-intercepts", reporter = "summary")'`
   ADDITIONAL EVIDENCE: exit=0 on R 4.6.0 macOS arm64; documentation consistency, invalid-Hessian Wald limits, aliased/reordered CTmax grouping partitions, and minute-valued workflow plot labels passed. The original exact-candidate full suite still needs a rerun after integration.
 
-- [x] G2: Group-varying absolute thresholds invert temperature-varying shapes correctly and count unusable bootstrap replicates.
+- [x] G2: Group-specific absolute-threshold estimates invert temperature-varying shapes at one common scalar target survival probability, and unusable bootstrap replicates are counted.
   CHECK: Rscript -e 'devtools::test(filter = "followup-a-absolute-thresholds|extract-tdt|shape-continuous", stop_on_failure = TRUE); cat("FOLLOWUP_A_THRESHOLD_TESTS_OK\n")'
   EXPECT: FOLLOWUP_A_THRESHOLD_TESTS_OK
   EVIDENCE: The original combined run exited 0 on the recorded 37-file snapshot. The exact focused rerun `Rscript -e 'testthat::test_local(filter = "followup-a-absolute-thresholds", stop_on_failure = TRUE)'` exited 0 on R 4.6.0, Darwin 25.6.0 arm64 with `[ FAIL 0 | WARN 0 | SKIP 0 | PASS 33 ]`; it covers crossed `group:site` `CTmax` cells with a source-group shape predictor through `derive_ctmax()`, `derive_tcrit()`, and bootstrap extraction. The captured fit summary notes that `T_crit` assumes a lethal endpoint; for sublethal data its steeper `z` makes it implausibly low.
@@ -66,8 +66,8 @@ outside the repository and offline.
   CHECK: Rscript tools/check-interval-coverage-results.R "$FREQTLS_INTERVAL_COVERAGE_OUT" "$FREQTLS_CANDIDATE_SHA" "$PWD"
   EXPECT: RE_INTERVAL_COVERAGE_FULL_CANDIDATE_OK with no missing or duplicate design/method rows, no unreported fallback, and reviewed coverage plus failure summaries.
   VERIFIER EVIDENCE: `Rscript -e 'invisible(parse("tools/check-interval-coverage-results.R")); cat("COVERAGE_VERIFIER_PARSE_OK\n")'` exited 0. The negative pilot check `Rscript tools/check-interval-coverage-results.R /tmp/freqtls-re-interval-pilot-147e15e8b640f.rds 549f026384cdab2039b76d6641da1f4e28e2c2df "$PWD"` exited 1 as expected because pilot metadata lacks candidate/runtime provenance; the pilot cannot pass G7.
-  BLOCKER: The current runner does not record the loaded package path or compiled DLL identity, and its resume metadata does not bind checkpoints to the loaded runtime. Hashing source files while library(freqTLS) can load a different installed DLL is not candidate provenance. Update the runner and its resume checks before launching a candidate-qualified full run. The legacy Nibi job predates the current Wald routing and unit/count fields; audit its saved method behavior against the current source before using it, and never substitute its partial progress for G7.
-  CURRENT AUDIT: The verifier now explicitly requires `loaded_package_path`, `loaded_dll_sha256`, `tmb_version`, and `runtime_identity_sha256` in final metadata and matches the checkpoint runtime identity. The runner's current output metadata and checkpoints omit all four; it calls `pkgload::load_all()` but does not record the loaded namespace path or DLL. Therefore no output from this runner version can pass G7 even if the row count is complete. The Nibi job 29159722 remains RUNNING at 03:05:31 elapsed on 2026-12-01 UTC; it is legacy-only evidence and is not being stopped or counted toward G7.
+  HISTORICAL BLOCKER (superseded by the G7 provenance correction below): an earlier runner omitted the loaded package path, compiled DLL hash, and checkpoint runtime identity. The current runner records these fields; the older active DRAC campaign remains tied to its original source SHA and cannot qualify the current candidate.
+  CURRENT AUDIT (2026-12-02): The runner records `loaded_package_path`, `loaded_dll_sha256`, `tmb_version`, and `runtime_identity_sha256` in output and checkpoints, and the checker cross-checks them. The active continuation is pinned to source SHA `30514849e29b005cbff0aa0ace93d384ce62daee`; its fit progress is not candidate-qualified interval-coverage evidence.
   LIVE STATUS RECHECK: `python3 /Users/z3437171/shinichi-brain/tools/sim_meter.py status --json` reported job `freqTLS-interval-coverage` on Nibi reachable/live at 304.9 of 900 estimated minutes, with no completed Slurm job recorded by the meter (`done=0/1`). The meter has no per-replicate output path for this scalar legacy job, so this is not a measure of replicate progress. Do not stop it or launch a duplicate; keep it as legacy-only evidence and inspect its eventual artifact/method behavior before any use.
   LATEST LIVE POLL: At 2026-12-01 07:44 UTC, the existing Nibi ControlMaster connection confirmed Slurm job `29159722` RUNNING at 05:44:52 elapsed of 15:00:00 requested (`squeue` and `sacct`); stdout reached `groups=14 replicate=132/220`, with `pdHess=TRUE`, at 344.7 minutes. This is a verified wait on the existing job, not candidate-qualified G7 evidence: the old runner lacks current runtime provenance and method/status checks. Leave it running and do not launch a duplicate.
   LATER LIVE POLL: At 2026-12-01 08:06 UTC, the same ControlMaster confirmed job `29159722` still RUNNING at 06:07:10 of 15:00:00. Stdout advanced through `groups=14 replicate=156/220`, with `fitted=TRUE` and `pdHess=TRUE` at 366.7 minutes. It remains legacy-only and is not candidate-qualified G7 evidence.
@@ -1341,3 +1341,150 @@ G4/G5 remain open because the source is still dirty and not frozen. The private
 paper review remains deferred until package implementation is complete. No
 manuscript, supplement, response-letter, or reviewer-comment material was
 opened, uploaded, or added to this repository.
+
+### G7 provenance wording correction, 2026-12-02
+
+The historical G7 blocker above described an older runner and is superseded:
+the current runner records the loaded package path, compiled DLL hash, TMB and
+R versions, platform, RNG kinds, and checkpoint runtime identity, and the
+result checker verifies those fields. The live DRAC continuation remains tied
+to source SHA `30514849e29b005cbff0aa0ace93d384ce62daee`; its partial fit counts
+are not interval-coverage evidence for the current candidate. Do not restart or
+duplicate it. G7 remains open pending a verified full result for the frozen
+candidate and Fisher's review.
+
+The follow-up absolute-target extractor now retains converged refits whose
+asymptotes cannot attain the requested target as `NA` draws, records them in
+`meta$inversion_counts`, and withholds percentile limits below 20 usable draws.
+The point estimate still errors if the target is unattainable in the fitted
+curve. With zero converged bootstrap refits the function errors because no draw
+table can be returned; the help now states this exception.
+
+The public `fit_4pl()` print and `summary()` now identify fixed asymptotes and
+left-censored Beta counts and detection-limit ranges. The runnable vignette
+example sets `tref = 60`, uses the public workflow print, and was directly
+checked for a positive-definite Hessian. These changes have focused regression
+coverage; the full check on this latest dirty snapshot is still pending.
+
+### Read-only G7 job closeout, 2026-12-02 19:35 UTC
+
+The already-approved DRAC parent `846332` is terminal: `TIMEOUT` at 1 day,
+7 seconds. Dependent jobs `846345`-`846348` are `FAILED`. Its stdout stopped at
+the 14-group stratum, replicate 70/220 (fit-progress only); the latest recorded
+fits converged with positive-definite Hessians. No final result verifier or
+coverage analysis ran. This chain used the older source SHA documented above,
+so it does not qualify the current candidate. No job was restarted or
+duplicated. G7 remains open; after the exact candidate is frozen, rerun the
+approved Totoro pre-run and then schedule a checkpointed candidate-qualified
+study under the existing compute limits.
+
+### Later read-only G7 poll, 2026-12-02 20:15 UTC
+
+Using the existing Tamia ControlMaster socket, `squeue`/`sacct` showed job
+`846334` still `RUNNING` at 5:35:34 elapsed. Its output reached group count 14,
+replicate 140/220 (800/1,100 dataset fits cumulatively); the latest fit rows
+reported `fitted=TRUE` and `pdHess=TRUE`. Parent `846332` remains `TIMEOUT` and
+dependent jobs `846345`-`846348` remain `FAILED`. This is fit progress, not
+interval coverage. The run is still pinned to older source SHA
+`30514849e29b005cbff0aa0ace93d384ce62daee`; no restart or duplicate was
+launched. G7 remains open for the frozen candidate.
+
+### Absolute-target asymptote precision regression, 2026-12-02
+
+The old normalized-proportion calculation rounded a valid absolute target to
+exactly one: `low = 0.125 + 2^-54`, `target = 0.875`, and
+`up = 0.875 + 2^-53` satisfy `low < target < up`, while
+`qlogis((target - low) / (up - low))` is infinite. This made analytic absolute
+`CTmax`, lethal-time and `T_crit` transforms non-finite, and marked otherwise
+valid bootstrap threshold draws unusable.
+
+The implementation now evaluates the equivalent logit as
+`log(target - low) - log(up - target)` through `tls_logit_between()` in
+`derive_lt()`, `derive_ctmax()`, `derive_tcrit()`, `extract_tdt()`, and
+`predict_heat_injury()`. The focused regression verifies finite transforms and
+bootstrap draws for the interior target above.
+
+**RED:** Before the implementation change,
+`devtools::test(filter="followup-a-absolute-thresholds", reporter="summary", stop_on_failure=FALSE)`
+reported four failures: non-finite `derive_ctmax()`, extracted point estimate,
+bootstrap values, and zero usable refits instead of three.
+
+**GREEN:** After the implementation and documentation regeneration,
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::document()'`
+completed successfully;
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(filter="heat-injury|extract-tdt|absolute-thresholds", reporter="summary", stop_on_failure=TRUE)'`
+and the final focused absolute-threshold rerun both reached `══ DONE ══`.
+`git diff --check` passed before the final focused rerun. These results qualify
+only the focused tests. The source remains dirty; the full suite, source check,
+installed smoke, rendered site, frozen-candidate review, and G7 coverage gate
+must be rerun or remain open as recorded above.
+
+### Full dirty-snapshot, site, smoke, and visual recheck, 2026-12-02 21:28 UTC
+
+On branch `codex/freqtls-020-correctness`, dirty HEAD
+`20a122560e5d534e9e0c5f21f4a9df01f256e0cc`, the current source snapshot passed
+the complete test suite and source package check:
+
+**CHECK:** `git diff --check && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); print(chk); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("CURRENT_DOC_UPDATED_FULL_CHECK_OK\n")'`
+
+**EXPECT:** Exit 0; testthat reaches `══ DONE ══`; source package check ends
+`Status: OK` with zero errors, warnings, and notes.
+
+**EVIDENCE:** Exit 0 on R 4.6.0, macOS Tahoe 26.7.3, arm64. The complete
+testthat suite reached `══ DONE ══`; source build, tests in `R CMD check`,
+examples, and vignette rebuild passed. `R CMD check --as-cran --no-manual`
+reported `Status: OK`, 0 errors, 0 warnings, 0 notes, duration 5m 53.7s.
+The only emitted test messages were expected profile-fallback and
+invalid-profile fixture diagnostics. Full output and environment are in
+`/Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/current-doc-updated-full-check.log`.
+
+**SITE CHECK:** `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'pkgdown::check_pkgdown()' && env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla tools/build-site.R . && python3 tools/check-generated-site.py`
+
+**SITE EVIDENCE:** pkgdown reported `No problems found`; the deployment-safe
+site build completed; generated-site validation reported 104 HTML pages,
+107 images, and `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`. The fresh-session
+installed-package smoke
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'`
+passed both bayesTLS-first and freqTLS-first with
+`INSTALLED_S3_LOAD_ORDER_SMOKE_OK`.
+
+**VISUAL CHECK:** `uv run --python 3.14 --with playwright -- python /Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/capture-site-pages.py`
+rendered all 104 local pages with zero failures (document heights 1,092 to
+16,425 px). Five contact sheets covering every page were inspected; the
+homepage, roadmap, changelog, `derive_ctmax()` reference, and mathematical
+vignette were also inspected individually. The offline capture blocks external
+assets; a separate homepage capture allowed only the public badge-image hosts
+and loaded all 10 images with zero broken images. The mathematical vignette
+rendered 43 KaTeX nodes with zero rendering errors. Captures and logs remain
+private under `/Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/`.
+
+This remains dirty-snapshot evidence. G4/G5 remain open until one clean frozen
+candidate receives the exact release-candidate checks and scoped reviews. G7
+also remains open: the prior DRAC run used an older source SHA and did not
+produce a checked coverage result. No manuscript or supplement files were
+opened, uploaded, or added to the repository.
+
+**Full suite/source-check rerun after the precision fix:**
+`env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript --vanilla -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); print(chk); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("CURRENT_DIRTY_FULL_CHECK_OK\n")'`
+exited 0 on R 4.6.0, macOS Tahoe 26.7.3, arm64. The full test suite reached
+`══ DONE ══`; source build, testthat, vignette rebuild, and `R CMD check` ended
+with `Status: OK`, 0 errors, 0 warnings, and 0 notes. Elapsed package check:
+5m 52s. Full log:
+`/Users/z3437171/.codex/evidence/freqtls-final-audit-2026-12-02/current-dirty-full-check-after-logit-fix.log`.
+This still qualifies only the dirty snapshot. Installed-package smoke, complete
+site recapture, exact-source reviews, candidate freeze, and coverage evidence
+remain open.
+
+### G7 live job recheck, 2026-12-02 22:33 UTC
+
+**CHECK:** `ssh -S '/Users/z3437171/.ssh/cm-snakagaw@tamia.alliancecan.ca:22' -o BatchMode=yes tamia 'squeue -j 846334,846332,846345,846346,846347,846348 -o "%18i %.12T %.12M %.40R"; sacct -j 846334,846332,846345,846346,846347,846348 --format=JobID,State,Elapsed,ExitCode -n; tail -n 4 /scratch/s/snakagaw/freqtls-coverage-3051484/full-846334.out; stat -c "%y %s" /scratch/s/snakagaw/freqtls-coverage-3051484/full-results.rds.checkpoint.rds'`
+
+**EXPECT:** Identify current and terminal jobs, verify log and checkpoint advance, and retain the existing run without restarting it.
+
+**EVIDENCE:** Exit 0 through the existing Tamia ControlMaster. Continuation
+`846334` is still `RUNNING` at 8:01:49; parent `846332` is `TIMEOUT`, and
+continuations `846345`-`846348` are `FAILED`. The log advanced through 14 groups,
+replicate 171/220; the checkpoint timestamp is 2026-12-02 17:30:12 -0500 and
+size 107,543 bytes. This is fit progress only on launch SHA
+`30514849e29b005cbff0aa0ace93d384ce62daee`, not a coverage result for the
+current source. The job was left running and not duplicated; G7 remains open.

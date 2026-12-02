@@ -17,13 +17,15 @@ get_tls_est(x, what = c("summary", "draws"), params = NULL)
 \value{
 A tibble. Summary output contains quantity, median, lower, and
 upper, plus grouping columns. Draw output contains grouping columns,
-.draw, value, quantity, and .valid when bounded inversions were requested.
+.draw, value, quantity, and \code{.valid} for absolute-threshold refits.
 }
 \description{
 Return the summary or long-format parametric-bootstrap replicates from a
 tls() result. Draw-level values are available when tls() used
-method = "bootstrap" or an absolute threshold / lethal = TRUE path.
-These are frequentist bootstrap refits, not posterior draws.
+method = "bootstrap" or an absolute threshold / lethal = TRUE path. An
+automatic bootstrap fallback from a relative profile request returns
+interval limits, method, and status, not draw-level values. Draws are
+frequentist bootstrap refits, not posterior draws.
 }
 \examples{
 d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),

@@ -157,7 +157,7 @@ test_that("absolute extraction rejects a target outside the fitted asymptotes", 
   f <- fit_4pl(std_sim(2, CTmax = 36, z = 4), t_ref = 1,
                family = "binomial", quiet = TRUE)
   expect_error(
-    extract_tdt(f, target_surv = 0.999, nboot = 2, seed = 1),
+    suppressWarnings(extract_tdt(f, target_surv = 0.999, nboot = 2, seed = 1)),
     "not attainable in the fitted curve"
   )
 })

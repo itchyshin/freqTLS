@@ -22,7 +22,7 @@ For a scalar target `psi`:
 At the MLE, `|D| ~ 0` (checked to about `1e-4` in tests; the verification run
 gives exactly `0`). The cutoff is the **squared Student-t quantile**
 `qt(1 - alpha/2, df)^2` on `df = n - p` residual degrees of freedom (the
-Bates–Watts profile-t calibration), not `qchisq(level, 1)`; the two coincide as
+Bates–Watts profile-t cutoff), not `qchisq(level, 1)`; the two coincide as
 `df -> Inf`. The interval is asymmetric in general, and freqTLS preserves the
 asymmetry rather than symmetrising it.
 
@@ -175,12 +175,14 @@ with too few converged replicates returns `NA` with `conf.status =
 "bootstrap_unstable"` rather than a fabricated bound.
 
 Derived absolute-threshold bootstrap quantities have a separate inversion
-status. With temperature-varying shapes, each converged parameter draw is
-searched over the observed temperature range. A draw is usable only when the
-201-point bounded scan detects one crossing; crossings closer than the grid
-spacing may not be distinguished. Other draws remain in the returned
-draw table as `NA` with `.valid = FALSE`; `extract_tdt()` reports requested,
-usable, and unusable inversion counts in `meta$inversion_counts`.
+status. A converged parameter draw is usable only when its fitted asymptotes
+bracket the absolute target. With temperature-varying shapes, the draw must
+also have one crossing detected by the 201-point bounded scan over the pooled
+fitted temperature range; crossings closer than the grid spacing may not be
+distinguished. Other draws remain in the returned draw table as `NA` with
+`.valid = FALSE`. Percentile intervals are conditional on usable refits and are
+withheld below 20 usable draws per fitted group. `extract_tdt()` reports
+requested, usable, and unusable inversion counts in `meta$inversion_counts`.
 
 The refits are independent, so `cores > 1` runs them in parallel via process
 forking (`parallel::mclapply`; sequential fallback on Windows). The response

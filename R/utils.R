@@ -29,14 +29,19 @@ tls_backtransform <- function(x, link) {
   )
 }
 
-#' Residual degrees of freedom for the t-based interval calibration
+# Compute qlogis((x - lower) / (upper - lower)) without first forming a
+# proportion that can round to exactly zero or one for an interior x.
+tls_logit_between <- function(x, lower, upper) {
+  log(x - lower) - log(upper - x)
+}
+
+#' Residual degrees of freedom for t-based interval cutoffs
 #'
 #' Bates-Watts profile-t / Wald-t intervals compare the (signed-root) statistic
 #' to a t distribution with `n - p` degrees of freedom: `n` data rows, `p`
-#' estimated parameters. This is the small-sample correction the asymptotic
-#' chi-square / normal calibration lacks (it converges to it as `df -> Inf`). For
-#' random-effects fits the conditional modes are integrated out, so `n - p`
-#' over-states the df (approximate; the coverage simulation validates it).
+#' estimated parameters. The t reference quantile tends to the normal quantile
+#' as `df -> Inf`. The `n - p` choice is approximate for random-effects fits,
+#' whose conditional modes are integrated out; coverage depends on the design.
 #' @keywords internal
 #' @noRd
 tls_ci_df <- function(fit) {

@@ -112,13 +112,15 @@ test_that("crossed CTmax cells preserve source group predictors in shape inversi
       invokeRestart("muffleWarning")
     }
   )
-  expect_true(any(grepl("Only 3 usable bootstrap inversions",
+  expect_true(any(grepl("Only 3 of 3 requested bootstrap refits are usable",
                         inversion_warnings, fixed = TRUE)))
   expect_setequal(extracted$CTmax$summary$group, c("A", "B"))
   expect_setequal(extracted$CTmax$summary$site, c("X", "Y"))
   expect_true(any(is.finite(extracted$CTmax$draws$temp)))
   expect_true(all(is.na(extracted$CTmax$summary$temp_lower)))
   expect_true(all(is.na(extracted$CTmax$summary$temp_upper)))
+  expect_true(all(extracted$meta$interval_counts$conf.status ==
+                    "bootstrap_unstable"))
 })
 
 test_that("absolute extraction counts unusable bounded bootstrap inversions", {
@@ -159,6 +161,109 @@ test_that("absolute extraction counts unusable bounded bootstrap inversions", {
                     names(tls_draws)))
   expect_equal(nrow(tls_draws), 20L)
   expect_type(tls_draws$.valid, "logical")
+})
+
+test_that("closed-form absolute inversions stay finite next to an asymptote", {
+  low <- 0.125 + 2^-54
+  up <- 0.875 + 2^-53
+  target <- 0.875
+  expect_true(low < target && target < up)
+  expect_identical(
+    stats::qlogis((target - low) / (up - low)),
+    Inf
+  )
+  expect_true(is.finite(freqTLS:::tls_logit_between(target, low, up)))
+  expect_equal(
+    freqTLS:::tls_logit_between(target, low, up),
+    log(target - low) - log(up - target)
+  )
+
+  raw <- simulate_tls(
+    family = "binomial", CTmax = 36, z = 4, low = low, up = up,
+    times = c(30, 60, 120, 240, 480), reps = 10, n = 60,
+    tref = 60, seed = 101
+  )
+  standardized <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+  fit <- fit_4pl(
+    standardized, family = "binomial", t_ref = 60,
+    fixed_low = low, fixed_up = up, method = "wald", quiet = TRUE
+  )
+  expect_true(isTRUE(fit$fit$convergence$pdHess))
+
+  lethal_time <- derive_lt(fit, temp = 36, p = target)
+  absolute_ctmax <- derive_ctmax(fit, surv = target, duration = 60)
+  absolute_tcrit <- suppressMessages(
+    derive_tcrit(fit, rate = 100, target_surv = target)
+  )
+  expect_true(is.finite(lethal_time))
+  expect_true(is.finite(absolute_ctmax))
+  expect_equal(absolute_tcrit, absolute_ctmax, tolerance = 1e-10)
+  injury <- predict_heat_injury(
+    fit,
+    data.frame(time = c(0, lethal_time), temp = c(36, 36)),
+    target_surv = target
+  )
+  expect_true(all(is.finite(injury$survival)))
+  expect_equal(injury$dose[2L], 1, tolerance = 1e-8)
+  expect_equal(injury$survival[2L], target, tolerance = 1e-12)
+
+  extracted <- suppressWarnings(
+    extract_tdt(fit, target_surv = target, nboot = 3, seed = 102)
+  )
+  expect_true(is.finite(extracted$CTmax$summary$temp_median))
+  expect_true(all(is.finite(extracted$CTmax$draws$temp)))
+  expect_equal(extracted$meta$inversion_counts$n_usable, 3L)
+})
+
+test_that("closed-form absolute extraction retains valid refits when one target is unattainable", {
+  raw <- simulate_tls(family = "binomial", seed = 73)
+  std <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+  fit <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)
+  estimates <- stats::setNames(fit$fit$estimates$estimate,
+                               fit$fit$estimates$parameter)
+  replicates <- matrix(rep(estimates, each = 25L), nrow = 25L,
+                       dimnames = list(NULL, names(estimates)))
+  replicates[1L, "up"] <- 0.4
+  local_mocked_bindings(
+    tls_bootstrap_replicates = function(fit, nboot = 1000L, seed = NULL,
+                                        cores = 1L, trace = FALSE) {
+      list(replicates = replicates, converged = rep(TRUE, 25L),
+           n_converged = 25L, nboot = 25L,
+           param_names = names(estimates))
+    },
+    .package = "freqTLS"
+  )
+
+  warning_text <- character()
+  withCallingHandlers(
+    out <- extract_tdt(fit, target_surv = 0.5, nboot = 25, seed = 74),
+    warning = function(w) {
+      warning_text <<- c(warning_text, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  ctmax_draws <- out$CTmax$draws
+  expect_equal(nrow(out$z$draws), 25L)
+  expect_equal(nrow(ctmax_draws), 25L)
+  expect_true(is.na(ctmax_draws$temp[1L]))
+  expect_true(all(is.finite(ctmax_draws$temp[-1L])))
+  expect_true(all(is.finite(out$z$draws$z)))
+  expect_true(any(grepl("1 of 25 converged bootstrap refits",
+                        warning_text, fixed = TRUE)))
+  counts <- out$meta$inversion_counts
+  expect_identical(counts$quantity, "CTmax")
+  expect_equal(counts$n_requested, 25L)
+  expect_equal(counts$n_converged, 25L)
+  expect_equal(counts$n_usable, 24L)
+  expect_equal(counts$n_unusable, 1L)
+  expect_equal(out$meta$interval_counts$n_usable[match("CTmax",
+    out$meta$interval_counts$quantity)], 24L)
 })
 
 test_that("bounded inversion reports when a target is not crossed", {

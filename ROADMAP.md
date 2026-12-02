@@ -32,7 +32,10 @@ candidate-level gates below; they are not released.
   nested group structures remain outside this package's current model scope.
   Log-normal and Weibull families need a separate exact model specification
   before implementation. Multiple independent additive intercepts are
-  supported on `CTmax`; crossed designs on other coordinates are not supported.
+  supported on `CTmax`; `log_z`, `low`, and `log_k` each accept one
+  random-intercept term. Different coordinates may use different grouping
+  factors. Correlated effects, random slopes, and nested structures remain
+  unsupported.
   bayesTLS fitting arguments that freqTLS cannot honor continue to produce an
   explicit guidance error.
 
@@ -115,17 +118,18 @@ Done). The adversarial Definition-of-Done gate before "core done" is Rose + Pat 
 Fisher. Execution is sequential P0 -> P1 -> P2 -> P3 (shared engine contract),
 then parallel P4 and P5, then P6.
 
-## Experimental 0.1.0 boundary
+## Historical 0.1.0 capability boundary
 
 The earlier `v0.1`/`v0.2`/`v0.3` headings below are implementation milestones,
-not public-release labels. Their completed capability is consolidated in this
-experimental 0.1.0 candidate.
+not public-release labels. This section records the 0.1.0 baseline and later
+experimental additions; the current 0.2.0 candidate and its validation state
+are summarized at the top of this roadmap.
 
 The v0.1 milestone (core) is count data (binomial and beta-binomial), shared
 shape, grouped `CTmax`/`z`, profile CIs (and Wald), a brms/drmTMB-style formula
 interface (`tls_bf()`), and the cached three-way benchmark. Later implementation
 milestones added the Beta family, random effects, bootstrap CIs, heat-injury,
-and shape predictors, all shipped experimentally in 0.1.0. Genuinely
+and shape predictors to the 0.1.0 baseline. Genuinely
 still out of scope: time-to-event, multi-trait responses, a fit-time
 absolute-threshold default, a profile interval or random effect for the upper
 asymptote `up`, and correlated, random-slope, or nested random effects. Multiple
@@ -136,16 +140,18 @@ exact-candidate ledger is complete. See
 `docs/design/46-capability-matrix.md`. Censored-time, hurdle-productivity, and
 fitted repair dynamics remain bayesTLS-only.
 
-## Historical implementation milestone (shipped in experimental 0.1.0)
+## Additional experimental capabilities and safeguards
 
 Building beyond the v0.1 core, with complementary (not competitive) framing
 against `bayesTLS` -- the two packages are two valid lenses on the same model.
 
-* Parametric bootstrap CIs are done. Prior-free percentile intervals via
-  `confint(method = "bootstrap")`, and the automatic fallback for a non-closing
-  profile or a non-positive-definite Hessian (`fallback = TRUE`). freqTLS now
-  attempts a finite interval without a prior; unstable bootstrap fits return an
-  explicit `NA` rather than fabricating bounds.
+* Parametric bootstrap CIs are done. Prior-free percentile intervals are
+  available via `confint(method = "bootstrap")`. For fixed-effects fits,
+  `fallback = TRUE` also tries bootstrap intervals when a profile does not close
+  or the fitted Hessian is not positive definite. Random-effects profiles use
+  Wald fallback. Percentile limits require at least 20 usable refits; otherwise
+  freqTLS returns `NA` limits with an explicit status rather than fabricating
+  bounds.
 * The canonical `bayesTLS` comparator cache is done. Built on Totoro from the
   pinned bayesTLS commit `76510412`, independently published by exact SHA-256,
   and checked for exact data/formulas/thresholds plus passing sampler
@@ -191,7 +197,8 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   `log_z` grouping. Per-shape engine widths (byte-identical default), link-scale
   coefficient estimates (`k:body_size` is a log-scale slope) with Wald intervals,
   and `predict()` rebuilds each shape design from `newdata`.
-## Historical implementation milestone (shipped in experimental 0.1.0)
+
+## Further implementation details from the 0.1.0 baseline
 
 * The random intercept on `log_z` (item 5) is done. `log_z ~ <fixed> + (1 | group)`
   adds a random intercept on thermal sensitivity, the symmetric counterpart of the

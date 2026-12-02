@@ -594,6 +594,8 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #' `p = low + (up - low) * plogis(-k (log10(duration) - mid))`, so the duration
 #' at which survival equals a target `p` solves
 #' `log10(duration) = mid - qlogis((p - low) / (up - low)) / k`.
+#' The implementation evaluates this logit as `log(p - low) - log(up - p)`
+#' to retain finite values for targets very close to either asymptote.
 #' The target must lie strictly between `low` and `up` for a finite crossing;
 #' otherwise the survival curve never reaches `p` and `derive_lt()` aborts with
 #' an explanatory message (confidence-language, never silent).
@@ -664,8 +666,7 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
   mid <- log10_tref - (temp - pars$CTmax) / pars$z
   # plogis(-k (logd - mid)) = (p - low)/(up - low)
   #   => logd = mid - qlogis((p - low)/(up - low)) / k
-  frac <- (p - low) / (up - low)
-  log_dur <- mid - stats::qlogis(frac) / k
+  log_dur <- mid - tls_logit_between(p, low, up) / k
   10^log_dur
 }
 
@@ -845,7 +846,9 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #' the fitted `CTmax`. Supplying an **absolute** `surv` gives the absolute-
 #' threshold critical temperature (the analogue of the `bayesTLS`
 #' `extract_tdt()` absolute mode), with the asymmetry correction
-#' `qlogis((surv - low) / (up - low)) / k` built in.
+#' `qlogis((surv - low) / (up - low)) / k` built in. The implementation uses
+#' the equivalent `log(surv - low) - log(up - surv)` for stable evaluation near
+#' either asymptote.
 #' For a supplied absolute `surv` target, a temperature-varying shape uses a
 #' 201-point bounded scan and refines one crossing detected inside `temp_bounds`
 #' (the observed range by default). The relative default uses the analytic
@@ -977,8 +980,8 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
   }
 
   log10_tref <- log10(object$tref)
-  q <- (surv - low) / (up - low)
-  pars$CTmax - pars$z * (log10(duration) - log10_tref + stats::qlogis(q) / k)
+  q_logit <- tls_logit_between(surv, low, up)
+  pars$CTmax - pars$z * (log10(duration) - log10_tref + q_logit / k)
 }
 
 #' Derive the critical temperature at a damage-rate floor (T_crit)
@@ -991,6 +994,8 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #' `T_crit = CTmax - z * log10(60 / tref) -
 #' z * qlogis((target_surv - low) / (up - low)) / k +
 #' z * log10(rate / 100)`.
+#' The absolute-target logit is evaluated as `log(target_surv - low) -
+#' log(up - target_surv)` so interior targets next to an asymptote stay finite.
 #' At `rate = 100`, the result is the one-hour temperature at `target_surv`.
 #' Lower rates place `T_crit` below that one-hour threshold for constant shapes.
 #' For temperature-varying shapes, freqTLS instead solves for a unique crossing
@@ -1119,8 +1124,9 @@ derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL,
     cli::cli_abort("{.arg target_surv} must be one finite survival probability strictly between the fitted asymptotes.")
   }
   tref <- object$tref
+  q_logit <- tls_logit_between(target_surv, low, up)
   ctmax_1h <- pars$CTmax - pars$z * log10(60 / tref) -
-    pars$z * stats::qlogis((target_surv - low) / (up - low)) / k
+    pars$z * q_logit / k
   z <- pars$z[1L]
 
   cli::cli_inform(

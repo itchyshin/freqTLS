@@ -147,13 +147,13 @@ not competitors.
 
 ## Installation
 
-The current development version is `freqTLS` 0.2.0, which remains under
-validation and has not been submitted to CRAN. Install the released
-version from [GitHub](https://github.com/itchyshin/freqTLS):
+This source tree describes the `freqTLS` 0.2.0 candidate, which remains
+under validation and has not been released.
+`pak::pak("itchyshin/freqTLS")` installs the GitHub default branch, not
+this local candidate. Install the current CRAN release with:
 
 ``` r
-# install.packages("pak")
-pak::pak("itchyshin/freqTLS")
+install.packages("freqTLS")
 ```
 
 ## Quick start
@@ -168,14 +168,18 @@ bootstrap) instead of a posterior. The deliberate differences are
 documented in `vignette("comparing-to-bayesTLS")`: fitting always
 targets the relative midpoint; `extract_tdt()` can then derive an
 absolute (p-survival) threshold, including temperature-varying shapes
-via a bounded scan for one crossing over the observed temperature range
-(unusable bootstrap inversions are counted). A fit-time
-absolute-threshold mode remains unsupported. The fit also accepts custom
-asymptote `bounds` and exact `fixed_low` / `fixed_up` values.
-Uncertainty comes as bootstrap replicates rather than posterior draws;
-and the temperature effect defaults to the constant-shape configuration.
-For a paper-matched empirical comparison, use the case-specific formulas
-listed in `vignette("comparing-to-bayesTLS")`; some cases allow
+via a bounded scan for one crossing over the observed temperature range.
+Absolute-target bootstrap intervals use only converged refits whose
+fitted asymptotes bracket the target; temperature-varying shapes also
+need one detected crossing. These intervals are conditional on those
+usable refits, which are counted by fitted group, and require at least
+20 usable refits. A fit-time absolute-threshold mode remains
+unsupported. The fit also accepts custom asymptote `bounds` and exact
+`fixed_low` / `fixed_up` values. Uncertainty comes as bootstrap
+replicates rather than posterior draws; and the temperature effect
+defaults to the constant-shape configuration. For a paper-matched
+empirical comparison, use the case-specific formulas listed in
+`vignette("comparing-to-bayesTLS")`; some cases allow
 temperature-varying shapes.
 
 ``` r

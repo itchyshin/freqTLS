@@ -352,6 +352,14 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     on_boundary <- (y_v <= 0 | y_v >= 1) & !left_censored_v
     if (any(on_boundary)) {
       eps <- 1e-6
+      impossible_upper_clamp <- on_boundary & y_v >= 1 & has_censor_flag &
+        censor_limit_v > 1 - eps
+      if (any(impossible_upper_clamp)) {
+        cli::cli_abort(c(
+          "The exact boundary response at row {which(impossible_upper_clamp)[1]} cannot be clamped above its detection limit.",
+          i = "Provide an exact interior measurement, or use {.fn standardize_data} with a smaller valid {.arg proportion_eps} if measurement precision supports it."
+        ))
+      }
       n_clamped <- sum(on_boundary)
       y_v[on_boundary] <- pmin(pmax(y_v[on_boundary], eps), 1 - eps)
       if (!isTRUE(quiet)) {
@@ -566,15 +574,16 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # large, approaching the binomial limit) phi is weakly identified and its
   # relative SE blows up. The PROFILE interval for CTmax / z can then under-cover,
   # because the profiled-out phi runs to the binomial limit and the interval goes
-  # too narrow; the Wald interval propagates the flat-phi uncertainty through the
-  # joint Hessian and stays calibrated. Point users there. Advisory; gated by
+  # too narrow; the joint Wald interval propagates flat-phi uncertainty and had
+  # better coverage in tested designs, but this is not a guarantee for arbitrary
+  # designs. Advisory; gated by
   # `quiet`. (Relative SE of phi is the delta-method SE of log phi.)
   if (!isTRUE(quiet) && isTRUE(fam$family_code == 1L)) {
     phi_rel_se <- tls_phi_rel_se(estimates)
     if (is.finite(phi_rel_se) && phi_rel_se > 1) {
       cli::cli_warn(c(
         "The beta-binomial dispersion {.code phi} is weakly identified (relative SE {round(phi_rel_se, 1)}): the data are close to binomial.",
-        i = "A {.strong profile} confidence interval for {.code CTmax} / {.code z} can under-cover in this regime; prefer {.code confint(method = \"wald\")} (the {.code fallback = TRUE} default does this automatically).",
+        i = "A {.strong profile} confidence interval for {.code CTmax} / {.code z} can under-cover in this regime; the default fallback routes supported targets to Wald intervals as a heuristic, not a coverage guarantee.",
         i = "If overdispersion is negligible, {.code family = \"binomial\"} may be the better model."
       ))
     }

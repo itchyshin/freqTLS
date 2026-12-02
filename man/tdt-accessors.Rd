@@ -44,7 +44,7 @@ dat <- standardize_data(
   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
-tdt <- extract_tdt(fit, nboot = 10, seed = 1)
+tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 get_z_summary(tdt)
 get_ctmax_draws(tdt)
 }

@@ -379,6 +379,7 @@ print.freq_tls <- function(x, ...) {
   }
   cat(sprintf("  Model:   low %s; up %s; k %s\n",
               formula_text("low"), formula_text("up"), formula_text("log_k")))
+  for (detail in tls_fit_print_details(x$fit)) cat("  ", detail, "\n", sep = "")
   invisible(x)
 }
 

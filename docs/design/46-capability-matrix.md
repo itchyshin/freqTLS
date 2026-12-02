@@ -154,7 +154,10 @@ estimand. Bare formula/column data must already use minutes.
 - Parametric bootstrap confidence intervals: **fitted** -- prior-free, available
   as `confint(method = "bootstrap")` and as the automatic fallback for a
   non-closing fixed-effects profile or a non-positive-definite fixed-effects
-  Hessian. Random-effects profiles use Wald fallback. Rendered as a distinct
+  Hessian. If a profile refit cannot reproduce the fitted likelihood, the
+  affected limits remain `NA` with `invalid_center`. Random-effects profiles
+  use Wald fallback. Percentile limits require at least 20 usable refits;
+  otherwise they remain `NA` with `bootstrap_unstable`. Rendered as a distinct
   lens in the Confidence Eye. See
   `docs/design/04-profile-likelihood.md`.
 - Canonical bayesTLS comparator cache: **built and independently published**
@@ -179,8 +182,11 @@ estimand. Bare formula/column data must already use minutes.
   input (freqTLS does not sample it).
   Relative targets remain supported with temperature-varying shapes because the
   midpoint correction is zero. `extract_tdt()` reports unusable absolute
-  bootstrap inversions in its metadata and retains those draws as `NA`. The
-  201-point scan can miss crossings closer than its grid spacing.
+  bootstrap inversions in its metadata and retains those draws as `NA`. Absolute
+  target percentile intervals are conditional on converged refits whose
+  asymptotes bracket the target; varying shapes also require one detected
+  crossing in range. At least 20 usable refits per fitted group are required.
+  The 201-point scan can miss crossings closer than its grid spacing.
 - Random intercepts on `CTmax`, `log_z`, `low`, and `log_k`
   (`<param> ~ <fixed> + (1 | group)`): **fitted** -- TMB Laplace, no-RE path
   byte-identical; `sigma_CTmax` (°C) / `sigma_logz` (SD on `log z`) / `sigma_low`

@@ -42,13 +42,24 @@ tls_apply_beta_censoring <- function(latent, censor_limit) {
     cli::cli_abort("Bootstrap Beta draws and censor limits must have equal length.")
   }
   if (!any(censor_limit > 0)) {
-    return(pmin(pmax(latent, 1e-6), 1 - 1e-6))
+    latent[latent <= 0] <- 1e-6
+    latent[latent >= 1] <- 1 - 1e-6
+    return(latent)
   }
   censored <- censor_limit > 0 & latent <= censor_limit
   observed <- latent
   observed[censored] <- censor_limit[censored]
   exact <- !censored
-  observed[exact] <- pmin(pmax(observed[exact], 1e-6), 1 - 1e-6)
+  # Preserve valid interior draws exactly. Only RNG-rounded boundary values
+  # need a representation inside the Beta support. At the upper endpoint, a
+  # high declared detection limit takes precedence over the generic clamp so
+  # the exact draw cannot contradict its censoring metadata.
+  lower_endpoint <- exact & observed <= 0
+  upper_endpoint <- exact & observed >= 1
+  observed[lower_endpoint] <- 1e-6
+  observed[upper_endpoint] <- pmax(
+    1 - 1e-6, censor_limit[upper_endpoint]
+  )
   list(y = observed, left_censored = censored)
 }
 
@@ -191,14 +202,16 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     if (identical(fam_code, 2L)) {
       # beta: redraw latent continuous proportions, then reapply the explicit
       # row-specific detection limits. Censor flags belong to the simulated
-      # replicate, not to the original observed response.
-      prop <- stats::rbeta(nobs, p * phi_hat, (1 - p) * phi_hat)
+      # replicate, not to the original observed response. Match the shape floor
+      # used by the compiled exact and censored Beta likelihood contributions.
+      shapes <- tls_beta_shape_parameters(p, phi_hat)
+      prop <- stats::rbeta(nobs, shapes$a, shapes$b)
       tls_apply_beta_censoring(prop, as.numeric(base_data$censor_limit))
     } else if (identical(fam_code, 1L)) {
       # Match the beta-binomial likelihood's floored shape parameters, including
       # at the optimizer's extreme-phi boundary.
-      prob <- stats::rbeta(nobs, pmax(p * phi_hat, 1e-8),
-                           pmax((1 - p) * phi_hat, 1e-8))
+      shapes <- tls_beta_shape_parameters(p, phi_hat)
+      prob <- stats::rbeta(nobs, shapes$a, shapes$b)
       stats::rbinom(nobs, size = n_trials, prob = prob)
     } else {
       stats::rbinom(nobs, size = n_trials, prob = p)
@@ -314,6 +327,12 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     nboot = nboot,
     param_names = param_names
   )
+}
+
+# Match the shape floor in `src/profile_tls.cpp` for Beta likelihood and
+# parametric-bootstrap generation.
+tls_beta_shape_parameters <- function(p, phi) {
+  list(a = pmax(p * phi, 1e-8), b = pmax((1 - p) * phi, 1e-8))
 }
 
 #' Map a target name to its bootstrap replicates on the construction scale

@@ -130,6 +130,42 @@ log-likelihood:
 summary(fit)
 ```
 
+## Continuous proportions with a detection limit
+
+For continuous survival proportions, the `beta` family can account for an assay
+that records only that survival fell below a known lower detection limit. Supply
+an explicit logical censor flag and the limit; freqTLS uses the Beta probability
+below that limit for flagged rows. It never infers censoring from a zero. This
+example creates thresholded observations from a simulated Beta dataset and
+reports the censor count and limit range in the fitted-model printout.
+
+```{r beta-censoring}
+beta_raw <- simulate_tls(
+  family = "beta", times = c(30, 60, 120, 240, 480), reps = 5,
+  CTmax = 36, z = 4, phi = 35, tref = 60, seed = 22
+)
+detection_limit <- 0.02
+beta_raw$limit <- detection_limit
+beta_raw$below_limit <- beta_raw$prop <= detection_limit
+beta_raw$recorded_prop <- ifelse(beta_raw$below_limit, detection_limit,
+                                 beta_raw$prop)
+stopifnot(any(beta_raw$below_limit))
+
+beta_std <- standardize_data(
+  beta_raw, temp = "temp", duration = "duration", proportion = "recorded_prop",
+  left_censored = "below_limit", censor_limit = "limit",
+  duration_unit = "minutes"
+)
+beta_fit <- fit_4pl(beta_std, family = "beta", t_ref = 60, quiet = TRUE)
+beta_fit
+```
+
+The likelihood uses exact Beta densities for uncensored proportions and the
+lower-tail probability for flagged rows. Use the fit diagnostics to check that
+the censoring pattern still identifies the thermal curve; if the profile does
+not close, inspect the assay limit and use a bootstrap interval as a sensitivity
+check.
+
 A tidy, broom-style table reports constant and cell-mean shapes on the natural
 scale, while general shape coefficients and their Wald limits remain on the
 fitted link scale. Its `scale` column describes the displayed estimate and

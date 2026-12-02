@@ -34,7 +34,11 @@
 #'   `lethal` always use bootstrap.
 #' @param level Confidence level (default 0.95).
 #' @param nboot,seed Number of bootstrap replicates and optional random seed.
-#'   Used for both draw-level extraction and per-parameter interval fallback.
+#'   Used for draw-level extraction and bootstrap interval calculations.
+#'   Percentile limits are reported only with at least 20 usable refits. The
+#'   explicit bootstrap extraction path returns its converged draws and
+#'   requested/converged/failed counts; automatic fallback from a relative
+#'   profile request returns interval limits, method, and status only.
 #' @param TC_rate_range Passed to [extract_tdt()] for `T_crit`.
 #' @param mode,p Legacy bayesTLS aliases. mode = "relative" maps to the relative
 #'   target and cannot be combined with p; mode = "absolute" maps to p or 0.5.
@@ -45,12 +49,12 @@
 #' @return A `tls` object with `$summary` (`[<group>,] quantity, median, lower,
 #'   upper`) and `$meta`. The threshold in `$meta$mode` applies to CTmax and
 #'   `T_crit`. `$meta$z_definition` describes `z` as relative-midpoint thermal
-#'   sensitivity. The draw-level extraction path also returns `$draws`.
+#'   sensitivity. The explicit bootstrap extraction path also returns `$draws`.
 #'   When [confint.profile_tls()] supplies intervals, `$meta$methods` and
 #'   `$meta$conf.status` record each parameter's method and status. Printed
 #'   summaries show those details when methods are mixed or a status is not
-#'   successful. Automatic fallback for individual parameters returns the
-#'   resulting intervals only.
+#'   successful. Bootstrap summaries also report requested, converged, and
+#'   failed refits and identify quantities whose percentile limits were withheld.
 #' @seealso [fit_4pl()], [tls_z()], [tls_ctmax()], [confint.profile_tls()]
 #' @examples
 #' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
@@ -176,17 +180,39 @@ tls <- function(object, by = NULL, params = "all",
     ))
   }
 
-  # Absolute / LTx thresholds, T_crit, requested bootstrap intervals, and a
-  # non-positive-definite Hessian use the draw-level bootstrap extractor.
+  # Absolute / LTx thresholds, T_crit, and explicitly requested bootstrap
+  # intervals use the draw-level extractor. Profile requests go through
+  # confint() even for a non-positive-definite Hessian so invalid_center status
+  # cannot be hidden by a direct draw-level extraction.
   use_bootstrap <- !identical(target_surv, "relative") || isTRUE(lethal) ||
-    identical(method, "bootstrap") ||
-    (!pd_hessian && identical(method, "profile"))
+    identical(method, "bootstrap")
   if (use_bootstrap) {
     et <- extract_tdt(object, target_surv = target_surv, lethal = lethal,
                       TC_rate_range = TC_rate_range, nboot = nboot,
                       level = level, seed = seed, by = by)
     summ <- tls_flatten_tdt(et, qsel, lethal)
     draws <- tls_flatten_tdt_draws(et, qsel, lethal)
+    requested_interval_quantities <- c(
+      qsel, if (isTRUE(lethal)) "T_crit"
+    )
+    interval_counts <- et$meta$interval_counts
+    if (!is.null(interval_counts)) {
+      interval_counts <- interval_counts[
+        interval_counts$quantity %in% requested_interval_quantities,
+        , drop = FALSE
+      ]
+    }
+    requested_inversion_quantities <- c(
+      if ("CTmax" %in% qsel) "CTmax",
+      if (isTRUE(lethal)) "T_crit"
+    )
+    inversion_counts <- et$meta$inversion_counts
+    if (!is.null(inversion_counts)) {
+      inversion_counts <- inversion_counts[
+        inversion_counts$quantity %in% requested_inversion_quantities,
+        , drop = FALSE
+      ]
+    }
     out <- list(
       summary = summ,
       draws = draws,
@@ -195,6 +221,12 @@ tls <- function(object, by = NULL, params = "all",
                   z_definition = et$meta$z_definition,
                   by = et$meta$by, tref = fit$tref,
                   pdHess = pd_hessian,
+                  nboot_requested = et$meta$nboot_requested,
+                  n_converged = et$meta$n_converged,
+                  n_failed = et$meta$n_failed,
+                  min_usable_bootstrap = et$meta$min_usable_bootstrap,
+                  interval_counts = interval_counts,
+                  inversion_counts = inversion_counts,
                   t_ref = meta$t_ref %||% fit$tref,
                   duration_unit = et$meta$duration_unit %||% meta$duration_unit,
                   temp_mean = meta$temp_mean)
@@ -273,6 +305,16 @@ tls_tcrit <- function(object, ...) {
     r$draws <- r$draws[r$draws$quantity == "Tcrit", , drop = FALSE]
   }
   r$meta$params <- "Tcrit"
+  if (!is.null(r$meta$interval_counts)) {
+    r$meta$interval_counts <- r$meta$interval_counts[
+      r$meta$interval_counts$quantity == "T_crit", , drop = FALSE
+    ]
+  }
+  if (!is.null(r$meta$inversion_counts)) {
+    r$meta$inversion_counts <- r$meta$inversion_counts[
+      r$meta$inversion_counts$quantity == "T_crit", , drop = FALSE
+    ]
+  }
   r
 }
 
@@ -328,8 +370,10 @@ tls_flatten_tdt_draws <- function(et, qsel, lethal) {
 #'
 #' Return the summary or long-format parametric-bootstrap replicates from a
 #' tls() result. Draw-level values are available when tls() used
-#' method = "bootstrap" or an absolute threshold / lethal = TRUE path.
-#' These are frequentist bootstrap refits, not posterior draws.
+#' method = "bootstrap" or an absolute threshold / lethal = TRUE path. An
+#' automatic bootstrap fallback from a relative profile request returns
+#' interval limits, method, and status, not draw-level values. Draws are
+#' frequentist bootstrap refits, not posterior draws.
 #'
 #' @param x A `freq_tls_summary` result returned by `freqTLS::tls()`.
 #' @param what "summary" (default) or "draws".
@@ -337,7 +381,7 @@ tls_flatten_tdt_draws <- function(et, qsel, lethal) {
 #'   "CTmax", or "Tcrit". Every requested name must be present in the result.
 #' @return A tibble. Summary output contains quantity, median, lower, and
 #'   upper, plus grouping columns. Draw output contains grouping columns,
-#'   .draw, value, quantity, and .valid when bounded inversions were requested.
+#'   .draw, value, quantity, and `.valid` for absolute-threshold refits.
 #' @examples
 #' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
 #'                   CTmax = 36, z = 4, tref = 60, seed = 1)
@@ -395,6 +439,17 @@ print.freq_tls_summary <- function(x, ...) {
               paste(labels, collapse = ", "), x$meta$method,
               x$meta$pdHess %||% NA))
   print(x$summary)
+  if (!is.null(x$meta$nboot_requested)) {
+    cat(sprintf("Bootstrap refits: %d of %d converged; %d failed.\n",
+                x$meta$n_converged, x$meta$nboot_requested, x$meta$n_failed))
+    counts <- x$meta$interval_counts
+    if (!is.null(counts) && any(counts$conf.status == "bootstrap_unstable")) {
+      cat(sprintf("Percentile limits require %d usable refits; unavailable limits are marked bootstrap_unstable:\n",
+                  x$meta$min_usable_bootstrap))
+      print(counts[counts$conf.status == "bootstrap_unstable", , drop = FALSE],
+            row.names = FALSE)
+    }
+  }
   methods <- x$meta$methods
   statuses <- x$meta$conf.status
   if (length(methods)) {

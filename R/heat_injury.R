@@ -229,7 +229,7 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
         i = "Lower asymptote {.val {round(low, 4)}}, upper asymptote {.val {round(up, 4)}}; got {.val {target_surv}}."
       ))
     }
-    q <- stats::qlogis((target_surv - low) / (up - low))
+    q <- tls_logit_between(target_surv, low, up)
   }
 
   # Validate the optional damage cutoff (applied inside the integrator).

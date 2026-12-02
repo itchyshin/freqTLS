@@ -24,8 +24,10 @@
   bounds and estimated asymptotes remain unchanged. The bayesTLS-style
   `lower` and `upper` arguments map individually to the endpoints of `bounds`.
 * Add `get_tls_est()` for `tls()` summaries and paired parametric-bootstrap
-  refits. Draw-level values are returned only when a bootstrap path was used
-  and are labeled as frequentist estimates; empty quantity filters are rejected.
+  refits. Explicit bootstrap extraction returns draw-level frequentist
+  estimates; automatic fallback from a relative profile request returns
+  interval limits and status without a draw table. Empty quantity filters are
+  rejected.
 * Add `bayesTLS`-style aliases to deterministic heat-injury prediction for
   relative/absolute targets, `T_c`, trace time units, repair parameters, and
   irreversible mortality. Fits use minutes; an explicit trace unit converts to
@@ -34,10 +36,11 @@
 * Extend `plot_tdt_curve()` with target labels, linear/log/both panels, and an
   optional fixed colour while preserving its existing log-scale default.
 * Invert absolute survival thresholds for temperature-varying shape formulas
-  over the observed temperature range. Bootstrap draws with no single detected crossing
-  remain as `NA` and are counted in `extract_tdt()` metadata; percentile limits
-  for these inversions are withheld unless at least 20 usable draws remain per
-  fitted group.
+  over the observed temperature range. Absolute-target bootstrap intervals use
+  converged refits whose asymptotes bracket the target; temperature-varying
+  shapes also need one detected crossing in range. Intervals are conditional on
+  these usable refits, which are counted in `extract_tdt()` metadata and must
+  number at least 20 per fitted group. Unusable target inversions remain `NA`.
 * Match independent shape profiles to each shape formula's own factor order and
   route general continuous shape coefficients to link-scale Wald intervals;
   direct response-scale profiles for those coefficients now error clearly.
@@ -46,16 +49,23 @@
   bounds in data-adequacy checks, and reserve the binomial-limit warning for
   beta-binomial fits. Warn separately when every response in a fitted group is
   left-censored, even if other groups contain exact responses.
+* Direct Beta fitting now rejects an exact upper endpoint when the endpoint
+  clamp would move it below its declared detection limit. Bootstrap summaries
+  retain converged draws but withhold percentile limits below 20 usable refits,
+  and report requested, converged, failed, and unusable counts. The weak-`phi`
+  Wald route is described as a heuristic based on design-specific evidence, not
+  as a general coverage guarantee.
 * Reject below-limit exact Beta values in `standardize_data()` before its
   boundary clamp can turn them into apparently valid exact observations. Use a
   saturation-safe inverse logit and a log-prefactor continued fraction for very
   small valid censoring limits, preserving finite likelihood Hessians. Evaluate
   high-precision exact Beta densities with a stable deviance form that retains
   accurate `log_phi` scores through `phi = 1e17`.
-* Preserve exact interior Beta values and censored placeholders during explicit
-  left-censored standardization. Clamp only exact endpoints, and fail clearly
-  when an upper-endpoint clamp would cross its detection limit. Direct fitting
-  likewise clamps only exact boundary rows.
+* Preserve exact interior Beta values and recorded left-censored placeholders
+  during standardization. Bootstrap refits generate new responses and reapply
+  declared detection limits with new censor flags; only exact 0/1 responses
+  receive boundary clamping. Reject an upper-endpoint clamp that would cross its
+  detection limit. Direct fitting likewise clamps only exact boundary rows.
 * Validate `tls()` interval methods before choosing relative, absolute, or
   lethal extraction paths; correct profile-fallback and 0.2.0 capability
   descriptions across the help, vignettes, README, and design notes.
@@ -83,6 +93,7 @@
   continuous proportions. Convert mortality proportions by rounding survivors
   directly, matching the pinned bayesTLS rule at half-integer ties; the
   R-SHRIMP reconstruction retains its observed 0–11 deaths (738 total).
+
 # freqTLS 0.1.0
 
 * Updated citation to the bayesTLS framework preprint. Publications should now

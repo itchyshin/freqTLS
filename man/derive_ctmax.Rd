@@ -47,7 +47,9 @@ assay temperature at which survival equals a target \code{surv} after exposure
 the fitted \code{CTmax}. Supplying an \strong{absolute} \code{surv} gives the absolute-
 threshold critical temperature (the analogue of the \code{bayesTLS}
 \code{extract_tdt()} absolute mode), with the asymmetry correction
-\code{qlogis((surv - low) / (up - low)) / k} built in.
+\code{qlogis((surv - low) / (up - low)) / k} built in. The implementation uses
+the equivalent \code{log(surv - low) - log(up - surv)} for stable evaluation near
+either asymptote.
 For a supplied absolute \code{surv} target, a temperature-varying shape uses a
 201-point bounded scan and refines one crossing detected inside \code{temp_bounds}
 (the observed range by default). The relative default uses the analytic

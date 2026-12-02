@@ -45,7 +45,11 @@ grid; crossings closer than the scan spacing may go undetected. Its relative
 default uses the analytic inverse. `extract_tdt()` retains unsuccessful
 bootstrap inversions as `NA` and counts them in `meta$inversion_counts`; shapes
 that vary with other predictors still need their predictor values and remain
-unsupported by these extraction helpers.
+unsupported by these extraction helpers. Absolute-target bootstrap percentiles
+use only converged refits whose asymptotes bracket the target. For
+temperature-varying shapes, the target also needs one detected crossing over the
+pooled fitted temperature range. These intervals are conditional on usable
+refits; their counts are reported by quantity and fitted group.
 
 The current candidate also supports custom asymptote bounds and exact fixed
 values for constant `low` and `up`, including a 2PL fit. The bayesTLS-style
@@ -53,9 +57,10 @@ values for constant `low` and `up`, including a 2PL fit. The bayesTLS-style
 cannot vary by predictor or random effect, and bounds must leave room for the
 estimated disjoint bands.
 
-`get_tls_est()` returns `tls()` summaries and bootstrap refits when the summary
-was produced by a bootstrap path. A profile or Wald `tls()` result has no
-draw-level table; those intervals remain summary-only.
+`get_tls_est()` returns draw-level refits only for explicit bootstrap
+extraction. Automatic fallback from a relative profile request returns interval
+limits and status without a draw-level table; Wald and profile summaries are
+also summary-only unless bootstrap extraction is requested.
 The follow-up `tls()` interface maps legacy `mode` / `p` threshold arguments,
 accepts quantity vectors including `tcrit` when `lethal = TRUE`, and rejects
 recognized Bayesian-only tuning options with guidance. These additions remain
@@ -87,18 +92,25 @@ estimates and `tidy_parameters()` label grouped rows `CTmax:<level>` and
 
 ### Interval methods (Wald and profile)
 
-Both interval methods are fitted. `tidy_parameters()` and `confint()` default to
-the **profile** intervals (`interval_type`/`method = "profile"`), which respect
-the likelihood asymmetry, and offer **Wald** intervals (`method = "wald"`) built
-on the internal link scale and back-transformed (first-order, symmetric on the
-link scale). Under disjoint bounds the upper asymptote `up` has its own coordinate
+Both interval methods are fitted. `confint()` defaults to **profile** intervals
+(`method = "profile"`); `tidy_parameters()` defaults to **Wald** intervals
+(`method = "wald"`). Profile intervals retain likelihood asymmetry. Wald
+intervals are calculated on the internal link scale and back-transformed
+(first-order, symmetric on the link scale). Under disjoint bounds the upper asymptote `up` has its own coordinate
 `beta_up` but is not yet profiled, so it is reported with a delta-method **Wald**
 interval under either method (labelled `interval_type = "wald"`,
 `conf.status = "wald_fallback"`) and may slightly exceed 1 near the boundary.
-Interval coverage is simulated in `data-raw/performance-study.R` and
-`data-raw/coverage-study.R`: profile coverage is near nominal for the binomial
-family. The beta-binomial profile can under-cover when the dispersion `phi` is
-weakly identified; see the Inference caveats section below.
+`data-raw/performance-study.R` reports near-nominal profile coverage in its
+tested binomial design. The historical `data-raw/coverage-study.R` cache does
+not retain per-row method provenance. Bootstrap percentile limits in
+`confint()`, `extract_tdt()`, and `tls()` require at least 20 usable refits per
+target and group; failed fits and unusable inversions remain counted. For an
+absolute threshold, a converged refit is usable only when its asymptotes bracket
+the target; temperature-varying shapes additionally require one detected
+crossing in range. The reported intervals are conditional on these usable
+refits. This threshold avoids reporting limits from very small empirical tails,
+but does not guarantee coverage. The beta-binomial profile can under-cover when dispersion
+`phi` is weakly identified; see the design-specific evidence below.
 
 ### Interfaces: column and formula (both fitted)
 
@@ -247,16 +259,17 @@ superior to the Bayesian path. CTmax extrapolated beyond the duration span is
 flagged and shaded.
 
 **Beta-binomial dispersion (weak `phi`).** When overdispersion is mild (`phi`
-large, the data near the binomial limit) `phi` is weakly identified and its
-estimate runs away. The *profile* interval for `CTmax` / `z` then under-covers; it
-profiles the runaway `phi` out to the binomial limit and goes too narrow:
-empirical 95% coverage of `z` falls to ~0.65 in the worst regime, while the
-**Wald** interval stays near 0.93 and the bootstrap is intermediate (~0.89).
-`fit_tls()` warns when `phi`'s relative SE exceeds 1 and points to
-`confint(method = "wald")`. This is not a clamping artefact; see
-`data-raw/beta-binomial-phi-study.R`.
+large, the data near the binomial limit), `phi` can be weakly identified. In the
+historical simulation design recorded in `data-raw/beta-binomial-phi-study.R`,
+the profile interval for `CTmax` / `z` under-covered in the weakest-`phi`
+scenario; the worst reported 95% coverage for `z` was about 0.65, versus about
+0.93 for Wald and 0.89 for bootstrap. These results are specific to that
+simulation design and do not establish general coverage for any route.
+`fit_tls()` warns when `phi`'s relative SE exceeds 1; the default fallback uses
+Wald intervals for supported targets as a heuristic. This is not a clamping
+artefact.
 
-## Random effects (experimental 0.1.0 capability)
+## Random effects (experimental 0.1.0 baseline with 0.2.0 extensions)
 
 Random intercepts on `CTmax`, `log_z`, `low`, and `log_k`,
 `<param> ~ <fixed> + (1 | group)`, are fitted by TMB's Laplace approximation.
@@ -308,7 +321,7 @@ measurement-day labels in a synthetic recovery test. The pinned Snow-gum
 comparator remains `CTmax ~ recovery + (1 | plant)` and omits its two-level
 measurement-day term; no separate day-variance claim is made from those data.
 
-## Beta family (experimental 0.1.0 capability)
+## Beta family (experimental 0.1.0 baseline with 0.2.0 censoring support)
 
 The `beta` family (`family = "beta"`, `family_code = 2`) fits a continuous
 proportion response `y` in `(0, 1)` directly, `y ~ Beta(p * phi, (1 - p) * phi)`,

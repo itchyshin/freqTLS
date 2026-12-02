@@ -93,3 +93,72 @@ test_that("tls labels absolute CTmax alongside relative-midpoint z", {
     tls_z(fit, target_surv = "absolute")
   )), fixed = TRUE)))
 })
+
+test_that("tls preserves an invalid profile center when the Hessian is not positive definite", {
+  fit <- tls_summary_fit(c("CTmax", "z"), c(36, 4))
+  fit$convergence$pdHess <- FALSE
+  extracted <- FALSE
+  testthat::local_mocked_bindings(
+    confint = function(object, parm, level, method, nboot = NULL,
+                       boot_seed = NULL) {
+      tibble::tibble(
+        parameter = parm, conf.low = NA_real_, conf.high = NA_real_,
+        estimate = c(36, 4), method = "profile", scale = "identity",
+        conf.status = "invalid_center"
+      )
+    },
+    extract_tdt = function(...) {
+      extracted <<- TRUE
+      stop("tls bypassed the profile result", call. = FALSE)
+    },
+    .package = "freqTLS"
+  )
+
+  out <- suppressWarnings(tls(fit, method = "profile", nboot = 20))
+
+  expect_false(extracted)
+  expect_true(all(is.na(out$summary$lower) & is.na(out$summary$upper)))
+  expect_identical(out$meta$conf.status[["CTmax"]], "invalid_center")
+  expect_null(out$draws)
+})
+
+test_that("tls bootstrap metadata lists only requested quantities", {
+  fit <- tls_summary_fit(c("CTmax", "z"), c(36, 4))
+  extracted <- tls_summary_tdt("p=0.500")
+  extracted$T_crit <- list(
+    summary = data.frame(temp_median = 31, temp_lower = NA_real_,
+                         temp_upper = NA_real_),
+    draws = data.frame(.draw = 1:2, temp = c(30, 32))
+  )
+  extracted$meta$interval_counts <- data.frame(
+    quantity = c("z", "CTmax", "T_crit"), group = NA_character_,
+    n_requested = 30L, n_usable = 10L,
+    conf.status = "bootstrap_unstable"
+  )
+  extracted$meta$inversion_counts <- data.frame(
+    quantity = c("CTmax", "T_crit"), group = "all", n_unusable = c(1L, 1L)
+  )
+  extracted$meta$nboot_requested <- 30L
+  extracted$meta$n_converged <- 29L
+  extracted$meta$n_failed <- 1L
+  extracted$meta$min_usable_bootstrap <- 20L
+  testthat::local_mocked_bindings(
+    extract_tdt = function(...) extracted,
+    .package = "freqTLS"
+  )
+
+  out <- tls(fit, params = "CTmax", target_surv = "absolute",
+             lethal = TRUE, nboot = 30)
+  expect_identical(out$summary$quantity, c("CTmax", "Tcrit"))
+  expect_identical(out$meta$interval_counts$quantity, c("CTmax", "T_crit"))
+  expect_identical(out$meta$inversion_counts$quantity, c("CTmax", "T_crit"))
+  printed <- paste(capture.output(print(out)), collapse = "\n")
+  expect_match(printed, "CTmax")
+  expect_match(printed, "Tcrit")
+  expect_false(grepl("z", printed, fixed = TRUE))
+
+  only_tcrit <- tls_tcrit(fit, target_surv = "absolute", nboot = 30)
+  expect_identical(only_tcrit$summary$quantity, "Tcrit")
+  expect_identical(only_tcrit$meta$interval_counts$quantity, "T_crit")
+  expect_identical(only_tcrit$meta$inversion_counts$quantity, "T_crit")
+})

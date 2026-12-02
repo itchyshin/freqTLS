@@ -20,9 +20,10 @@ extract_tdt(
 
 \item{target_surv}{\code{"relative"} (curve midpoint, default), \code{"absolute"}
 (50\% survival), or a numeric survival level in \verb{(0, 1)} for an LTx CTmax.
-An absolute target must have one crossing inside the observed temperature
-range for every fitted group. Constant or cell-mean shapes use the closed
-form; temperature-varying shapes use a bounded inverse. This target changes
+An absolute target must lie strictly between the fitted \code{low} and \code{up}
+asymptotes. Temperature-varying shapes also require one crossing inside the
+observed temperature range for each fitted group. Constant or cell-mean
+shapes use the closed form; temperature-varying shapes use a bounded inverse. This target changes
 \code{CTmax} (and \code{T_crit} when requested); returned \code{z} remains the model's
 thermal-sensitivity coordinate at the relative curve midpoint.}
 
@@ -36,7 +37,11 @@ of lethal dose per hour) for \code{T_crit}, in non-decreasing order. Equal
 endpoints specify a fixed rate. Used only when \code{lethal = TRUE}; default
 \code{c(0.1, 1)}.}
 
-\item{nboot}{Number of bootstrap replicates (default 1000; smaller is faster).}
+\item{nboot}{Number of bootstrap replicates (default 1000; smaller is faster).
+Percentile limits require at least 20 usable refits per quantity and group.
+With fewer usable refits, limits are \code{NA}; converged draws and the
+requested/converged/failed counts remain available. The examples request
+50 refits to allow some failures while still demonstrating finite limits.}
 
 \item{level}{Confidence level, one number strictly between zero and one
 (default 0.95).}
@@ -53,7 +58,8 @@ follow bayesTLS: \code{z_median/z_lower/z_upper} for z; \code{temp_median/temp_l
 \verb{$meta$tref} records the reference time; \verb{$meta$duration_unit} is retained
 when the input is a \code{\link[=fit_4pl]{fit_4pl()}} workflow. \verb{$meta$z_definition} clarifies
 that \code{z} remains the relative-midpoint model coordinate even when an
-absolute survival target was used for \code{CTmax} or \code{T_crit}.
+absolute target was used. \verb{$meta$interval_counts} records usable refits and
+the status of each percentile interval.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::extract_tdt()}. Runs a parametric bootstrap
@@ -64,14 +70,16 @@ derived estimate from one parametric-bootstrap refit: it is a resampled
 frequentist estimate, not a posterior draw. \verb{*_median} is the
 maximum-likelihood point estimate and \verb{*_lower} / \verb{*_upper} are bootstrap
 percentiles.
-For temperature-varying shape formulas, each absolute-threshold bootstrap
-draw is inverted over the observed temperature range. A draw without exactly
-one detected crossing is retained as \code{NA} with \code{.valid = FALSE}; counts by
-quantity and fitted group are returned in \code{meta$inversion_counts}, including
-requested and converged bootstrap refits. For temperature-varying shapes,
-percentile limits are withheld when fewer than 20 bootstrap inversions remain
-usable for a quantity and fitted group. Reported percentiles condition on
-successful crossings over the pooled fitted temperature range.
+Absolute-target bootstrap values are calculated or inverted for each refit.
+A draw whose target lies outside its refit's asymptotes, or has no unique
+crossing for a temperature-varying shape, is retained as \code{NA} with
+\code{.valid = FALSE}; counts by quantity and fitted group are returned in
+\code{meta$inversion_counts}. Absolute-target percentile limits are conditional on
+converged refits whose asymptotes bracket the target. For temperature-varying
+shapes, a usable draw must also have one detected crossing over the pooled
+fitted temperature range. Limits are withheld when fewer than 20 usable
+refits remain for a target and group. If no refit converges, extraction
+errors because there are no draws to return.
 }
 \examples{
 \donttest{
@@ -82,7 +90,7 @@ dat <- standardize_data(
   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
-tdt <- extract_tdt(fit, nboot = 10, seed = 1)
+tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 tdt$CTmax$summary
 }
 }

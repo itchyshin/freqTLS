@@ -59,7 +59,11 @@ from the fit's stored default), \code{"wald"}, or \code{"bootstrap"}. Absolute /
 \item{level}{Confidence level (default 0.95).}
 
 \item{nboot, seed}{Number of bootstrap replicates and optional random seed.
-Used for both draw-level extraction and per-parameter interval fallback.}
+Used for draw-level extraction and bootstrap interval calculations.
+Percentile limits are reported only with at least 20 usable refits. The
+explicit bootstrap extraction path returns its converged draws and
+requested/converged/failed counts; automatic fallback from a relative
+profile request returns interval limits, method, and status only.}
 
 \item{TC_rate_range}{Passed to \code{\link[=extract_tdt]{extract_tdt()}} for \code{T_crit}.}
 
@@ -74,12 +78,12 @@ when freqTLS cannot honor them. Unknown names also raise an explicit error.}
 \value{
 A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}. The threshold in \verb{$meta$mode} applies to CTmax and
 \code{T_crit}. \verb{$meta$z_definition} describes \code{z} as relative-midpoint thermal
-sensitivity. The draw-level extraction path also returns \verb{$draws}.
+sensitivity. The explicit bootstrap extraction path also returns \verb{$draws}.
 When \code{\link[=confint.profile_tls]{confint.profile_tls()}} supplies intervals, \verb{$meta$methods} and
 \verb{$meta$conf.status} record each parameter's method and status. Printed
 summaries show those details when methods are mixed or a status is not
-successful. Automatic fallback for individual parameters returns the
-resulting intervals only.
+successful. Bootstrap summaries also report requested, converged, and
+failed refits and identify quantities whose percentile limits were withheld.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::tls()}. Reads a \code{\link[=fit_4pl]{fit_4pl()}} (\code{freq_tls})
