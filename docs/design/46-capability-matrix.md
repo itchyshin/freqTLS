@@ -106,7 +106,7 @@ estimand. Bare formula/column data must already use minutes.
 | column (tidy-eval `y`/`n`/`time`/`temp`/`group`) | fitted (P1-P2) | the original interface; unchanged |
 | formula (`tls_bf()` -> `fit_tls()`) | fitted | brms/drmTMB-style grammar; `CTmax` and `log_z` share fixed design columns, while `low`, `up`, and `log_k` have independent fixed designs; multiple additive independent intercepts on `CTmax`, one on each of `log_z`, `low`, or `log_k` |
 
-## Implementation milestones consolidated in experimental 0.1.0
+## Implementation status across 0.1.0 and the 0.2.0 candidate
 
 - Covariate (grouped) effects on the shape parameters (`low` / `up` / `log_k`):
   **fitted** -- via the formula interface (`low ~ group`, `up ~ group`,

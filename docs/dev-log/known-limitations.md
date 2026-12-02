@@ -334,8 +334,8 @@ boundary responses are clamped inward to `(1e-6, 1 - 1e-6)` with a warning (mode
 genuine zero/one inflation with the beta-binomial or a different tool); the
 likelihood assumes the dispersion `phi` is constant across the curve. Point
 estimates, Wald, profile (including a `phi` profile), and parametric-bootstrap
-intervals are all available, and grouped `CTmax`/`z` work. The count families are
-byte-identical to before. See `docs/design/02-family-registry.md`.
+intervals are all available, and grouped `CTmax`/`z` work. See
+`docs/design/02-family-registry.md`.
 
 An explicit left-censor mechanism is available when the assay detection limit is
 known: provide both `left_censored` and `censor_limit` to `fit_tls()`. Flagged
