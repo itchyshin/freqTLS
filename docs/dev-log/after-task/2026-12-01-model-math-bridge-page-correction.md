@@ -29,6 +29,7 @@ For midpoint slope `beta1 = -1 / z` and intercept `beta0` at centring temperatur
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'pkgdown::check_pkgdown()' && git diff --check` exited 0; pkgdown reported `No problems found`.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript -e 'devtools::test(reporter="summary", stop_on_failure=TRUE); chk <- devtools::check(document=FALSE); stopifnot(chk$errors == 0L, chk$warnings == 0L, chk$notes == 0L); cat("CURRENT_SOURCE_FULL_CHECK_OK\\n")'` exited 0. The full test suite reported 1,583 passes, 0 failures, 0 warnings, and 15 skips. `R CMD check --as-cran --no-manual` included a second test run and vignette rebuild and ended `Status: OK`, 0 errors, warnings, or notes. Full log: `/Users/z3437171/.codex/evidence/freqtls-site-audit-2026-12-01/current-source-full-check.log`.
 - `env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 Rscript tools/smoke_installed_s3_load_order.R '/Users/z3437171/Dropbox/Github Local/bayesTLS'` exited 0 with `INSTALLED_S3_LOAD_ORDER_SMOKE_OK` for both package load orders.
+- After the evidence and report were committed as `265ada98d9b32fca9c810eccd25049bc50ca04a2`, the exact-commit rerun of the full suite and `devtools::check(document=FALSE)` also exited 0 with `EXACT_COMMIT_FULL_CHECK_OK` and `Status: OK`. The installed S3 load-order smoke was rerun from this exact commit and passed both orders.
 
 ## Tests Of The Tests
 
@@ -52,7 +53,7 @@ Derive bridge examples from the fitted object's reference-time field and assert 
 
 ## Known Limitations
 
-The vignette and gate-ledger edits still need inclusion in a clean candidate. The full package tests, source check, pkgdown build, generated-site audit, and load-order smoke now pass on this working-tree snapshot; rerun the release gate on the clean candidate after the remaining work is frozen. G7 coverage, the private scientific review, and G9 handoff remain open. No manuscript, supplement, response-letter, or reviewer-comment file was opened.
+The vignette correction is committed in `265ada98d9b32fca9c810eccd25049bc50ca04a2`, which passed the exact-commit tests, source check, pkgdown, generated-site audit, and load-order smoke. G4 is closed for this source snapshot. Rerun it if later implementation changes alter the candidate. G7 coverage, the private scientific review, and G9 handoff remain open. No manuscript, supplement, response-letter, or reviewer-comment file was opened.
 
 ## Next Actions
 
