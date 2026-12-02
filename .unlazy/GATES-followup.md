@@ -629,3 +629,18 @@ five-group cell) converged with positive-definite Hessians, and the requested
 and returned interval methods match for every saved row. The checkpoint is
 intermediate and has not yet added final interval availability and coverage
 fields. G7 remains open.
+
+### Live G7 recheck, 2026-12-02 00:38 UTC
+
+DRAC job `846332` remains RUNNING; dependent jobs `846334`–`846337` and
+`846345`–`846348` remain pending. Snapshot
+`/Users/z3437171/.codex/evidence/freqtls-coverage-2026-12-01/checkpoints/checkpoint-snapshot-20261202T003742Z.rds`
+was copied from the live checkpoint and passed
+`audit-progress-checkpoint-003742.R` in the clean exact-source verifier
+worktree. It records 464/1,100 datasets and 2,320 rows across groups 3, 5, and
+8. The candidate base, package-source fingerprint, and runtime identity match
+the launch-time pins; all 464 fits converged with positive-definite Hessians,
+all requested methods were returned without mismatch, and 2,319/2,320 interval
+rows currently have finite limits. These are intermediate diagnostics only;
+coverage denominators and interval calibration are not yet verified. G7 remains
+open.
