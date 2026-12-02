@@ -206,7 +206,12 @@ beta1 <- diff(mids) / 2               # slope in T  (= -1/z)
 beta0 <- mids[1] - beta1 * (35 - Tbar) # intercept at T = Tbar
 
 z_recovered     <- -1 / beta1
-ctmax_recovered <- Tbar + (log10(1) - beta0) / beta1
+ctmax_recovered <- Tbar + (log10(fit$tref) - beta0) / beta1
+
+stopifnot(
+  isTRUE(all.equal(unname(ctmax_recovered), unname(ct), tolerance = 1e-10)),
+  isTRUE(all.equal(unname(z_recovered), unname(zz), tolerance = 1e-10))
+)
 
 rbind(
   fitted    = c(CTmax = ct, z = zz),

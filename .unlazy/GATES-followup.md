@@ -644,3 +644,27 @@ all requested methods were returned without mismatch, and 2,319/2,320 interval
 rows currently have finite limits. These are intermediate diagnostics only;
 coverage denominators and interval calibration are not yet verified. G7 remains
 open.
+
+### Current-source model-math and all-page recheck, 2026-12-02 01:11 UTC
+
+The current source has a local correction in `vignettes/model-math.Rmd`: bridge
+inversion now uses `fit$tref` rather than duration one and asserts numerical
+agreement with fitted `CTmax` and `z`. A deterministic check showed the former
+equation returns `CTmax=35.92586051` while the fit is `28.81675603`; the corrected
+equation returns `28.81675603`, with `z=3.99803137` on both paths. The full
+pkgdown build and generated-site checks passed (104 pages, 107 images). All 104
+offline page screenshots passed their SHA-256 manifest check, and the rendered
+model-math page passed a KaTeX recapture with 43 nodes and zero errors. This
+uncommitted vignette edit means the earlier exact-candidate G4 checks must be
+rerun after remaining implementation work is frozen. G7 is still running;
+G8/G9 remain deferred. No manuscript or supplement files were opened.
+
+The same current-source snapshot then passed the full package suite and source
+check. `devtools::test(reporter="summary", stop_on_failure=TRUE)` reported
+1,583 passes, zero failures or warnings, and 15 skips. The subsequent
+`devtools::check(document=FALSE)` ran `R CMD check --as-cran --no-manual`,
+including a second full test run and vignette rebuild, and ended `Status: OK`
+with zero errors, warnings, or notes. The fresh-process bayesTLS/freqTLS
+load-order smoke passed in both orders. Full output is in the private local
+check log recorded by `.unlazy/GATES.md`. These are current working-tree checks;
+they do not close G4 until one clean final candidate SHA is frozen.
