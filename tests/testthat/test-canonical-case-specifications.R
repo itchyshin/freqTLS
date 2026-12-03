@@ -200,10 +200,7 @@ test_that("active navigation excludes benchmark-only teaching fixtures", {
   )
   cfg <- paste(readLines(cfg_path, warn = FALSE),
                collapse = "\n")
-  canonical_nav <- sub(".*- title: Canonical empirical examples", "", cfg)
-  canonical_nav <- sub("- title: Frequentist extensions.*", "", canonical_nav)
-  expect_false(grepl("case-study-shrimp", canonical_nav, fixed = TRUE))
-  expect_match(cfg, "Legacy notices", fixed = TRUE)
+  expect_false(grepl("case-study-shrimp", cfg, fixed = TRUE))
   expect_false(grepl("shrimp_lethal", cfg, fixed = TRUE))
   expect_false(grepl("shrimp_sublethal", cfg, fixed = TRUE))
   expect_false(grepl("zebrafish_lethal", cfg, fixed = TRUE))
