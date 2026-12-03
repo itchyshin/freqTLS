@@ -8,8 +8,11 @@
 #' Replicate lethal-TDT trials for brown shrimp (\emph{Crangon crangon}). Each
 #' row is one tank of individuals exposed to a fixed assay temperature for a
 #' fixed duration; the response is the proportion that died. The model-ready
-#' fixture retained for compatibility benchmarking. It is unpublished and is
-#' not an active teaching example.
+#' fixture retained for compatibility benchmarking. It is not an active
+#' teaching example or part of current discovery surfaces. The fixture and its
+#' source CSV were included in the public `bayesTLS` and freqTLS 0.1.0 package
+#' archives; this help page describes retained compatibility data, not a claim
+#' that the files are unpublished.
 #'
 #' @format A data frame with 148 rows and 6 variables:
 #' \describe{
@@ -37,7 +40,9 @@
 #' individuals contributes the elapsed time to loss of response to touch
 #' (knockdown) at a fixed assay temperature. Cleaned from the raw clock-time
 #' records (excluded rows dropped; start/stop times parsed to elapsed minutes).
-#' This unpublished object is retained only for compatibility benchmarking.
+#' This legacy fixture is retained only for compatibility benchmarking. It is
+#' excluded from current teaching examples and discovery surfaces; its source
+#' CSV was included in the public `bayesTLS` and freqTLS 0.1.0 package archives.
 #'
 #' @format A data frame with 299 rows and 5 variables:
 #' \describe{
@@ -60,9 +65,11 @@
 #' Lethal-TDT trials for zebrafish (\emph{Danio rerio}) at three life stages.
 #' Built from the raw daily survival sheet by summing the per-day
 #' morning/afternoon mortality counts into one death count per trial and dropping
-#' excluded rows. One row per assay trial. This unpublished life-stage object is
-#' retained only for compatibility benchmarking; the active zebrafish example
-#' is the oxygen-gradient \code{zebrafish_o2} dataset.
+#' excluded rows. One row per assay trial. This legacy life-stage object is
+#' retained only for compatibility benchmarking; it is excluded from current
+#' teaching examples and discovery surfaces. Its source was included in the
+#' public freqTLS 0.1.0 package archive. The active zebrafish example is the
+#' oxygen-gradient \code{zebrafish_o2} dataset.
 #'
 #' @format A data frame with 323 rows and 7 variables:
 #' \describe{

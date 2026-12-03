@@ -29,7 +29,9 @@ Sublethal TDT trials for brown shrimp (\emph{Crangon crangon}): each cup of
 individuals contributes the elapsed time to loss of response to touch
 (knockdown) at a fixed assay temperature. Cleaned from the raw clock-time
 records (excluded rows dropped; start/stop times parsed to elapsed minutes).
-This unpublished object is retained only for compatibility benchmarking.
+This legacy fixture is retained only for compatibility benchmarking. It is
+excluded from current teaching examples and discovery surfaces; its source
+CSV was included in the public \code{bayesTLS} and freqTLS 0.1.0 package archives.
 }
 \keyword{datasets}
 \keyword{internal}

@@ -266,6 +266,101 @@ test_that("closed-form absolute extraction retains valid refits when one target 
     out$meta$interval_counts$quantity)], 24L)
 })
 
+test_that("absolute extraction retains all refits when none reaches the target", {
+  raw <- simulate_tls(family = "binomial", seed = 73)
+  std <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+  fit <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)
+  estimates <- stats::setNames(fit$fit$estimates$estimate,
+                               fit$fit$estimates$parameter)
+  target <- 0.5
+  expect_true(estimates[["low"]] < target && estimates[["up"]] > target)
+  replicates <- matrix(rep(estimates, each = 25L), nrow = 25L,
+                       dimnames = list(NULL, names(estimates)))
+  replicates[, "up"] <- (estimates[["low"]] + target) / 2
+  local_mocked_bindings(
+    tls_bootstrap_replicates = function(fit, nboot = 1000L, seed = NULL,
+                                        cores = 1L, trace = FALSE) {
+      list(replicates = replicates, converged = rep(TRUE, 25L),
+           n_converged = 25L, nboot = 25L,
+           param_names = names(estimates))
+    },
+    .package = "freqTLS"
+  )
+
+  warning_text <- character()
+  withCallingHandlers(
+    out <- extract_tdt(fit, target_surv = target, nboot = 25, seed = 74),
+    warning = function(w) {
+      warning_text <<- c(warning_text, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+
+  expect_equal(nrow(out$CTmax$draws), 25L)
+  expect_true(all(is.na(out$CTmax$draws$temp)))
+  expect_equal(out$meta$inversion_counts$n_usable, 0L)
+  expect_equal(out$meta$inversion_counts$n_unusable, 25L)
+  ct_interval <- out$meta$interval_counts[
+    out$meta$interval_counts$quantity == "CTmax", , drop = FALSE
+  ]
+  expect_equal(ct_interval$n_usable, 0L)
+  expect_identical(ct_interval$conf.status, "bootstrap_unstable")
+  expect_true(any(grepl("25 of 25 converged bootstrap refits",
+                        warning_text, fixed = TRUE)))
+})
+
+test_that("absolute percentile limits are withheld below 20 usable refits", {
+  raw <- simulate_tls(family = "binomial", seed = 73)
+  std <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+  fit <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)
+  estimates <- stats::setNames(fit$fit$estimates$estimate,
+                               fit$fit$estimates$parameter)
+  replicates <- matrix(rep(estimates, each = 25L), nrow = 25L,
+                       dimnames = list(NULL, names(estimates)))
+  replicates[1:6, "up"] <- 0.4
+  local_mocked_bindings(
+    tls_bootstrap_replicates = function(fit, nboot = 1000L, seed = NULL,
+                                        cores = 1L, trace = FALSE) {
+      list(replicates = replicates, converged = rep(TRUE, 25L),
+           n_converged = 25L, nboot = 25L,
+           param_names = names(estimates))
+    },
+    .package = "freqTLS"
+  )
+
+  warnings <- character()
+  withCallingHandlers(
+    out <- extract_tdt(fit, target_surv = 0.5, nboot = 25, seed = 74),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  draws <- out$CTmax$draws
+  limits <- out$CTmax$summary
+  counts <- out$meta$interval_counts[
+    out$meta$interval_counts$quantity == "CTmax", , drop = FALSE
+  ]
+  inversions <- out$meta$inversion_counts
+
+  expect_equal(sum(is.finite(draws$temp)), 19L)
+  expect_true(all(is.na(limits$temp_lower)))
+  expect_true(all(is.na(limits$temp_upper)))
+  expect_equal(counts$n_usable, 19L)
+  expect_equal(counts$n_unusable, 6L)
+  expect_identical(counts$conf.status, "bootstrap_unstable")
+  expect_equal(inversions$n_usable, 19L)
+  expect_equal(inversions$n_unusable, 6L)
+  expect_true(any(grepl("Only 19 of 25 requested bootstrap refits are usable",
+                        warnings, fixed = TRUE)))
+})
+
 test_that("bounded inversion reports when a target is not crossed", {
   expect_true(is.na(freqTLS:::tls_bounded_root(
     function(x) x^2 + 1, target = 0, bounds = c(-1, 1)

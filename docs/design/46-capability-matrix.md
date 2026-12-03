@@ -26,6 +26,12 @@ The current 0.2.0 candidate evaluates explicit left-censored Beta observations
 and supports multiple additive independent `CTmax` intercepts. They remain
 experimental and unreleased until their own checks and review are complete.
 
+The mean-survival curve defaults to the log-logistic 4PL. `fit_tls(curve =)`
+also selects a log-normal or either of two midpoint-centred Weibull curves.
+Each uses the same direct `CTmax`/`z` midpoint; `k` retains a
+curve-specific scale. Only the log-logistic, constant-shape configuration is
+matched to bayesTLS for benchmark-equivalence claims.
+
 The current candidate fits asymptotes under caller-supplied bounds and supports
 exact constant `fixed_low` / `fixed_up` values. The `lower` and `upper` aliases
 map to the respective endpoints of `bounds`. Fixing both produces a 2PL curve;

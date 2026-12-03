@@ -56,7 +56,7 @@ tls_fit_print_details <- function(x, digits = 4) {
 #'   object; the extractors return the quantities named in their titles.
 #' @export
 print.profile_tls <- function(x, digits = 4, ...) {
-  cli::cli_text("<freqTLS {x$family$family} 4PL fit>")
+  cli::cli_text("<freqTLS {x$family$family} {x$curve} fit>")
   cli::cli_text("Call: {paste(deparse(x$call), collapse = ' ')}")
 
   ds <- x$data_summary
@@ -173,6 +173,7 @@ summary.profile_tls <- function(object, ...) {
     list(
       call = object$call,
       family = object$family,
+      curve = object$curve,
       tref = object$tref,
       group_levels = object$group_levels,
       data_summary = object$data_summary,
@@ -190,7 +191,7 @@ summary.profile_tls <- function(object, ...) {
 #' @describeIn profile_tls-methods Print a `summary.profile_tls` object.
 #' @export
 print.summary.profile_tls <- function(x, digits = 4, ...) {
-  cli::cli_text("<freqTLS {x$family$family} 4PL fit>  summary")
+  cli::cli_text("<freqTLS {x$family$family} {x$curve} fit>  summary")
   cli::cli_text("Call: {paste(deparse(x$call), collapse = ' ')}")
 
   ds <- x$data_summary

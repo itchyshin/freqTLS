@@ -33,15 +33,20 @@ source](https://img.shields.io/badge/open%20source-%E2%99%A5-e85285.svg)](https:
 > cross-check, not proof of correctness: shared data or model errors can
 > make both packages agree.
 
-`freqTLS` fits the single-stage four-parameter logistic (4PL) thermal
-death-time model by maximum likelihood via
-[TMB](https://github.com/kaskr/adcomp), parameterised **directly** in
-`CTmax` (the critical thermal maximum at the reference time `tref`) and
-`z` (thermal sensitivity, in degrees Celsius per order-of-magnitude
-change in exposure duration). It then returns prior-free **frequentist
-confidence intervals**: Wald, profile-likelihood (asymmetry-respecting),
-and bootstrap, for binomial and beta-binomial survival counts, and for
-continuous **proportion** responses in `(0, 1)` via the beta family.
+`freqTLS` fits a single-stage thermal-survival model by maximum
+likelihood via [TMB](https://github.com/kaskr/adcomp). The default is
+the descending 4PL,
+`p = low + (up - low) / (1 + exp(k * (log10(duration) - mid)))`.
+Optional log-normal and midpoint-centred Weibull type 1 and type 2
+curves are selected with `fit_tls(curve = ...)`; all four curves use
+`mid = log10(tref) - (temp - CTmax) / z`. Thus `CTmax` (the critical
+thermal maximum at reference time `tref`) and `z` (thermal sensitivity,
+in degrees Celsius per order-of-magnitude change in exposure duration)
+retain the same midpoint meaning, while `k` has a curve-specific scale.
+It then returns prior-free **frequentist confidence intervals**: Wald,
+profile-likelihood (asymmetry-respecting), and bootstrap, for binomial
+and beta-binomial survival counts, and for continuous **proportion**
+responses in `(0, 1)` via the beta family.
 
 For assays with a known lower detection limit, the beta family can also
 use explicit left-censoring inputs. Mark censored rows and supply their
@@ -61,12 +66,15 @@ the visual deliberately avoids posterior-density iconography.
 
 ## What freqTLS does
 
-- Fits the 4PL thermal death-time model by **maximum likelihood**,
-  directly in `CTmax` and `z`, for **binomial** and **beta-binomial**
-  survival counts and continuous **beta** proportions in `(0, 1)` (no
-  trials column needed). The Beta family also accepts explicit
-  left-censor flags and assay limits; it does not infer censoring from
-  zeros.
+- Fits a descending 4PL by default, with optional log-normal and two
+  midpoint-centred Weibull mean curves, by **maximum likelihood**
+  directly in `CTmax` and `z`. The log-logistic 4PL is the curve-matched
+  bayesTLS configuration; the alternatives share its midpoint
+  coordinates but have curve-specific `k` scales. All curves support
+  **binomial** and **beta-binomial** survival counts and continuous
+  **beta** proportions in `(0, 1)` (no trials column needed). The Beta
+  family also accepts explicit left-censor flags and assay limits; it
+  does not infer censoring from zeros.
 - Inverts the likelihood-ratio test to give **profile-likelihood
   confidence intervals** that respect asymmetry and carry no prior.
 - Surfaces **identifiability** honestly: when a profile does not close,
@@ -122,9 +130,9 @@ supplement](https://daniel1noble.github.io/bayesTLS/) while using a
 different inference engine. A numerical comparison is meaningful only
 after the data, response family, formulas, asymptote bounds, threshold,
 reference time, estimand, and grouping structure have been matched.
-Under a matched 4PL specification, the packages can represent the same
-fitted curve; their APIs and uncertainty objects are **not** drop-in
-replacements.
+Under a matched log-logistic 4PL specification, the packages can
+represent the same fitted curve; their APIs and uncertainty objects are
+**not** drop-in replacements.
 
 |  | `bayesTLS` | `freqTLS` |
 |----|----|----|
@@ -155,6 +163,16 @@ this local candidate. Install the current CRAN release with:
 ``` r
 install.packages("freqTLS")
 ```
+
+To install this unreleased candidate from a local checkout, change to
+the root of the checkout on the candidate branch and run:
+
+``` sh
+R CMD INSTALL .
+```
+
+This installs the source tree in the current directory; it does not
+retrieve a different GitHub branch.
 
 ## Quick start
 
@@ -222,6 +240,33 @@ remain estimated; the bayesTLS-compatible `lower` and `upper` arguments
 set its endpoints individually. Supply either `bounds` or those endpoint
 aliases in one call. These opt-in settings do not change the default 4PL
 fit.
+
+For example, simulate a curve with known asymptotes and fix them during
+fitting:
+
+``` r
+two_pl_raw <- simulate_tls(
+  family = "binomial", low = 0.1, up = 0.9,
+  times = c(30, 60, 120, 240, 480), CTmax = 36, z = 4,
+  tref = 60, seed = 3
+)
+two_pl_data <- standardize_data(
+  two_pl_raw, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
+)
+two_pl_fit <- fit_4pl(
+  two_pl_data, family = "binomial", fixed_low = 0.1, fixed_up = 0.9,
+  t_ref = 60, quiet = TRUE
+)
+tidy_parameters(two_pl_fit)[
+  tidy_parameters(two_pl_fit)$parameter %in% c("CTmax", "z"),
+  c("parameter", "estimate", "std.error")
+]
+```
+
+The two fixed asymptotes reduce the number of estimated mean-curve
+parameters; this example demonstrates the interface, not recovery
+guarantees for every design.
 
 For per-group `CTmax` and `z`, standardize a dataset that contains the
 grouping column, then pass matching formulas exactly as in `bayesTLS`:
@@ -341,6 +386,9 @@ data.frame(
 #> 2     colony 0.9787471
 ```
 
+The 2-minute prediction above is an extrapolation: this simulation used
+durations from 30 to 480 minutes.
+
 Population predictions set every random intercept to zero. Conditional
 predictions add the fitted BLUP and therefore require each relevant
 grouping column in `newdata`; unseen groups stop with guidance to use
@@ -391,10 +439,11 @@ confint(fit_pop, parm = c("k:tolerant", "k:sensitive"), method = "profile")
 #> 2 k:sensitive     2.40      3.48     2.90  0.95 profile log   ok
 ```
 
-The two steepness estimates have non-overlapping confidence intervals,
-so the shape difference is identified by the data, not assumed. The
-fitted curves show it directly: survival collapses abruptly in the
-tolerant population and gradually in the sensitive one:
+This simulated data set uses group-specific generating values of `k = 8`
+and `k = 3`. The fitted curves show the estimated shape pattern:
+survival collapses abruptly in the tolerant population and gradually in
+the sensitive one. Separate group confidence intervals do not test the
+between-group contrast:
 
 ``` r
 plot_survival_curves(fit_pop)

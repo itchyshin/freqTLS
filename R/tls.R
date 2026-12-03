@@ -9,29 +9,40 @@
 #' The frequentist analogue of `bayesTLS::tls()`. Reads a [fit_4pl()] (`freq_tls`)
 #' fit and returns the headline thermal-load-sensitivity quantities — thermal
 #' sensitivity `z` and `CTmax` — as point estimates with confidence intervals,
-#' one row per group when the fit is grouped. Uncertainty uses the engine's
-#' profile-likelihood intervals by default (or Wald / bootstrap via `method`).
+#' one row per group when the fit is grouped. `CTmax` is the critical thermal
+#' maximum at reference time `tref`; `z` is thermal sensitivity in degrees per
+#' decade of duration. The default target is `relative`, the curve midpoint;
+#' `absolute` requests a specified survival proportion. Relative requests use
+#' profile-likelihood intervals by default (or Wald / bootstrap via `method`),
+#' while absolute requests use bootstrap refits.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a bare `profile_tls` fit
 #'   from [fit_tls()]).
 #' @param by Optional name or names of the grouping columns in `$summary`; defaults
 #'   to the fit's moderator (e.g. the `ctmax`/`z`/`by` factor).
-#' @param params `"all"` (z and CTmax, the default), or any combination of
-#'   `"z"`, `"ctmax"`, and `"tcrit"`. Selecting `"tcrit"` requests the
-#'   bootstrap-derived T_crit quantity, but requires lethal = TRUE because
-#'   T_crit assumes a lethal endpoint. This selects the returned headline
-#'   quantities; use
+#' @param params `"all"` (z and CTmax, the default, plus T_crit when
+#'   `lethal = TRUE`), or any combination of `"z"`, `"ctmax"`, and `"tcrit"`.
+#'   An explicit quantity vector determines exactly which quantities are
+#'   returned. Selecting `"tcrit"` requests the bootstrap-derived T_crit
+#'   quantity, but requires `lethal = TRUE` because T_crit assumes a lethal
+#'   endpoint. This selects the returned headline quantities; use
 #'   [tdt_parameter_table()] or [get_shape()] for `low`, `up`, and `k`.
 #' @param target_surv Survival threshold for CTmax: `"relative"` (the curve
 #'   midpoint, the default), `"absolute"` (50% survival), or a number in `(0, 1)`
 #'   for an LTx. An absolute target must lie strictly between the fitted
-#'   asymptotes for every reported group. Non-relative thresholds and `lethal`
-#'   are derived per bootstrap replicate via [extract_tdt()].
-#' @param lethal If `TRUE`, also report `T_crit` (the damage-rate-floor critical
-#'   temperature); uses the bootstrap path.
-#' @param method Interval method for the relative path: `"profile"` (default,
-#'   from the fit's stored default), `"wald"`, or `"bootstrap"`. Absolute /
-#'   `lethal` always use bootstrap.
+#'   asymptotes for every reported group. Absolute targets and a requested
+#'   `T_crit` are derived per bootstrap replicate via [extract_tdt()].
+#' @param lethal A single non-missing logical value. If `TRUE`, declare a
+#'   lethal endpoint so `T_crit` can be
+#'   requested; `params = "all"` then includes `T_crit`. When `params` is an
+#'   explicit quantity vector, only those quantities are returned. `T_crit`
+#'   uses the bootstrap path. Setting `lethal = TRUE` alone does not request
+#'   draws; select `T_crit`, request an absolute target, or set
+#'   `method = "bootstrap"`.
+#' @param method Interval method for relative requests: `"profile"` (default,
+#'   from the fit's stored default), `"wald"`, or `"bootstrap"`. Absolute
+#'   targets and requested `T_crit` use bootstrap; a relative request for other
+#'   quantities follows `method`.
 #' @param level Confidence level (default 0.95).
 #' @param nboot,seed Number of bootstrap replicates and optional random seed.
 #'   Used for draw-level extraction and bootstrap interval calculations.
@@ -74,6 +85,9 @@ tls <- function(object, by = NULL, params = "all",
                 target_surv = "relative", lethal = FALSE, method = NULL,
                 level = 0.95, nboot = 1000L, TC_rate_range = c(0.1, 1),
                 seed = NULL, mode = NULL, p = NULL, ...) {
+  if (!is.logical(lethal) || length(lethal) != 1L || is.na(lethal)) {
+    cli::cli_abort("{.arg lethal} must be a single non-missing logical value.")
+  }
   target_surv_missing <- missing(target_surv)
   dots <- list(...)
   if (length(dots)) {
@@ -120,6 +134,8 @@ tls <- function(object, by = NULL, params = "all",
     cli::cli_abort("{.arg params} must be a non-empty character vector.")
   }
   params_lower <- tolower(params)
+  all_quantities_requested <- length(params_lower) == 1L &&
+    "all" %in% params_lower
   if ("all" %in% params_lower) {
     if (length(params_lower) != 1L) {
       cli::cli_abort("{.arg params} = {.val all} cannot be combined with individual quantities.")
@@ -139,6 +155,8 @@ tls <- function(object, by = NULL, params = "all",
       ))
     }
   }
+  include_tcrit <- if (all_quantities_requested) isTRUE(lethal) else
+    "tcrit" %in% params_lower
   method <- method %||% meta$method %||% "profile"
   method <- tryCatch(
     match.arg(method, c("profile", "wald", "bootstrap")),
@@ -184,16 +202,16 @@ tls <- function(object, by = NULL, params = "all",
   # intervals use the draw-level extractor. Profile requests go through
   # confint() even for a non-positive-definite Hessian so invalid_center status
   # cannot be hidden by a direct draw-level extraction.
-  use_bootstrap <- !identical(target_surv, "relative") || isTRUE(lethal) ||
+  use_bootstrap <- !identical(target_surv, "relative") || include_tcrit ||
     identical(method, "bootstrap")
   if (use_bootstrap) {
-    et <- extract_tdt(object, target_surv = target_surv, lethal = lethal,
+    et <- extract_tdt(object, target_surv = target_surv, lethal = include_tcrit,
                       TC_rate_range = TC_rate_range, nboot = nboot,
                       level = level, seed = seed, by = by)
-    summ <- tls_flatten_tdt(et, qsel, lethal)
-    draws <- tls_flatten_tdt_draws(et, qsel, lethal)
+    summ <- tls_flatten_tdt(et, qsel, include_tcrit)
+    draws <- tls_flatten_tdt_draws(et, qsel, include_tcrit)
     requested_interval_quantities <- c(
-      qsel, if (isTRUE(lethal)) "T_crit"
+      qsel, if (include_tcrit) "T_crit"
     )
     interval_counts <- et$meta$interval_counts
     if (!is.null(interval_counts)) {
@@ -204,7 +222,7 @@ tls <- function(object, by = NULL, params = "all",
     }
     requested_inversion_quantities <- c(
       if ("CTmax" %in% qsel) "CTmax",
-      if (isTRUE(lethal)) "T_crit"
+      if (include_tcrit) "T_crit"
     )
     inversion_counts <- et$meta$inversion_counts
     if (!is.null(inversion_counts)) {
@@ -216,7 +234,7 @@ tls <- function(object, by = NULL, params = "all",
     out <- list(
       summary = summ,
       draws = draws,
-      meta = list(params = c(qsel, if (isTRUE(lethal)) "Tcrit"),
+      meta = list(params = c(qsel, if (include_tcrit) "Tcrit"),
                   mode = et$meta$target_surv, method = "bootstrap", level = level,
                   z_definition = et$meta$z_definition,
                   by = et$meta$by, tref = fit$tref,
@@ -299,7 +317,7 @@ tls_ctmax <- function(object, ...) tls(object, params = "ctmax", ...)
 #' @rdname tls
 #' @export
 tls_tcrit <- function(object, ...) {
-  r <- tls(object, params = "ctmax", lethal = TRUE, ...)
+  r <- tls(object, params = "tcrit", lethal = TRUE, ...)
   r$summary <- r$summary[r$summary$quantity == "Tcrit", , drop = FALSE]
   if (!is.null(r$draws)) {
     r$draws <- r$draws[r$draws$quantity == "Tcrit", , drop = FALSE]
@@ -369,9 +387,10 @@ tls_flatten_tdt_draws <- function(et, qsel, lethal) {
 #' Extract TLS summaries or bootstrap replicates
 #'
 #' Return the summary or long-format parametric-bootstrap replicates from a
-#' tls() result. Draw-level values are available when tls() used
-#' method = "bootstrap" or an absolute threshold / lethal = TRUE path. An
-#' automatic bootstrap fallback from a relative profile request returns
+#' `tls()` result. Draw-level values are available when `tls()` used
+#' `method = "bootstrap"`, requested an absolute threshold, or selected
+#' `T_crit`. Setting `lethal = TRUE` without selecting `T_crit` does not by
+#' itself return draws. An automatic bootstrap fallback from a relative profile request returns
 #' interval limits, method, and status, not draw-level values. Draws are
 #' frequentist bootstrap refits, not posterior draws.
 #'

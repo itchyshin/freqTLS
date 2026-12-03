@@ -45,7 +45,7 @@ otherwise.
 \code{plot_tdt_curve()} draws the duration at which survival crosses a target
 probability \code{p} against
 temperature -- the classic thermal-death-time line, here read directly off the
-fitted 4PL via \code{\link[=derive_lt]{derive_lt()}}. With the default \code{p = NULL}, each line uses its
+fitted curve via \code{\link[=derive_lt]{derive_lt()}}. With the default \code{p = NULL}, each line uses its
 fitted relative midpoint \code{(low + up) / 2}, not necessarily absolute 50\%
 survival. Supply a numeric \code{p} for an absolute survival threshold. Time is
 shown on a log10 axis. For a grouped fit a line is drawn per group.

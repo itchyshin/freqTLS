@@ -1,7 +1,7 @@
 # freqTLS Roadmap
 
 freqTLS is the maximum-likelihood / profile-likelihood complement to
-`bayesTLS`: it fits the single-stage 4PL thermal-load-sensitivity model by ML via
+`bayesTLS`: it fits single-stage thermal-load-sensitivity models by ML via
 TMB, parameterised directly in `CTmax` and `z`, and returns Wald,
 profile-likelihood, and bootstrap confidence intervals. This roadmap lists the
 build phases and their status.
@@ -15,10 +15,14 @@ Version status: 0.2.0 correctness candidate under validation; no release or CRAN
 
 The candidate corrects likelihood diagnostics, duration-unit handling,
 one-hour threshold definitions, row-specific predictions, summary scales, and
-formula validation while keeping the constant-shape benchmark defaults. It also
+formula validation while keeping the log-logistic, constant-shape benchmark
+defaults. It also
 includes the completed left-censored Beta, multiple independent `CTmax`
 intercepts, fixed-asymptote 2PL, varying-shape absolute inversion, and bounded
-`tls()` / plotting compatibility work. These capabilities still need the
+`tls()` / plotting compatibility work. Optional log-normal and two
+midpoint-centred Weibull curves share the direct `CTmax`/`z` midpoint
+parameterisation; only the log-logistic configuration is matched to bayesTLS.
+These capabilities still need the
 candidate-level gates below; they are not released.
 
 ## Further work beyond the 0.2.0 candidate
@@ -28,10 +32,9 @@ candidate-level gates below; they are not released.
   launched from clean base `30514849e29b005cbff0aa0ace93d384ce62daee`; its
   results are supporting evidence only and do not qualify the current dirty
   candidate. Interpretation and final summaries remain pending.
-* Broader distributional families, correlated and random-slope effects, and
+* Broader response distributions, correlated and random-slope effects, and
   nested group structures remain outside this package's current model scope.
-  Log-normal and Weibull families need a separate exact model specification
-  before implementation. Multiple independent additive intercepts are
+  Multiple independent additive intercepts are
   supported on `CTmax`; `log_z`, `low`, and `log_k` each accept one
   random-intercept term. Different coordinates may use different grouping
   factors. Correlated effects, random slopes, and nested structures remain

@@ -2,7 +2,7 @@
 % Please edit documentation in R/fit_tls.R
 \name{fit_tls}
 \alias{fit_tls}
-\title{Fit a single-stage 4PL thermal-load-sensitivity model by maximum likelihood}
+\title{Fit a single-stage thermal-load-sensitivity model by maximum likelihood}
 \usage{
 fit_tls(
   x,
@@ -22,7 +22,8 @@ fit_tls(
   censor_limit = NULL,
   bounds = c(0, 1),
   fixed_low = NULL,
-  fixed_up = NULL
+  fixed_up = NULL,
+  curve = "loglogistic"
 )
 }
 \arguments{
@@ -105,6 +106,11 @@ asymptote. It must stay below the estimated upper band.}
 
 \item{fixed_up}{Optional exact natural-scale value for the constant upper
 asymptote. It must stay above the estimated lower band. Fix both for a 2PL.}
+
+\item{curve}{Mean-survival curve: \code{"loglogistic"} (default), \code{"lognormal"},
+\code{"weibull1"}, or \code{"weibull2"}. This selects the curve shape independently
+of the response family. All curves use \code{mid} for the halfway point between
+\code{low} and \code{up}, so \code{CTmax} and \code{z} retain their relative-midpoint meaning.}
 }
 \value{
 An object of class \code{c("profile_tls", "tls_fit")}: a list with the
@@ -113,18 +119,21 @@ internal-scale MLE \code{par}, an \code{estimates} data frame of natural-scale
 parameters with standard errors, the \code{vcov} of the internal coordinates,
 the \code{logLik}, residual \code{df}, \code{AIC}, a \code{convergence} list
 (\code{code}/\code{pdHess}/\code{message}), the \code{name_map}, and the underlying TMB \code{obj},
-optimiser \code{opt}, and \code{sdreport}.
+optimiser \code{opt}, and \code{sdreport}. \verb{$curve} records the selected mean curve.
 }
 \description{
-\code{fit_tls()} fits the descending four-parameter logistic (4PL) thermal
-death-time model to survival-count data, parameterised directly in \code{CTmax}
-(the critical thermal maximum at the reference time \code{tref}) and \code{z} (thermal
-sensitivity, degrees Celsius per order-of-magnitude change in tolerated
-duration) so that both headline
-quantities can be profiled. Survival is modelled as a function of
-\code{log10(duration)}; the midpoint moves with temperature through \code{CTmax} and \code{z}
-(see \code{vignette("model-math")}). The thermal-load-sensitivity modelling framework
-was introduced by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier in
+\code{fit_tls()} fits a descending thermal-survival model to binomial or
+beta-binomial counts, or to continuous proportions with the Beta family.
+The default mean curve is the four-parameter log-logistic curve; log-normal
+and two Weibull curves are opt-in alternatives. The model uses \code{CTmax} (the
+critical thermal maximum at reference time \code{tref}) and \code{z} (thermal
+sensitivity, degrees Celsius per decade of duration) as direct coordinates,
+so both headline quantities can be profiled. Survival is a function of
+\code{log10(duration)}, with its midpoint moving through \code{CTmax} and \code{z}. The
+default curve preserves the matched bayesTLS benchmark; optional curves use
+curve-specific steepness scales \code{k} (see \code{vignette("model-math")}). The
+thermal-load-sensitivity modelling framework was introduced by Daniel W. A.
+Noble, Pieter A. Arnold, and Patrice Pottier in
 \href{https://daniel1noble.github.io/bayesTLS/}{bayesTLS}.
 }
 \details{

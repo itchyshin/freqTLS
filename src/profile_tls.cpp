@@ -27,6 +27,12 @@
 #include <TMB.hpp>
 #include "profile_tls_numeric.h"
 
+// Bind expm1 for CppAD so Weibull 2 retains precision close to q = 0.
+TMB_ATOMIC_VECTOR_FUNCTION(profile_tls_expm1, 1,
+  ty[0] = std::expm1(tx[0]);,
+  px[0] = py[0] * exp(tx[0]);
+)
+
 template<class Type>
 Type objective_function<Type>::operator()()
 {
@@ -46,6 +52,15 @@ Type objective_function<Type>::operator()()
   DATA_INTEGER(up_shared);
   DATA_INTEGER(logk_shared);
   DATA_INTEGER(family_code); // 0 binomial, 1 beta_binomial, 2 beta
+  // Older TMB input lists predate curve selection and use log-logistic.
+  int mean_curve_code = 0;
+  if (!Rf_isNull(getListElement(this->data, "curve_code"))) {
+    DATA_INTEGER(curve_code); // 0 log-logistic, 1 log-normal, 2/3 Weibull 1/2
+    mean_curve_code = curve_code;
+  }
+  if (mean_curve_code < 0 || mean_curve_code > 3) {
+    Rf_error("Invalid mean curve code");
+  }
   DATA_SCALAR(log10_tref); // log10 of the reference time
   DATA_SCALAR(low_min);    // disjoint asymptote bounds (bayesTLS compute_4pl_bounds):
   DATA_SCALAR(low_w);      //   low in [low_min, low_min + low_w]
@@ -169,8 +184,29 @@ Type objective_function<Type>::operator()()
     }
     Type mid = log10_tref - (temp(i) - CT_i) / z_i;    // direct CTmax/z param
     Type eta = k_i * (log_time(i) - mid);
-    // stable descending 4PL: p high at short durations, low at long durations
-    Type p   = low_i + (up_i - low_i) * profile_tls_inv_logit(-eta);
+    Type p;
+    if (mean_curve_code == 0) {
+      p = low_i + (up_i - low_i) * profile_tls_inv_logit(-eta);
+    } else {
+      Type q;
+      if (mean_curve_code == 1) {
+        q = pnorm(Type(-eta));
+      } else {
+        Type log_hazard = mean_curve_code == 2 ? eta : -eta;
+        // The Weibull tails have saturated by 8, before exp can overflow.
+        Type cap = Type(8.0);
+        log_hazard = CppAD::CondExpGt(log_hazard, cap, cap, log_hazard);
+        Type neg_hazard = -Type(std::log(2.0)) * exp(log_hazard);
+        if (mean_curve_code == 2) {
+          q = exp(neg_hazard);
+        } else {
+          CppAD::vector<Type> args(1);
+          args[0] = neg_hazard;
+          q = -profile_tls_expm1(args)[0];
+        }
+      }
+      p = low_i + (up_i - low_i) * q;
+    }
     // clamp p to [eps, 1 - eps] without branching on a Type (drmTMB pattern)
     p = CppAD::CondExpLt(
       p, eps, eps,

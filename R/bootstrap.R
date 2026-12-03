@@ -4,15 +4,15 @@
 ## close when a parameter is weakly identified, and the Wald/Hessian path is
 ## undefined when the fitted Hessian is not positive definite (`pdHess = FALSE`).
 ## A parametric bootstrap fills both gaps while staying prior-free: it regenerates
-## survival counts at the OBSERVED design from the fitted 4PL, refits, and reads
-## the sampling distribution of each estimator. It is the likelihood-path analogue
-## of the bayesTLS posterior -- both summarise estimator uncertainty, but an
-## unstable frequentist estimator can still leave an interval unavailable.
+## count or Beta-proportion responses at the observed design from the fitted mean,
+## refits,
+## and reads the sampling distribution of each estimator. An unstable
+## frequentist estimator can still leave a confidence interval unavailable.
 ##
 ## The refit reuses the same machinery as the profile path: the clean TMB inputs
 ## retained in `fit$tmb_inputs`, warm-started at the fitted MLE for speed and
-## robustness. No Stan, no recompilation of the model -- only the response vector
-## `y` changes between replicates. Percentiles are taken on each parameter's
+## robustness. No Stan or model recompilation is needed. Each replicate replaces
+## the response vector `y` with its simulated outcome. Percentiles are taken on each parameter's
 ## construction scale (z/phi on log, low on logit, CTmax/up on identity);
 ## general shape coefficients are already reported on their link scale. Natural-
 ## scale parameters are back-transformed, so the z interval equals exp() of the

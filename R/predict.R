@@ -1,7 +1,7 @@
 #' Predict survival, link, or midpoint from a fitted freqTLS model
 #'
-#' `predict()` evaluates the fitted four-parameter logistic (4PL) thermal-load-
-#' sensitivity model at new temperature-by-duration cells, using exactly the
+#' `predict()` evaluates the fitted four-parameter thermal-load-sensitivity
+#' model at new temperature-by-duration cells, using exactly the
 #' same forward map as the TMB engine in `src/profile_tls.cpp`:
 #'
 #' Here `CTmax` is the critical thermal maximum at the reference duration
@@ -11,15 +11,17 @@
 #' controls the curve's steepness. The model fits `log_z = log(z)` internally,
 #' then reports positive natural-scale `z` values.
 #'
-#' In R notation, `mid = log10(tref) - (temp - CTmax) / z` and
-#' `p = low + (up - low) * plogis(-k * (log10(duration) - mid))`.
+#' All supported curves use `mid = log10(tref) - (temp - CTmax) / z`. The
+#' selected curve then maps `eta = k * (log10(duration) - mid)` to survival.
+#' The default log-logistic fraction is `plogis(-eta)`; `curve` also accepts
+#' the log-normal and two midpoint-centred Weibull forms.
 #'
 #' @details
 #' Four response types are available:
 #' * `"survival"` (default) returns the fitted survival probability in `(0, 1)`.
 #' * `"link"` returns the logit of the survival probability,
 #'   `qlogis(survival)`.
-#' * `"midpoint"` returns the temperature-dependent 4PL midpoint `mid` on the
+#' * `"midpoint"` returns the temperature-dependent curve midpoint `mid` on the
 #'   `log10(duration)` axis (constant within a temperature, so the `duration`
 #'   column is ignored for this type but a `temp` column is still required).
 #' * `"parameters"` returns the row-specific natural-scale `CTmax`, `z`, `low`,
@@ -172,7 +174,8 @@ predict.profile_tls <- function(object, newdata,
 
   # Per-row shape (constant for shared shapes; per-group for grouped shapes).
   eta <- pars$k * (log10(duration) - mid)
-  surv <- pars$low + (pars$up - pars$low) * stats::plogis(-eta)
+  surv <- tls_curve_mean(eta, pars$low, pars$up,
+                         object$curve %||% "loglogistic")
 
   if (identical(type, "link")) {
     return(stats::qlogis(surv))
@@ -583,19 +586,17 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 
 #' Derive the lethal / survival-threshold duration at a temperature
 #'
-#' `derive_lt()` solves the fitted 4PL for the duration at which survival
+#' `derive_lt()` solves the fitted four-parameter curve for the duration at which survival
 #' crosses a target probability `p` at each requested temperature (an "LT" / lethal-
 #' time-style quantity, e.g. `p = 0.5` gives the absolute 50% survival time).
 #' To obtain the curve's relative midpoint, use `p = (low + up) / 2`; that
 #' crossing has `log10(duration) = mid` exactly.
 #'
 #' @details
-#' Survival follows
-#' `p = low + (up - low) * plogis(-k (log10(duration) - mid))`, so the duration
-#' at which survival equals a target `p` solves
-#' `log10(duration) = mid - qlogis((p - low) / (up - low)) / k`.
-#' The implementation evaluates this logit as `log(p - low) - log(up - p)`
-#' to retain finite values for targets very close to either asymptote.
+#' The selected curve maps the normalized fraction `(p - low) / (up - low)`
+#' back to `eta = k * (log10(duration) - mid)`. The log-logistic, log-normal,
+#' and both Weibull curves use their own inverse map; all return `log10(duration)`
+#' relative to the common midpoint.
 #' The target must lie strictly between `low` and `up` for a finite crossing;
 #' otherwise the survival curve never reaches `p` and `derive_lt()` aborts with
 #' an explanatory message (confidence-language, never silent).
@@ -664,9 +665,10 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
 
   log10_tref <- log10(object$tref)
   mid <- log10_tref - (temp - pars$CTmax) / pars$z
-  # plogis(-k (logd - mid)) = (p - low)/(up - low)
-  #   => logd = mid - qlogis((p - low)/(up - low)) / k
-  log_dur <- mid - tls_logit_between(p, low, up) / k
+  # Invert the selected normalized mean curve to recover log10 duration.
+  log_dur <- mid + tls_curve_eta_between(
+    p, low, up, object$curve %||% "loglogistic"
+  ) / k
   10^log_dur
 }
 
@@ -712,8 +714,8 @@ tls_absolute_threshold_root <- function(fit, target, duration, group = NULL,
     }
     pars <- tls_predict_pars(fit, nd)
     mid <- log10(fit$tref) - (temp - pars$CTmax) / pars$z
-    pars$low + (pars$up - pars$low) *
-      stats::plogis(-pars$k * (log10(duration) - mid))
+    tls_curve_mean(pars$k * (log10(duration) - mid), pars$low, pars$up,
+                   fit$curve %||% "loglogistic")
   }
   tls_bounded_root(value, target = target, bounds = bounds)
 }
@@ -839,26 +841,24 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 
 #' Derive the temperature giving a target survival at a fixed exposure
 #'
-#' `derive_ctmax()` inverts the fitted 4PL for **temperature**: it returns the
+#' `derive_ctmax()` inverts the fitted thermal-survival curve for **temperature**: it returns the
 #' assay temperature at which survival equals a target `surv` after exposure
 #' `duration`. By default `surv` is the *relative* midpoint threshold
 #' `(low + up) / 2` and `duration` is `tref`, so `derive_ctmax(fit)` reproduces
 #' the fitted `CTmax`. Supplying an **absolute** `surv` gives the absolute-
 #' threshold critical temperature (the analogue of the `bayesTLS`
 #' `extract_tdt()` absolute mode), with the asymmetry correction
-#' `qlogis((surv - low) / (up - low)) / k` built in. The implementation uses
-#' the equivalent `log(surv - low) - log(up - surv)` for stable evaluation near
-#' either asymptote.
+#' family-specific inverse curve built in, including the exact log-logistic
+#' inverse for the default model.
 #' For a supplied absolute `surv` target, a temperature-varying shape uses a
 #' 201-point bounded scan and refines one crossing detected inside `temp_bounds`
 #' (the observed range by default). The relative default uses the analytic
 #' inverse. Crossings closer than the scan spacing may not be distinguished.
 #'
 #' @details
-#' Solving `surv = low + (up - low) * plogis(-k (log10(duration) - mid))` with
-#' `mid = log10(tref) - (temp - CTmax) / z` for the temperature gives
-#' `temp = CTmax - z * (log10(duration) - log10(tref) +
-#' qlogis((surv - low) / (up - low)) / k)`.
+#' Let `eta_curve(q)` be the inverse of the selected normalized survival curve
+#' at `q = (surv - low) / (up - low)`. Solving for temperature gives
+#' `temp = CTmax - z * (log10(duration) - log10(tref) - eta_curve(q) / k)`.
 #' The target `surv` must lie strictly between `low` and `up`.
 #' For a supplied absolute `surv` target, a temperature-varying shape uses bounded
 #' numerical inversion and requires one crossing detected by the fixed grid
@@ -980,8 +980,9 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
   }
 
   log10_tref <- log10(object$tref)
-  q_logit <- tls_logit_between(surv, low, up)
-  pars$CTmax - pars$z * (log10(duration) - log10_tref + q_logit / k)
+  eta <- tls_curve_eta_between(surv, low, up,
+                               object$curve %||% "loglogistic")
+  pars$CTmax - pars$z * (log10(duration) - log10_tref - eta / k)
 }
 
 #' Derive the critical temperature at a damage-rate floor (T_crit)
@@ -991,11 +992,10 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #' `rate`. It is the maximum-likelihood analogue of the `bayesTLS`
 #' `extract_tdt()` absolute-family `T_crit`. It first expresses the requested
 #' survival threshold at one hour, then applies the rate floor:
-#' `T_crit = CTmax - z * log10(60 / tref) -
-#' z * qlogis((target_surv - low) / (up - low)) / k +
+#' `T_crit = CTmax - z * log10(60 / tref) +
+#' z * eta_curve((target_surv - low) / (up - low)) / k +
 #' z * log10(rate / 100)`.
-#' The absolute-target logit is evaluated as `log(target_surv - low) -
-#' log(up - target_surv)` so interior targets next to an asymptote stay finite.
+#' The inverse uses the selected curve family, including the log-logistic default.
 #' At `rate = 100`, the result is the one-hour temperature at `target_surv`.
 #' Lower rates place `T_crit` below that one-hour threshold for constant shapes.
 #' For temperature-varying shapes, freqTLS instead solves for a unique crossing
@@ -1124,9 +1124,10 @@ derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL,
     cli::cli_abort("{.arg target_surv} must be one finite survival probability strictly between the fitted asymptotes.")
   }
   tref <- object$tref
-  q_logit <- tls_logit_between(target_surv, low, up)
-  ctmax_1h <- pars$CTmax - pars$z * log10(60 / tref) -
-    pars$z * q_logit / k
+  eta <- tls_curve_eta_between(target_surv, low, up,
+                               object$curve %||% "loglogistic")
+  ctmax_1h <- pars$CTmax - pars$z * log10(60 / tref) +
+    pars$z * eta / k
   z <- pars$z[1L]
 
   cli::cli_inform(

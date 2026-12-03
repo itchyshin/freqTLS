@@ -149,13 +149,21 @@ test_that("tls bootstrap metadata lists only requested quantities", {
 
   out <- tls(fit, params = "CTmax", target_surv = "absolute",
              lethal = TRUE, nboot = 30)
-  expect_identical(out$summary$quantity, c("CTmax", "Tcrit"))
-  expect_identical(out$meta$interval_counts$quantity, c("CTmax", "T_crit"))
-  expect_identical(out$meta$inversion_counts$quantity, c("CTmax", "T_crit"))
+  expect_identical(out$summary$quantity, "CTmax")
+  expect_identical(out$meta$interval_counts$quantity, "CTmax")
+  expect_identical(out$meta$inversion_counts$quantity, "CTmax")
   printed <- paste(capture.output(print(out)), collapse = "\n")
   expect_match(printed, "CTmax")
-  expect_match(printed, "Tcrit")
+  expect_false(grepl("Tcrit", printed, fixed = TRUE))
   expect_false(grepl("z", printed, fixed = TRUE))
+
+  all_lethal <- tls(fit, params = "all", target_surv = "absolute",
+                    lethal = TRUE, nboot = 30)
+  expect_setequal(all_lethal$summary$quantity, c("z", "CTmax", "Tcrit"))
+  expect_setequal(all_lethal$meta$interval_counts$quantity,
+                  c("z", "CTmax", "T_crit"))
+  expect_setequal(all_lethal$meta$inversion_counts$quantity,
+                  c("CTmax", "T_crit"))
 
   only_tcrit <- tls_tcrit(fit, target_surv = "absolute", nboot = 30)
   expect_identical(only_tcrit$summary$quantity, "Tcrit")

@@ -57,6 +57,23 @@ test_that("tls rejects invalid interval methods before bootstrap routing", {
                    nboot = 5, seed = 18), "method")
 })
 
+test_that("tls rejects malformed lethal flags", {
+  raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 727)
+  standardized <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+  fit <- fit_4pl(standardized, family = "binomial", t_ref = 60,
+                 method = "wald", quiet = TRUE)
+
+  for (bad_lethal in list("yes", c(TRUE, FALSE), NA, 1, logical())) {
+    expect_error(
+      tls(fit, lethal = bad_lethal, method = "wald"),
+      "single non-missing logical value"
+    )
+  }
+})
+
 test_that("tls convenience wrappers forward aliases and reject unsupported options", {
   raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 723)
   standardized <- standardize_data(
@@ -113,4 +130,36 @@ test_that("tls params accepts Bayesian quantity vectors and Tcrit selection", {
   expect_setequal(tcrit$summary$quantity, "Tcrit")
   expect_setequal(unique(get_tls_est(tcrit, what = "draws")$quantity),
                   "Tcrit")
+})
+
+test_that("explicit tls quantity selection controls Tcrit inclusion", {
+  raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 726)
+  standardized <- standardize_data(
+    raw, temp = "temp", duration = "duration", n_total = "total",
+    n_surv = "survived", duration_unit = "minutes"
+  )
+  fit <- fit_4pl(standardized, family = "binomial", t_ref = 60,
+                 method = "wald", quiet = TRUE)
+
+  z_only <- tls(fit, params = "z", lethal = TRUE, method = "wald")
+  expect_identical(z_only$summary$quantity, "z")
+  expect_identical(z_only$meta$params, "z")
+  expect_identical(z_only$meta$method, "wald")
+
+  pair <- tls(fit, params = c("z", "ctmax"), lethal = TRUE,
+              method = "wald")
+  expect_setequal(pair$summary$quantity, c("z", "CTmax"))
+  expect_setequal(pair$meta$params, c("z", "CTmax"))
+
+  all_lethal <- tls(fit, params = "all", lethal = TRUE,
+                    nboot = 20, seed = 27)
+  expect_setequal(all_lethal$summary$quantity, c("z", "CTmax", "Tcrit"))
+  expect_setequal(all_lethal$meta$params, c("z", "CTmax", "Tcrit"))
+
+  named_all_lethal <- tls(fit, params = c(selection = "all"), lethal = TRUE,
+                          nboot = 20, seed = 27)
+  expect_setequal(named_all_lethal$summary$quantity,
+                  c("z", "CTmax", "Tcrit"))
+  expect_setequal(named_all_lethal$meta$params,
+                  c("z", "CTmax", "Tcrit"))
 })

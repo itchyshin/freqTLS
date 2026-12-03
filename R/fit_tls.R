@@ -1,14 +1,17 @@
-#' Fit a single-stage 4PL thermal-load-sensitivity model by maximum likelihood
+#' Fit a single-stage thermal-load-sensitivity model by maximum likelihood
 #'
-#' `fit_tls()` fits the descending four-parameter logistic (4PL) thermal
-#' death-time model to survival-count data, parameterised directly in `CTmax`
-#' (the critical thermal maximum at the reference time `tref`) and `z` (thermal
-#' sensitivity, degrees Celsius per order-of-magnitude change in tolerated
-#' duration) so that both headline
-#' quantities can be profiled. Survival is modelled as a function of
-#' `log10(duration)`; the midpoint moves with temperature through `CTmax` and `z`
-#' (see `vignette("model-math")`). The thermal-load-sensitivity modelling framework
-#' was introduced by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier in
+#' `fit_tls()` fits a descending thermal-survival model to binomial or
+#' beta-binomial counts, or to continuous proportions with the Beta family.
+#' The default mean curve is the four-parameter log-logistic curve; log-normal
+#' and two Weibull curves are opt-in alternatives. The model uses `CTmax` (the
+#' critical thermal maximum at reference time `tref`) and `z` (thermal
+#' sensitivity, degrees Celsius per decade of duration) as direct coordinates,
+#' so both headline quantities can be profiled. Survival is a function of
+#' `log10(duration)`, with its midpoint moving through `CTmax` and `z`. The
+#' default curve preserves the matched bayesTLS benchmark; optional curves use
+#' curve-specific steepness scales `k` (see `vignette("model-math")`). The
+#' thermal-load-sensitivity modelling framework was introduced by Daniel W. A.
+#' Noble, Pieter A. Arnold, and Patrice Pottier in
 #' [bayesTLS](https://daniel1noble.github.io/bayesTLS/).
 #'
 #' There are two equivalent interfaces. In the **column interface**, columns are
@@ -68,6 +71,10 @@
 #' @param family One of `"beta_binomial"` (default), `"binomial"`, or `"beta"`
 #'   (a continuous proportion in `(0, 1)`), or a `tls_family` object from
 #'   [beta_binomial_tls()] / [binomial_tls()] / [beta_tls()].
+#' @param curve Mean-survival curve: `"loglogistic"` (default), `"lognormal"`,
+#'   `"weibull1"`, or `"weibull2"`. This selects the curve shape independently
+#'   of the response family. All curves use `mid` for the halfway point between
+#'   `low` and `up`, so `CTmax` and `z` retain their relative-midpoint meaning.
 #' @param tref Reference time at which `CTmax` is defined, in minutes. When
 #'   `NULL` (the default), it is `60` minutes (one hour). Use
 #'   [standardize_data()] to convert a raw duration column before fitting;
@@ -98,7 +105,7 @@
 #'   parameters with standard errors, the `vcov` of the internal coordinates,
 #'   the `logLik`, residual `df`, `AIC`, a `convergence` list
 #'   (`code`/`pdHess`/`message`), the `name_map`, and the underlying TMB `obj`,
-#'   optimiser `opt`, and `sdreport`.
+#'   optimiser `opt`, and `sdreport`. `$curve` records the selected mean curve.
 #'
 #' @section Before interpretation:
 #' Run [check_tls()] on the fitted object. Its help page maps every
@@ -128,7 +135,8 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
                     tref = NULL, start = NULL, control = list(),
                     trace = FALSE, quiet = FALSE, data = NULL,
                     left_censored = NULL, censor_limit = NULL,
-                    bounds = c(0, 1), fixed_low = NULL, fixed_up = NULL) {
+                    bounds = c(0, 1), fixed_low = NULL, fixed_up = NULL,
+                    curve = "loglogistic") {
   call <- match.call()
   control <- tdt_validate_optimizer_control(control)
   trace <- tdt_validate_trace(trace)
@@ -136,6 +144,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   censor_limit_q <- rlang::enquo(censor_limit)
 
   fam <- resolve_tls_family(family)
+  curve <- tls_validate_curve(curve)
   b4 <- tls_validate_shape_bounds(bounds)
   fixed_low <- tls_validate_fixed_asymptote(fixed_low, "fixed_low", bounds)
   fixed_up <- tls_validate_fixed_asymptote(fixed_up, "fixed_up", bounds)
@@ -483,6 +492,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     up_shared = as.integer(tls_is_constant_design(X_up)),
     logk_shared = as.integer(tls_is_constant_design(X_logk)),
     family_code = fam$family_code,
+    curve_code = tls_curve_code(curve),
     log10_tref = log10_tref,
     low_min = b4$low_min, low_w = b4$low_w,
     up_min = b4$up_min, up_w = b4$up_w,
@@ -509,6 +519,19 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     X_logk = X_logk,
     bounds = b4
   )
+  if (!identical(curve, "loglogistic")) {
+    shift <- log(tls_curve_midpoint_slope_multiplier("loglogistic") /
+                 tls_curve_midpoint_slope_multiplier(curve))
+    if (tls_is_constant_design(X_logk) || tls_is_onehot(X_logk)) {
+      parameters$beta_logk <- parameters$beta_logk + shift
+    } else {
+      intercept <- which(colnames(X_logk) == "(Intercept)")
+      if (length(intercept) == 1L) {
+        parameters$beta_logk[intercept] <-
+          parameters$beta_logk[intercept] + shift
+      }
+    }
+  }
   if (!is.null(start)) {
     if (!is.list(start)) cli::cli_abort("{.arg start} must be a named list.")
     parameters[names(start)] <- start[names(start)]
@@ -612,6 +635,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   fit <- list(
     call = call,
     family = fam,
+    curve = curve,
     tref = tref,
     group_levels = design$levels,
     # Per-shape right-hand sides for rebuilding shape designs from newdata in

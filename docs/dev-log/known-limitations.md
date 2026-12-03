@@ -9,8 +9,9 @@ capability changes.
 > **0.2.0 candidate (2026-11-30).** The active empirical teaching set
 > mirrors the pinned bayesTLS supplement: oxygen-gradient zebrafish, cereal
 > aphids, Snow-gum PSII, and the mortality and awake/coma *Drosophila suzukii*
-> endpoints. Brown shrimp and life-stage zebrafish remain unpublished
-> benchmark-only compatibility fixtures and must not appear in active
+> endpoints. Brown shrimp and life-stage zebrafish remain benchmark-only
+> compatibility fixtures; their source files were included in public package
+> archives. They must not appear in active
 > tutorials, navigation, README examples, current comparisons, or generated
 > discovery surfaces. Censored-time, hurdle-productivity, posterior inference,
 > and fitted repair dynamics are outside this phase. Submission remains an
@@ -29,8 +30,10 @@ capability changes.
 
 ## Current status: 0.2.0 correctness candidate
 
-The 0.2.0 candidate retains the single-stage 4PL scope and constant-shape
-benchmark defaults. Its likelihood, diagnostics, unit handling, prediction,
+The 0.2.0 candidate retains the single-stage four-parameter model scope. The
+default mean curve is log-logistic (the 4PL), with optional log-normal and two
+midpoint-centred Weibull alternatives. Only the log-logistic, constant-shape
+configuration is matched to bayesTLS. Its likelihood, diagnostics, unit handling, prediction,
 summary, and formula-validation corrections remain under candidate validation;
 this document does not imply a release or CRAN submission.
 
@@ -70,8 +73,10 @@ The v0.1 implementation established the TMB 4PL
 engine, `fit_tls()`, and `simulate_tls()` (Phase 1); the S3 method surface
 (`print`/`summary`/`coef`/`vcov`/`logLik`/`AIC`/`nobs`) and the tidy extractors
 (`tidy_parameters()`, `get_ctmax()`, `get_z()`, `get_shape()`) (Phase 2); the
-profile-likelihood machinery (`profile()`, `confint(method = "profile")`), the 12
-identifiability warnings, and the eye-style profile plot (Phase 3); prediction
+profile-likelihood machinery (`profile()`, `confint(method = "profile")`), the
+12 identifiability diagnostics, and the eye-style profile plot (Phase 3);
+data-adequacy checks are requested through `check_tls()`, while profile-geometry
+checks are emitted by `profile()` / `confint()`; prediction
 (`predict()`, `predict_survival_surface()`, `derive_lt()`) and the Confidence-Eye
 and curve/surface plots (Phase 4); the R-SHRIMP-corrected `shrimp_lethal` and
 `zebrafish_lethal` datasets and the benchmark harness (Phase 5); and the README,
@@ -163,7 +168,10 @@ Additional implemented capability:
   `low`, `k`, `phi`, with `up` via the delta-method Wald fallback (its
   disjoint-bounds coordinate `beta_up` is not yet profiled) and group contrasts
   `dCTmax`, `dlog_z`;
-- the 12 identifiability warnings (emitted, never silent);
+- 12 identifiability diagnostics: data-adequacy checks are available on demand
+  through `check_tls()`, and profile-geometry warnings are emitted when
+  `profile()` / `confint()` evaluates the profile. Fit-specific warnings appear
+  during fitting where implemented;
 - Confidence-Eye uncertainty plots (the default), survival curves, the thermal
   death-time curve, and the survival surface;
 - the canonical six-unit comparator against pinned bayesTLS, with actual
@@ -175,9 +183,10 @@ Additional implemented capability:
 Fitted:
 
 - `shrimp_lethal`, `shrimp_sublethal`, and `zebrafish_lethal` remain installed
-  only as unpublished compatibility fixtures. They may be used by internal
-  legacy benchmark tests but are excluded from active examples, navigation,
-  search, summaries, and current comparison claims.
+  as benchmark-only compatibility fixtures; shrimp and life-stage zebrafish
+  source files were included in public package archives. They may be used by
+  internal legacy benchmark tests but are excluded from active examples,
+  navigation, search, summaries, and current comparison claims.
 - The byte-identical *Eucalyptus pauciflora* Snow-gum PSII object is installed,
   tested, and rendered in the experimental GitHub/pkgdown development build
   under its separately recorded CC BY-NC 4.0 terms and the data holder's
@@ -325,7 +334,8 @@ measurement-day term; no separate day-variance claim is made from those data.
 
 The `beta` family (`family = "beta"`, `family_code = 2`) fits a continuous
 proportion response `y` in `(0, 1)` directly, `y ~ Beta(p * phi, (1 - p) * phi)`,
-using the same 4PL mean curve and the same `phi` convention as the beta-binomial.
+using the selected mean curve (the log-logistic 4PL by default) and the same
+`phi` convention as the beta-binomial.
 No trials column `n` is required (a dummy is supplied internally and ignored by
 the likelihood); pass the proportion as `y` in the column interface, or a
 bare-name response (`prop ~ time(duration) + temp(temp)`) in the formula

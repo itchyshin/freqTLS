@@ -2,6 +2,8 @@
 #
 # Run a short timing pilot first:
 #   Rscript data-raw/re-interval-coverage-study.R pilot
+# Preserve the Totoro pilot output by setting FREQTLS_INTERVAL_COVERAGE_OUT
+# to an explicit private path outside the source tree.
 # Exercise checkpoint creation and resume with a tiny private smoke run:
 #   FREQTLS_INTERVAL_COVERAGE_OUT=/path/to/private/smoke.rds \
 #     Rscript data-raw/re-interval-coverage-study.R smoke --stop-after-one
@@ -21,9 +23,17 @@
 # Linux. An exclusive `.lock` directory prevents concurrent writers. After an
 # aborted run, confirm that no process is active before explicitly removing a
 # stale lock and resuming.
+#
+# On DRAC, use tools/run-interval-coverage-array.sh to compile the frozen
+# candidate once, submit one checkpointed Slurm task per shard, and merge plus
+# verify the final result after all tasks succeed. The default is 48 shards
+# with at most 16 concurrent one-core tasks. To resume failed or interrupted
+# shards at the same candidate and output path, pass `resume` as the final
+# launcher argument after confirming no task remains active.
 
 if (requireNamespace("pkgload", quietly = TRUE) && file.exists("DESCRIPTION")) {
-  suppressMessages(pkgload::load_all(".", quiet = TRUE))
+  prebuilt <- identical(Sys.getenv("FREQTLS_PREBUILT", unset = "0"), "1")
+  suppressMessages(pkgload::load_all(".", compile = !prebuilt, quiet = TRUE))
 } else {
   library(freqTLS)
 }
@@ -57,9 +67,18 @@ if (length(dll_index) != 1L) {
 loaded_dll_path <- normalizePath(unclass(loaded_dlls[[dll_index]])[["path"]],
                                  winslash = "/", mustWork = TRUE)
 loaded_dll_sha256 <- sha256_path(loaded_dll_path)
+expected_prebuilt_dll <- Sys.getenv("FREQTLS_PREBUILT_DLL_SHA256", unset = "")
+if (nzchar(expected_prebuilt_dll) &&
+    !identical(loaded_dll_sha256, expected_prebuilt_dll)) {
+  stop("Loaded freqTLS DLL does not match the prebuild receipt.")
+}
 tmb_version <- as.character(utils::packageVersion("TMB"))
 
 args <- commandArgs(trailingOnly = TRUE)
+shard_args <- coverage_parse_shard_args(args)
+args <- shard_args$remaining_args
+shard_index <- shard_args$shard_index
+shard_count <- shard_args$shard_count
 mode <- if (length(args) && args[[1L]] %in% c("pilot", "smoke", "full")) args[[1L]] else "pilot"
 approved <- "--approved" %in% args
 resume <- "--resume" %in% args
@@ -70,14 +89,31 @@ if (stop_after_one && !identical(mode, "smoke")) {
 if (identical(mode, "full") && !approved) {
   stop("The full simulation exceeds the three-hour run gate; rerun with --approved after approval.")
 }
+if (shard_count > 1L && !identical(mode, "full")) {
+  stop("Sharding is supported only for full mode.")
+}
 
 if (identical(mode, "pilot")) {
   group_counts <- c(3L, 5L, 8L, 14L, 30L)
   nsim <- 2L
   nboot <- 49L
   npoints <- 6L
-  out_file <- tempfile("freqtls-re-interval-pilot-", tmpdir = "/tmp",
-                       fileext = ".rds")
+  out_file <- Sys.getenv("FREQTLS_INTERVAL_COVERAGE_OUT", unset = "")
+  if (nzchar(out_file)) {
+    out_file <- coverage_canonical_output_path(out_file)
+    repo_root <- normalizePath(".", winslash = "/")
+    result_dir <- dirname(out_file)
+    if (identical(result_dir, repo_root) ||
+        startsWith(result_dir, paste0(repo_root, "/"))) {
+      stop("The pilot output path must be outside the package tree.")
+    }
+    if (file.exists(out_file)) {
+      stop("Refusing to overwrite existing pilot output: ", out_file)
+    }
+  } else {
+    out_file <- tempfile("freqtls-re-interval-pilot-", tmpdir = "/tmp",
+                         fileext = ".rds")
+  }
 } else {
   if (identical(mode, "smoke")) {
     group_counts <- 3L
@@ -103,6 +139,7 @@ if (identical(mode, "pilot")) {
   if (identical(result_dir, repo_root) || startsWith(result_dir, paste0(repo_root, "/"))) {
     stop("The output path must be outside the package tree.")
   }
+  out_file <- coverage_shard_output_path(out_file, shard_index, shard_count)
 }
 
 checkpoint_enabled <- mode %in% c("smoke", "full")
@@ -141,10 +178,9 @@ runtime_identity_file <- tempfile("freqtls-runtime-identity-")
 r_version <- as.character(getRversion())
 r_platform <- R.version$platform
 rng_kind <- paste(RNGkind(), collapse = "/")
-writeLines(paste(
+writeLines(coverage_runtime_identity_fields(
   git_head, package_source_sha256, loaded_package_path,
-  loaded_dll_sha256, tmb_version, r_version, r_platform, rng_kind,
-  sep = "\n"
+  loaded_dll_sha256, tmb_version, r_version, r_platform, rng_kind
 ), runtime_identity_file)
 runtime_identity_sha256 <- sha256_path(runtime_identity_file)
 unlink(runtime_identity_file)
@@ -155,6 +191,8 @@ targets <- list(
   sigma_CTmax = c("wald", "bootstrap")
 )
 rows <- vector("list", length(group_counts) * nsim * 5L)
+run_grid <- coverage_shard_grid(group_counts, nsim, shard_index, shard_count)
+rows <- vector("list", nrow(run_grid) * 5L)
 row_i <- 0L
 started <- Sys.time()
 checkpoint_file <- if (checkpoint_enabled) paste0(out_file, ".checkpoint.rds") else NULL
@@ -177,13 +215,15 @@ if (checkpoint_enabled) {
       loaded_dll_sha256 = loaded_dll_sha256, tmb_version = tmb_version,
       r_version = r_version, r_platform = r_platform, rng_kind = rng_kind,
       runtime_identity_sha256 = runtime_identity_sha256,
-      nsim = nsim, nboot = nboot, npoints = npoints, truth = truth
+      nsim = nsim, nboot = nboot, npoints = npoints, truth = truth,
+      shard_index = shard_index, shard_count = shard_count
     )
     if (!coverage_checkpoint_metadata_matches(checkpoint$meta, expected)) {
       stop("Cannot resume: the checkpoint metadata does not match this runner and design.")
     }
     saved_rows <- checkpoint$replicate_results
-    if (!nrow(saved_rows) || nrow(saved_rows) > length(rows)) {
+    if (nrow(saved_rows) > length(rows) ||
+        !coverage_checkpoint_rows_valid(saved_rows, run_grid)) {
       stop("Cannot resume: checkpoint row count is invalid for this design.")
     }
     rows[seq_len(nrow(saved_rows))] <- lapply(seq_len(nrow(saved_rows)), function(i) {
@@ -199,8 +239,9 @@ if (checkpoint_enabled) {
   }
 }
 
-for (ng in group_counts) {
-  for (rep_i in seq_len(nsim)) {
+for (grid_i in seq_len(nrow(run_grid))) {
+    ng <- run_grid$n_groups[[grid_i]]
+    rep_i <- run_grid$replicate[[grid_i]]
     replicate_key <- paste(ng, rep_i, sep = ":")
     if (replicate_key %in% completed) next
     seed <- 710000L + as.integer(ng) * 1000L + rep_i
@@ -321,6 +362,7 @@ for (ng in group_counts) {
           r_version = r_version, r_platform = r_platform, rng_kind = rng_kind,
           runtime_identity_sha256 = runtime_identity_sha256,
           nsim = nsim, nboot = nboot, npoints = npoints, truth = truth,
+          shard_index = shard_index, shard_count = shard_count,
           updated = Sys.time()
         )
       )
@@ -334,13 +376,14 @@ for (ng in group_counts) {
       if (checkpoint_enabled) release_run_lock()
       quit(save = "no", status = 0L)
     }
-  }
 }
 
 replicate_results <- do.call(rbind, rows[seq_len(row_i)])
 replicate_results$truth <- truth[replicate_results$target]
-replicate_results$interval_available <- is.finite(replicate_results$conf_low) &
-  is.finite(replicate_results$conf_high)
+replicate_results$interval_available <- coverage_interval_status_available(
+  replicate_results$conf_low, replicate_results$conf_high,
+  replicate_results$conf_status
+)
 replicate_results$covered <- with(
   replicate_results,
   interval_available & conf_low <= truth & conf_high >= truth
@@ -354,35 +397,7 @@ replicate_results$error_estimate <- replicate_results$estimate -
 
 key <- interaction(replicate_results$n_groups, replicate_results$target,
                    replicate_results$method_requested, drop = TRUE)
-summary_rows <- lapply(split(replicate_results, key), function(x) {
-  ok_interval <- x$interval_available
-  ok_estimate <- is.finite(x$estimate)
-  err <- x$error_estimate[ok_estimate]
-  rmse <- if (length(err)) sqrt(mean(err^2)) else NA_real_
-  data.frame(
-    n_groups = x$n_groups[[1L]], target = x$target[[1L]],
-    method = x$method_requested[[1L]], n_requested = nrow(x),
-    fit_rate = mean(x$fit_converged), pd_hess_rate = mean(x$pd_hess),
-    interval_rate = mean(ok_interval),
-    as.list(coverage_failure_counts(x)),
-    coverage_available = if (any(ok_interval)) mean(x$covered[ok_interval]) else NA_real_,
-    coverage_mcse = if (any(ok_interval)) sqrt(
-      mean(x$covered[ok_interval]) * (1 - mean(x$covered[ok_interval])) /
-        sum(ok_interval)
-    ) else NA_real_,
-    coverage_all_requested = mean(x$covered),
-    median_width = if (any(ok_interval)) median(x$width[ok_interval]) else NA_real_,
-    bias = if (length(err)) mean(err) else NA_real_,
-    bias_mcse = if (length(err) > 1L) stats::sd(err) / sqrt(length(err)) else NA_real_,
-    rmse = rmse,
-    rmse_mcse = if (length(err) > 1L && is.finite(rmse) && rmse > 0) {
-      stats::sd(err^2) / (2 * sqrt(length(err)) * rmse)
-    } else NA_real_,
-    stringsAsFactors = FALSE
-  )
-})
-summary_results <- do.call(rbind, summary_rows)
-rownames(summary_results) <- NULL
+summary_results <- coverage_summarize_results(replicate_results)
 elapsed_min <- as.numeric(difftime(Sys.time(), started, units = "mins"))
 out <- list(
   replicate_results = replicate_results,
@@ -396,7 +411,9 @@ out <- list(
     duration_unit = "minutes", reference_time_minutes = 60L,
     bootstrap_refits = nboot,
     reps = 3L, n = 20L, z = 4, low = 0.02, up = 0.98, k = 5,
-    elapsed_min = round(elapsed_min, 2), session = utils::sessionInfo(),
+    elapsed_min = round(elapsed_min, 2),
+    started_unix = as.numeric(started), completed_unix = as.numeric(Sys.time()),
+    session = utils::sessionInfo(),
     candidate_base_sha = git_head, candidate_worktree_dirty = git_dirty,
     runner_sha256 = runner_sha256, package_source_sha256 = package_source_sha256,
     coverage_helper_sha256 = coverage_helper_sha256,
@@ -404,7 +421,9 @@ out <- list(
     loaded_dll_sha256 = loaded_dll_sha256, tmb_version = tmb_version,
     r_version = r_version, r_platform = r_platform, rng_kind = rng_kind,
     runtime_identity_sha256 = runtime_identity_sha256,
-    checkpoint_file = checkpoint_file, resumed = resume
+    checkpoint_file = checkpoint_file, resumed = resume,
+    shard_index = shard_index, shard_count = shard_count,
+    shard_dataset_count = nrow(run_grid)
   )
 )
 saveRDS(out, out_file)

@@ -24,19 +24,17 @@ A numeric vector of durations (same length as \code{temp}) in the fitted
 duration unit; \code{standardize_data()} fits use minutes.
 }
 \description{
-\code{derive_lt()} solves the fitted 4PL for the duration at which survival
+\code{derive_lt()} solves the fitted four-parameter curve for the duration at which survival
 crosses a target probability \code{p} at each requested temperature (an "LT" / lethal-
 time-style quantity, e.g. \code{p = 0.5} gives the absolute 50\% survival time).
 To obtain the curve's relative midpoint, use \code{p = (low + up) / 2}; that
 crossing has \code{log10(duration) = mid} exactly.
 }
 \details{
-Survival follows
-\code{p = low + (up - low) * plogis(-k (log10(duration) - mid))}, so the duration
-at which survival equals a target \code{p} solves
-\code{log10(duration) = mid - qlogis((p - low) / (up - low)) / k}.
-The implementation evaluates this logit as \code{log(p - low) - log(up - p)}
-to retain finite values for targets very close to either asymptote.
+The selected curve maps the normalized fraction \code{(p - low) / (up - low)}
+back to \code{eta = k * (log10(duration) - mid)}. The log-logistic, log-normal,
+and both Weibull curves use their own inverse map; all return \code{log10(duration)}
+relative to the common midpoint.
 The target must lie strictly between \code{low} and \code{up} for a finite crossing;
 otherwise the survival curve never reaches \code{p} and \code{derive_lt()} aborts with
 an explanatory message (confidence-language, never silent).

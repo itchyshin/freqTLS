@@ -32,8 +32,8 @@ temperature at which the thermal-damage rate falls to a chosen low floor
 \code{rate}. It is the maximum-likelihood analogue of the \code{bayesTLS}
 \code{extract_tdt()} absolute-family \code{T_crit}. It first expresses the requested
 survival threshold at one hour, then applies the rate floor:
-\code{T_crit = CTmax - z * log10(60 / tref) - z * qlogis((target_surv - low) / (up - low)) / k + z * log10(rate / 100)}.
-The absolute-target logit is evaluated as \code{log(target_surv - low) - log(up - target_surv)} so interior targets next to an asymptote stay finite.
+\code{T_crit = CTmax - z * log10(60 / tref) + z * eta_curve((target_surv - low) / (up - low)) / k + z * log10(rate / 100)}.
+The inverse uses the selected curve family, including the log-logistic default.
 At \code{rate = 100}, the result is the one-hour temperature at \code{target_surv}.
 Lower rates place \code{T_crit} below that one-hour threshold for constant shapes.
 For temperature-varying shapes, freqTLS instead solves for a unique crossing

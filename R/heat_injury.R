@@ -60,7 +60,7 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #' analogue of `bayesTLS::predict_heat_injury()`: given a fitted thermal-load-
 #' sensitivity curve and a temperature time-series (a "trace"), it accumulates
 #' thermal damage as a fraction of the lethal dose and reads survival back off the
-#' fitted 4PL. It does **not** fit an injury or repair model -- fitting injury /
+#' fitted survival curve. It does **not** fit an injury or repair model -- fitting injury /
 #' repair dynamics remains a `bayesTLS` concern (the complementary boundary);
 #' `predict_heat_injury()` only predicts injury from the already-fitted survival
 #' curve. For a random-effects fit it uses the population curve and does not add
@@ -72,18 +72,19 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #' `target_surv`. With the default `target_surv = NULL` the target is the
 #' project-default **relative** threshold -- the curve midpoint `(low + up) / 2`.
 #' At temperature `T` the lethal time to the target is
-#' `LT(T) = tref * 10^((CTmax - T) / z - q / k)`, with
-#' `q = qlogis((target_surv - low) / (up - low))` (so `q = 0` at the midpoint, the
-#' same quantity as [derive_lt()] at survival `target_surv`). The instantaneous
+#' `LT(T) = tref * 10^((CTmax - T) / z - q / k)`, where `q` is the negative
+#' inverse curve coordinate for the requested normalized survival fraction.
+#' Thus `q = 0` at the common midpoint, and the value matches [derive_lt()].
+#' The instantaneous
 #' damage rate is `1 / LT(T)` (lethal doses per time unit). Cumulative dose is
 #' accumulated by forward Euler over the trace, using the actual per-step time
 #' increments:
 #' \deqn{D_j = \max\!\big(0,\; D_{j-1} + (\mathrm{dmg}(T_{j-1}) -
 #'   \mathrm{rep}_{j-1})\,\Delta t_j\big),\quad D_1 = 0,}
-#' where \eqn{\Delta t_j = t_j - t_{j-1}}. Survival is read back from the 4PL by
+#' where \eqn{\Delta t_j = t_j - t_{j-1}}. Survival is read back from the selected curve by
 #' treating the accumulated dose as an equivalent `log10`-time:
-#' `survival(D) = low + (up - low) * plogis(-k * log10(D) + q)`, so `D = 1` (one
-#' lethal dose) reaches exactly `target_surv` -- the relative midpoint
+#' `survival(D)` evaluates the selected mean curve at `k * log10(D) - q`, so
+#' `D = 1` (one lethal dose) reaches exactly `target_surv` -- the relative midpoint
 #' `(low + up) / 2` by default, or an **absolute** survival threshold when
 #' `target_surv` is supplied.
 #'
@@ -215,7 +216,7 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
 
   # Survival target defining one lethal dose. NULL is the project-default
   # relative threshold (the curve midpoint, q = 0); an explicit target_surv
-  # shifts the lethal time and the dose -> survival map by qlogis() / k so that
+  # shifts the lethal time and the dose -> survival map by the inverse curve / k so that
   # dose = 1 reaches `target_surv` (an absolute threshold).
   if (is.null(target_surv)) {
     q <- 0
@@ -229,7 +230,8 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
         i = "Lower asymptote {.val {round(low, 4)}}, upper asymptote {.val {round(up, 4)}}; got {.val {target_surv}}."
       ))
     }
-    q <- tls_logit_between(target_surv, low, up)
+    q <- -tls_curve_eta_between(target_surv, low, up,
+                                 object$curve %||% "loglogistic")
   }
 
   # Validate the optional damage cutoff (applied inside the integrator).
@@ -249,7 +251,8 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
   # The forward-Euler integrator accepts rowwise midpoint, sensitivity, and
   # shape values for designs that vary across the trace temperatures.
   traj <- tls_injury_traj(low, up, k, pars$CTmax, pars$z, object$tref,
-                          time, temp, q, t_c, rep_rate, irreversible)
+                          time, temp, q, t_c, rep_rate, irreversible,
+                          curve = object$curve %||% "loglogistic")
 
   data.frame(
     time = time, temp = temp, dose = traj$dose,
@@ -305,7 +308,8 @@ tls_resolve_repair_parameters <- function(repair, hourly = FALSE) {
 #' @keywords internal
 #' @noRd
 tls_injury_traj <- function(low, up, k, CTmax, z, tref, time, temp, q,
-                            t_c = NULL, rep_rate = NULL, irreversible = TRUE) {
+                            t_c = NULL, rep_rate = NULL, irreversible = TRUE,
+                            curve = "loglogistic") {
   n <- length(time)
   low <- rep(low, length.out = n)
   up <- rep(up, length.out = n)
@@ -313,6 +317,7 @@ tls_injury_traj <- function(low, up, k, CTmax, z, tref, time, temp, q,
   q <- rep(q, length.out = n)
   CTmax <- rep(CTmax, length.out = n)
   z <- rep(z, length.out = n)
+  curve <- tls_validate_curve(curve)
   if (is.null(rep_rate)) rep_rate <- rep(0, n)
   # Lethal time to the survival target at each trace temperature (q = 0 is the
   # relative midpoint), and the damage rate.
@@ -321,7 +326,8 @@ tls_injury_traj <- function(low, up, k, CTmax, z, tref, time, temp, q,
   if (!is.null(t_c)) dmg[temp <= t_c] <- 0
 
   survival_from_dose <- function(dose, i) {
-    low[i] + (up[i] - low[i]) * stats::plogis(-k[i] * log10(max(dose, 1e-12)) + q[i])
+    tls_curve_mean(k[i] * log10(max(dose, 1e-12)) - q[i],
+                   low[i], up[i], curve)
   }
 
   dose <- numeric(n)
@@ -495,11 +501,12 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
     q_b <- if (is.null(target_surv)) {
       0
     } else {
-      r <- (target_surv - lo_i) / (up_i - lo_i)
-      stats::qlogis(r)
+      -tls_curve_eta_between(target_surv, lo_i, up_i,
+                              object$curve %||% "loglogistic")
     }
     tls_injury_traj(lo_i, up_i, p[[cc[["k"]]]], p[[cc[["CTmax"]]]], p[[cc[["z"]]]],
-                    object$tref, time, temp, q_b, t_c, rep_rate, irreversible)$survival
+                    object$tref, time, temp, q_b, t_c, rep_rate, irreversible,
+                    curve = object$curve %||% "loglogistic")$survival
   }, numeric(length(time)))
 
   a <- (1 - conf.level) / 2

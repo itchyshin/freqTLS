@@ -101,11 +101,13 @@ Wald/delta fallback for `up` (see "Implementation choices" above); wiring a
 done. The interval is therefore reported with `interval_type = "wald"` and a
 message.
 
-## The 12 identifiability warnings (the bayesTLS gap-filler)
+## The 12 identifiability diagnostics
 
-These are emitted, never silent. They are freqTLS's clearest value-add over
-the Bayesian path, which silently lets the priors identify weakly informed
-parameters.
+The data-adequacy diagnostics (items 1-8) are surfaced by `check_tls()` on
+request after fitting; several also warn during fitting. The profile-geometry
+diagnostics (items 9-12) are emitted when `profile()` or `confint()` evaluates
+the profile. These checks describe the fitted design and numerical result; they
+do not guarantee identification or interval coverage.
 
 1. Fewer than 3 temperatures.
 2. Fewer than 3 durations (overall, and per temperature).
@@ -115,7 +117,7 @@ parameters.
    as well as for an ungrouped fit. Opposing one-sided group designs do not
    count as a threshold crossing for either group.
 6. An asymptote is never approached.
-7. `CTmax` is extrapolated beyond the duration span.
+7. A fitted `CTmax` lies outside the assayed temperature range.
 8. `phi` is at the binomial limit (beta-binomial collapsing to binomial).
 9. The profile does not close (an open CI): warn "weakly identified -- consider
    bayesTLS or bootstrap" and set a `conf.status` marker (R-PROFILE).
@@ -124,8 +126,9 @@ parameters.
    `fallback = FALSE` returns `NA` on the open side.
 10. The profile deviance falls below zero away from the reported estimate:
     warn that a profile refit found a better likelihood, which may indicate a
-    boundary/non-interior solution or an optimizer mismatch. Mark
-    `optimizer_mismatch` and treat profile-t calibration as unreliable.
+    boundary or non-interior solution. Mark `optimizer_mismatch` and treat
+    profile-t calibration as unreliable; this is an indirect diagnostic, not a
+    direct boundary test.
 11. The profile is non-monotone or multimodal: warn and mark the interval
     `non_monotone`.
 12. Inner re-optimisation does not converge: warn and mark the interval

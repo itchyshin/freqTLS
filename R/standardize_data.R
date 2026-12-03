@@ -1,9 +1,9 @@
 #' Standardise a raw survival / proportion dataset for the TDT function library
 #'
-#' Rewrites user column names into a single project-standard schema and attaches
-#' metadata used by every downstream fitting and prediction helper. This is the
-#' single entry point for raw data — everything else in the library assumes the
-#' output of this function.
+#' Rewrites user column names into the common data schema used by `fit_4pl()`
+#' and the TDT compatibility helpers. Direct `fit_tls()` column and `tls_bf()`
+#' formula fits can use a data frame without this conversion; supply durations
+#' in minutes for those interfaces.
 #'
 #' Two response types are supported:
 #'
@@ -29,9 +29,9 @@
 #'
 #' @param data           Raw data frame or tibble.
 #' @param temp           Column name of the assay temperature (°C).
-#' @param duration       Column name of the exposure duration. The unit is
-#'                       whatever is in the source data; record it via
-#'                       `duration_unit`.
+#' @param duration       Column name of the exposure duration. Supply its source
+#'                       unit with `duration_unit`; `standardize_data()`
+#'                       converts the values to minutes.
 #' @param n_total        Column name for total individuals per replicate.
 #'                       Required for count responses; leave `NULL` (default)
 #'                       for a continuous `proportion` response.

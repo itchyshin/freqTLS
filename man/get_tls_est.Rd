@@ -21,9 +21,10 @@ upper, plus grouping columns. Draw output contains grouping columns,
 }
 \description{
 Return the summary or long-format parametric-bootstrap replicates from a
-tls() result. Draw-level values are available when tls() used
-method = "bootstrap" or an absolute threshold / lethal = TRUE path. An
-automatic bootstrap fallback from a relative profile request returns
+\code{tls()} result. Draw-level values are available when \code{tls()} used
+\code{method = "bootstrap"}, requested an absolute threshold, or selected
+\code{T_crit}. Setting \code{lethal = TRUE} without selecting \code{T_crit} does not by
+itself return draws. An automatic bootstrap fallback from a relative profile request returns
 interval limits, method, and status, not draw-level values. Draws are
 frequentist bootstrap refits, not posterior draws.
 }

@@ -21,8 +21,6 @@ template:
         </div>
       </aside>
 
-# freqTLS has no released/CRAN site yet: publish the current experimental
-# development documentation as the single site at the advertised root URL.
 development:
   mode: unreleased
 
@@ -30,9 +28,10 @@ home:
   title: freqTLS — frequentist inference for thermal death-time models
   description: >
     Fast, prior-free frequentist confidence intervals — Wald, profile-likelihood,
-    and bootstrap — for the 4PL thermal-load-sensitivity (thermal death-time)
-    model, fitted by maximum likelihood via TMB. The likelihood complement to
-    bayesTLS.
+    and bootstrap — for the single-stage thermal-survival model, whose default
+    mean curve is the 4PL, fitted by maximum likelihood via TMB. Optional
+    log-normal and midpoint-centred Weibull curves retain direct CTmax/z
+    midpoint coordinates. The likelihood complement to bayesTLS.
   sidebar:
     structure: [links, badges, license, community, citation, authors]
     components:
@@ -82,17 +81,12 @@ articles:
       - heat-injury
       - profile-likelihood
       - random-effects
-  # Required for pkgdown's article index; the build wrapper removes this legacy
-  # notice from navigation and generated discovery surfaces.
-  - title: Legacy notices
-    contents:
-      - case-study-shrimp
-
 reference:
   - title: Fit and extract (shared-name workflow analogues)
     desc: >
-      The primary frequentist workflow: standardise the same data, fit the 4PL
-      by maximum likelihood, and extract analogous thermal-death-time quantities.
+      The primary frequentist workflow: standardise the same data, fit the
+      default 4PL or an optional midpoint-centred curve by maximum likelihood,
+      and extract thermal-death-time quantities.
     contents:
       - standardize_data
       - make_4pl_formula
@@ -117,6 +111,8 @@ reference:
       control.
     contents:
       - fit_tls
+      - fit_lognormal
+      - fit_weibull
       - tls_bf
       - profile_tls-methods
       - tidy_parameters

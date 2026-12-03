@@ -47,10 +47,19 @@ script_dir <- dirname(normalizePath(script_file, winslash = "/", mustWork = TRUE
 source(file.path(script_dir, "coverage-helper-path.R"), local = environment())
 coverage_helper_relative <- coverage_helper_relative_path(source_root)
 source(file.path(source_root, coverage_helper_relative), local = environment())
+if (!exists("coverage_interval_status_available", mode = "function",
+            inherits = FALSE)) {
+  coverage_interval_status_available <- function(lower, upper, status) {
+    coverage_interval_available(lower, upper) &
+      !is.na(status) & status %in% c("ok", "bootstrap")
+  }
+}
 if (!exists("coverage_interval_status_valid", mode = "function",
             inherits = FALSE)) {
   coverage_interval_status_valid <- function(x) {
-    available <- coverage_interval_available(x$conf_low, x$conf_high)
+    available <- coverage_interval_status_available(
+      x$conf_low, x$conf_high, as.character(x$conf_status)
+    )
     requested <- as.character(x$method_requested)
     returned <- as.character(x$method_returned)
     status <- as.character(x$conf_status)
@@ -80,7 +89,8 @@ required_meta <- c(
   "group_counts", "truth", "duration_unit", "reference_time_minutes",
   "candidate_base_sha", "candidate_worktree_dirty", "runner_sha256",
   "coverage_helper_sha256", "package_source_sha256", "loaded_package_path", "loaded_dll_sha256",
-  "tmb_version", "runtime_identity_sha256", "checkpoint_file"
+  "tmb_version", "r_version", "r_platform", "rng_kind",
+  "runtime_identity_sha256", "checkpoint_file"
 )
 if (!all(required_meta %in% names(meta))) {
   stop("Result metadata lacks candidate/runtime provenance fields: ",
@@ -146,16 +156,16 @@ if (!grepl("^[0-9a-f]{64}$", meta$loaded_dll_sha256) ||
   stop("Loaded DLL, TMB, or runtime identity metadata is missing or malformed.")
 }
 
-runtime_text <- paste(
+runtime_fields <- coverage_runtime_identity_fields(
   expected_candidate_sha,
   meta$package_source_sha256,
   normalizePath(meta$loaded_package_path, winslash = "/", mustWork = TRUE),
   meta$loaded_dll_sha256,
-  meta$tmb_version,
-  sep = "\n"
+  meta$tmb_version, as.character(meta$r_version),
+  as.character(meta$r_platform), as.character(meta$rng_kind)
 )
 runtime_file <- tempfile("freqtls-runtime-identity-")
-writeLines(runtime_text, runtime_file)
+writeLines(runtime_fields, runtime_file)
 expected_runtime_sha <- sha256_file(runtime_file)
 unlink(runtime_file)
 if (!identical(meta$runtime_identity_sha256, expected_runtime_sha)) {
@@ -166,15 +176,50 @@ checkpoint_path <- normalizePath(meta$checkpoint_file, winslash = "/",
                                  mustWork = TRUE)
 checkpoint <- readRDS(checkpoint_path)
 if (!identical(checkpoint$meta$runtime_identity_sha256,
-               meta$runtime_identity_sha256)) {
+               meta$runtime_identity_sha256) ||
+    !identical(checkpoint$meta$candidate_base_sha,
+               meta$candidate_base_sha)) {
   stop("Final results and checkpoint were produced by different loaded runtimes.")
+}
+checkpoint_rows <- checkpoint$replicate_results
+checkpoint_keys <- c("n_groups", "replicate", "target", "method_requested")
+checkpoint_core <- c(
+  checkpoint_keys, "seed", "fit_converged", "pd_hess", "n_boot_requested",
+  "n_boot_converged", "n_boot_failed", "bootstrap_error", "method_returned",
+  "conf_status", "estimate", "conf_low", "conf_high"
+)
+if (!is.data.frame(checkpoint_rows) ||
+    !all(checkpoint_core %in% names(checkpoint_rows)) ||
+    nrow(checkpoint_rows) != nrow(replicates)) {
+  stop("The checkpoint does not contain the complete final replicate rows.")
+}
+coverage_row_key <- function(x) {
+  do.call(paste, c(x[checkpoint_keys], sep = "|"))
+}
+final_keys <- coverage_row_key(replicates)
+saved_keys <- coverage_row_key(checkpoint_rows)
+if (anyDuplicated(saved_keys) || !setequal(final_keys, saved_keys)) {
+  stop("The checkpoint replicate keys differ from the final result rows.")
+}
+saved_order <- match(final_keys, saved_keys)
+checkpoint_compare <- union(
+  setdiff(checkpoint_core, checkpoint_keys),
+  intersect(c("truth", "interval_available", "covered", "width",
+              "error_estimate"), names(checkpoint_rows))
+)
+for (field in checkpoint_compare) {
+  if (!isTRUE(all.equal(replicates[[field]],
+                        checkpoint_rows[[field]][saved_order],
+                        tolerance = 0, check.attributes = FALSE))) {
+    stop("Checkpoint and final result values disagree in field `", field, "`.")
+  }
 }
 
 required_columns <- c(
   "n_groups", "replicate", "seed", "target", "method_requested",
   "fit_converged", "pd_hess", "n_boot_requested", "n_boot_converged",
   "n_boot_failed", "bootstrap_error", "method_returned", "conf_status", "estimate",
-  "conf_low", "conf_high", "interval_available", "covered", "width",
+  "conf_low", "conf_high", "truth", "interval_available", "covered", "width",
   "error_estimate"
 )
 if (!all(required_columns %in% names(replicates))) {
@@ -215,10 +260,11 @@ if (!coverage_bootstrap_counts_valid(replicates, nboot = 199L)) {
   stop("Bootstrap attempt counts, errors, and fitted-data status do not reconcile.")
 }
 
-available <- coverage_interval_available(replicates$conf_low,
-                                         replicates$conf_high)
+available <- coverage_interval_status_available(
+  replicates$conf_low, replicates$conf_high, replicates$conf_status
+)
 if (!identical(as.logical(replicates$interval_available), available)) {
-  stop("The interval-availability flag disagrees with finite interval limits.")
+  stop("The interval-availability flag disagrees with finite limits and status.")
 }
 if (!coverage_interval_status_valid(replicates)) {
   stop(paste(
@@ -226,8 +272,15 @@ if (!coverage_interval_status_valid(replicates)) {
     "do not agree."
   ))
 }
+if (!coverage_fit_interval_consistency_valid(replicates)) {
+  stop("Fit convergence, Hessian, estimates, and interval rows contradict one another.")
+}
 
 truth <- ifelse(replicates$target == "CTmax", 36, 1.5)
+if (!isTRUE(all.equal(as.numeric(replicates$truth), as.numeric(truth),
+                      tolerance = 0, check.attributes = FALSE))) {
+  stop("Stored replicate truth does not match the declared design truth.")
+}
 covered <- available & replicates$conf_low <= truth &
   replicates$conf_high >= truth
 if (!identical(as.logical(replicates$covered), covered)) {

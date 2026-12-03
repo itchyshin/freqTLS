@@ -17,15 +17,18 @@ knitr::opts_chunk$set(
 )
 ```
 
-`freqTLS` fits single-stage four-parameter logistic (4PL) thermal-load-sensitivity
-(TLS) / thermal death-time models by maximum likelihood, parameterised **directly in
+`freqTLS` fits single-stage thermal-load-sensitivity (TLS) / thermal death-time
+models by maximum likelihood, parameterised **directly in
 `CTmax`** (the critical thermal maximum at the reference time `tref`) **and `z`**
 (thermal sensitivity, degrees Celsius per order-of-magnitude change in exposure
 duration). It returns
 prior-free **frequentist** confidence
 intervals — Wald, profile-likelihood (asymmetry-respecting, the default), and bootstrap. It is the likelihood complement to the
-Bayesian [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package. The
-thermal-load-sensitivity modelling framework was introduced by Daniel W. A. Noble,
+Bayesian [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package.
+The default is the log-logistic 4PL used for the matched bayesTLS benchmark;
+`fit_tls()` also supports log-normal and two midpoint-centred Weibull curves
+(see `vignette("model-math")`). The thermal-load-sensitivity modelling framework
+was introduced by Daniel W. A. Noble,
 Pieter A. Arnold, and Patrice Pottier; see
 `vignette("comparing-to-bayesTLS")` for the comparison boundary.
 
@@ -103,8 +106,9 @@ For the supported moderators, `fit_4pl()` takes a **similar direct interface** t
 `bayesTLS` — `ctmax =`, `z =`, or the `by =` shorthand (for example,
 `by = "population"`). The engine also exposes the explicit 4PL formula grammar
 through `tls_bf()`: the response is survival counts, `time()` identifies duration,
-and `temp()` identifies assay temperature. The following formula still fits the
-single-stage 4PL, not an ordinary linear model; it matches the preceding fit:
+and `temp()` identifies assay temperature. The following formula fits the
+default log-logistic 4PL rather than an ordinary linear model; it matches the
+preceding fit:
 
 ```{r fit-formula}
 fit_f <- fit_tls(
@@ -345,7 +349,7 @@ cat(
 
 ## Where to next
 
-* `vignette("model-math")` — the 4PL, the direct `CTmax`/`z` parameterisation, and the
+* `vignette("model-math")` — the mean-curve options, the direct `CTmax`/`z` parameterisation, and the
   exact bridge to `bayesTLS`.
 * `vignette("profile-likelihood")` — what the profile is doing, why intervals can be
   asymmetric, profile versus Wald, and the honest non-closing fallback.

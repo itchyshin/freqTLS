@@ -40,25 +40,24 @@ candidate temperature.}
 A numeric vector of temperatures (degrees C), one per \code{duration}.
 }
 \description{
-\code{derive_ctmax()} inverts the fitted 4PL for \strong{temperature}: it returns the
+\code{derive_ctmax()} inverts the fitted thermal-survival curve for \strong{temperature}: it returns the
 assay temperature at which survival equals a target \code{surv} after exposure
 \code{duration}. By default \code{surv} is the \emph{relative} midpoint threshold
 \code{(low + up) / 2} and \code{duration} is \code{tref}, so \code{derive_ctmax(fit)} reproduces
 the fitted \code{CTmax}. Supplying an \strong{absolute} \code{surv} gives the absolute-
 threshold critical temperature (the analogue of the \code{bayesTLS}
 \code{extract_tdt()} absolute mode), with the asymmetry correction
-\code{qlogis((surv - low) / (up - low)) / k} built in. The implementation uses
-the equivalent \code{log(surv - low) - log(up - surv)} for stable evaluation near
-either asymptote.
+family-specific inverse curve built in, including the exact log-logistic
+inverse for the default model.
 For a supplied absolute \code{surv} target, a temperature-varying shape uses a
 201-point bounded scan and refines one crossing detected inside \code{temp_bounds}
 (the observed range by default). The relative default uses the analytic
 inverse. Crossings closer than the scan spacing may not be distinguished.
 }
 \details{
-Solving \code{surv = low + (up - low) * plogis(-k (log10(duration) - mid))} with
-\code{mid = log10(tref) - (temp - CTmax) / z} for the temperature gives
-\code{temp = CTmax - z * (log10(duration) - log10(tref) + qlogis((surv - low) / (up - low)) / k)}.
+Let \code{eta_curve(q)} be the inverse of the selected normalized survival curve
+at \code{q = (surv - low) / (up - low)}. Solving for temperature gives
+\code{temp = CTmax - z * (log10(duration) - log10(tref) - eta_curve(q) / k)}.
 The target \code{surv} must lie strictly between \code{low} and \code{up}.
 For a supplied absolute \code{surv} target, a temperature-varying shape uses bounded
 numerical inversion and requires one crossing detected by the fixed grid

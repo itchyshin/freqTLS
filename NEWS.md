@@ -2,9 +2,17 @@
 
 ## Compatibility and paper-model follow-up
 
+* Add optional log-normal and midpoint-centred Weibull type 1 and type 2
+  thermal-survival curves to `fit_tls()`, `simulate_tls()`, prediction,
+  threshold extraction, plotting, and deterministic heat-injury prediction.
+  The log-logistic curve remains the default and the only configuration covered
+  by the exact bayesTLS benchmark-equivalence claim. Steepness `k` is
+  curve-specific.
+
 * Accept legacy `tls(mode, p)` threshold aliases, quantity vectors including
-  `tcrit` (with explicit `lethal = TRUE`), and report recognized bayesTLS
-  tuning arguments that freqTLS cannot honor.
+  `tcrit` (with explicit `lethal = TRUE`), preserve explicit quantity selection
+  when `lethal = TRUE`, and report recognized bayesTLS tuning arguments that
+  freqTLS cannot honor.
 * Make `fit_4pl()` and `fit_tls()` reject Bayesian HMC settings such as
   `adapt_delta` and `max_treedepth`, and validate the supported `nlminb`
   optimizer-control names, value types, and ranges so misspelled or malformed
@@ -94,7 +102,11 @@
   directly, matching the pinned bayesTLS rule at half-integer ties; the
   R-SHRIMP reconstruction retains its observed 0–11 deaths (738 total).
 
-# freqTLS 0.1.0
+## Post-0.1.0 development notes
+
+The entries below describe documentation, teaching-data, and interface work
+added after the public freqTLS 0.1.0 package archive. They are not a record of
+the contents of the July 2026 CRAN artifact.
 
 * Updated citation to the bayesTLS framework preprint. Publications should now
   cite the paper freqTLS implements: Noble DWA, Arnold PA, Nakagawa S & Pottier P
@@ -213,8 +225,9 @@ and bootstrap, instead of a posterior. Forked from **profileTLS** (commit
 * The **frequentist-and-bayesian** centerpiece carries the coverage panel and the
   three-way benchmark; `comparing-to-bayesTLS` carries the live + cached
   comparison.
-* Historical articles included unpublished compatibility fixtures. They are not
-  part of the active teaching set.
+* Historical articles used benchmark-only compatibility fixtures whose source
+  files were included in public package archives. They are not part of the
+  active teaching set or current discovery surfaces.
 
 ## Simulation
 

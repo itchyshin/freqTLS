@@ -82,8 +82,8 @@ reparameterisation, so the \code{z} interval equals \code{exp()} of the internal
 \code{t = qt(1 - alpha/2, df)} on \code{df = n - p}) on the internal (link) scale,
 back-transformed.
 \item \code{method = "bootstrap"} returns prior-free parametric-bootstrap percentile
-intervals: survival counts are regenerated at the observed design from the
-fitted 4PL, the model is refitted \code{nboot} times, and the interval is the
+intervals: responses are regenerated at the observed design from the fitted
+mean and response family, the model is refitted \code{nboot} times, and the interval is the
 percentile range of the replicate estimates. This is a frequentist
 resampling interval, not a posterior or credible interval. A finite interval
 requires at least 20 usable refits; otherwise limits are \code{NA} with

@@ -15,11 +15,20 @@ rows `X_CT_i`, `X_logz_i`:
 z_i  = exp(X_logz_i . beta_logz),
 CT_i = X_CT_i . beta_CT,
 mid_i = log10(tref) - (T_i - CT_i) / z_i,
-eta_i = k * (logd_i - mid_i),
-p_i  = low + (up - low) * invlogit(-eta_i),
+eta_i = k_i * (logd_i - mid_i),
+p_i  = low_i + (up_i - low_i) * F_curve(eta_i),
 ```
 
-with `low = low_min + low_w * invlogit(beta_low)`,
+For the constant-shape default, `low_i`, `up_i`, and `k_i` are shared across
+observations. When shape formulas are supplied, these terms are evaluated for
+each observation from their corresponding design rows.
+
+`F_curve` is the selected normalized descending mean curve:
+`loglogistic = invlogit(-eta)`, `lognormal = Phi(-eta)`,
+`weibull1 = exp(-log(2) exp(eta))`, and
+`weibull2 = 1 - exp(-log(2) exp(-eta))`. Log-logistic is the default and
+preserves the matched bayesTLS 4PL benchmark. With
+`low = low_min + low_w * invlogit(beta_low)`,
 `up = up_min + up_w * invlogit(beta_up)`, `k = exp(beta_logk)`. The probability is clamped to `[eps, 1 - eps]`
 (`eps = 1e-12`) with a branch-free `CppAD::CondExp`, so the optimiser never sees a
 hard 0 or 1 and the gradient stays finite.
@@ -126,7 +135,9 @@ scale.
 
 - Positive parameters (`k`, `phi`, `z`) are on log internal scales; `low` and `up`
   each on a logit onto their half-band (disjoint bounds).
-- `invlogit(-eta)` is used directly for the descending curve.
+- The selected mean-curve kernel is evaluated directly for the descending
+  curve. Its midpoint remains at `eta = 0`; the corresponding inverse maps are
+  used by prediction and threshold extraction.
 - The probability clamp uses nested `CppAD::CondExpLt`/`CondExpGt`, never an `if`
   on a `Type`.
 - The header `src/profile_tls_numeric.h` provides a branch-free `invlogit` and a

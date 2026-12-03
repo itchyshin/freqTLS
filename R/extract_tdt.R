@@ -311,12 +311,16 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
           ))
         }
         ct_v <- rep(NA_real_, length(low_v))
-        ct_v[valid_target] <- ctr_v[valid_target] -
-          z_v[valid_target] * tls_logit_between(
-            p, low_v[valid_target], up_v[valid_target]
-          ) / k_v[valid_target]
-        ct_mle <- ctr_mle - z_mle *
-          tls_logit_between(p, low_mle, up_mle) / k_mle
+        if (any(valid_target)) {
+          ct_v[valid_target] <- ctr_v[valid_target] +
+            z_v[valid_target] * tls_curve_eta_between(
+              p, low_v[valid_target], up_v[valid_target],
+              fit$curve %||% "loglogistic"
+            ) / k_v[valid_target]
+        }
+        ct_mle <- ctr_mle + z_mle * tls_curve_eta_between(
+          p, low_mle, up_mle, fit$curve %||% "loglogistic"
+        ) / k_mle
         valid_ct <- is.finite(ct_v)
         inversion_counts[[length(inversion_counts) + 1L]] <- data.frame(
           quantity = "CTmax", group = as.character(g),
@@ -393,8 +397,10 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
         }
       } else if (identical(mode, "absolute")) {
         ctmax_1h <- ct_v - z_v * log10(60 / fit$tref)
-        ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref) -
-          z_mle * tls_logit_between(p, low_mle, up_mle) / k_mle
+        ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref) +
+          z_mle * tls_curve_eta_between(
+            p, low_mle, up_mle, fit$curve %||% "loglogistic"
+          ) / k_mle
       } else {
         ctmax_1h <- ctr_v - z_v * log10(60 / fit$tref)
         ctmax_1h_mle <- ctr_mle - z_mle * log10(60 / fit$tref)

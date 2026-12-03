@@ -45,6 +45,68 @@ likelihood. A formula without `(1 | group)` uses the ordinary fixed-effects
 objective. Adding `(1 | group)` is not a no-op: it adds and integrates a
 group-level Gaussian block, even when its fitted variance is near zero.
 
+## Crossed plant and measurement-day effects
+
+For assays that sample plants across measurement days, the scientific question
+may be whether thermal tolerance varies among plants and whether some days shift
+all observations. This simulated design includes both crossed grouping columns
+and fits additive independent random intercepts. `CTmax` is the critical thermal
+maximum at reference time `tref`; `z` is thermal sensitivity, in degrees per
+decade of exposure duration. The model idea comes from the bayesTLS framework
+introduced by Noble, Arnold, Nakagawa and Pottier; this example shows the
+crossed random-intercept extension in freqTLS.
+
+```{r crossed-data}
+set.seed(81)
+crossed <- expand.grid(
+  plant = factor(sprintf("P%02d", 1:12)),
+  meas_day = factor(sprintf("D%02d", 1:8)),
+  temp = c(33, 35, 37, 39),
+  duration = c(30, 60, 120, 240),
+  KEEP.OUT.ATTRS = FALSE
+)
+crossed$ctmax_i <- 36 + rnorm(12, 0, 0.8)[crossed$plant] +
+  rnorm(8, 0, 0.35)[crossed$meas_day]
+mid <- log10(60) - (crossed$temp - crossed$ctmax_i) / 4
+crossed$prob <- plogis(-5 * (log10(crossed$duration) - mid))
+crossed$total <- 12L
+crossed$survived <- rbinom(nrow(crossed), crossed$total, crossed$prob)
+
+crossed_fit <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | plant) + (1 | meas_day)),
+  data = crossed, family = "binomial", tref = 60, quiet = TRUE
+)
+crossed_fit$estimates[
+  crossed_fit$estimates$parameter %in% c("CTmax", "sigma_CTmax:plant",
+                                          "sigma_CTmax:meas_day"),
+  c("parameter", "estimate", "std.error")
+]
+```
+
+Population prediction sets both random intercepts to zero. Conditional
+prediction adds the fitted plant and day deviations, so `newdata` must contain
+both grouping columns:
+
+```{r crossed-prediction}
+new_crossed <- data.frame(
+  temp = 36, duration = 60,
+  plant = as.character(crossed$plant[1]),
+  meas_day = as.character(crossed$meas_day[1])
+)
+data.frame(
+  prediction = c("population", "plant and day conditional"),
+  survival = c(
+    predict(crossed_fit, new_crossed, type = "survival", re.form = "population"),
+    predict(crossed_fit, new_crossed, type = "survival", re.form = "conditional")
+  )
+)
+```
+
+These terms assume independent plant and day deviations; they do not estimate a
+plant-by-day interaction or correlation between grouping factors. Real studies
+need enough independent plants and days to estimate both variance components.
+
 ## A random intercept on CTmax
 
 We simulate 14 colonies whose CTmax varies with a between-colony SD of 1.5 °C, then

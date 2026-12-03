@@ -1,26 +1,40 @@
 # Model and Parameterisation
 
 This document is the authoritative record of the freqTLS model, its direct
-`CTmax`/`z` parameterisation, the disjoint-bounds asymptotes, and the exact
-equivalence to the bayesTLS constant-shape model. Any change to the
+`CTmax`/`z` parameterisation, the disjoint-bounds asymptotes, and the precise
+scope of equivalence to the bayesTLS constant-shape model. Any change to the
 parameterisation must update this file in the same commit (AGENTS.md design rule
 3). Symbolic statements are verified against the bayesTLS source at HEAD
 (2026-06-16); see `docs/design/90-bayesTLS-critique.md` for the cited
 file:line references.
 
-## The 4PL thermal death-time curve
+## Thermal-survival mean curves
 
-Let `logd = log10(duration)`. Survival probability is the descending
-four-parameter logistic
+Let `logd = log10(duration)`, `eta = k (logd - mid)`, and
+`q = (p - low) / (up - low)`. The default mean curve is the descending
+four-parameter log-logistic:
 
 ```
 p = low + (up - low) / (1 + exp(k * (logd - mid))),   k = exp(logk).
 ```
 
 `low` is the lower asymptote (survival at long exposures), `up` is the upper
-asymptote (survival at short exposures), `k > 0` is the steepness, and `mid` is
-the midpoint on the `log10(duration)` scale. Survival is high at short durations
-and falls toward `low` at long durations.
+asymptote (survival at short exposures), `k > 0` is curve-specific steepness,
+and `mid` is the midpoint on the `log10(duration)` scale. Survival is high at
+short durations and falls toward `low` at long durations. Optional mean curves
+are selected with `fit_tls(curve = ...)`:
+
+| Curve | Normalized survival `q(eta)` | Inverse `eta(q)` |
+| --- | --- | --- |
+| `loglogistic` | `plogis(-eta)` | `-qlogis(q)` |
+| `lognormal` | `pnorm(-eta)` | `-qnorm(q)` |
+| `weibull1` | `exp(-log(2) exp(eta))` | `log(-log(q)/log(2))` |
+| `weibull2` | `1 - exp(-log(2) exp(-eta))` | `-log(-log(1-q)/log(2))` |
+
+Every curve uses `mid` at exactly half way between `low` and `up`. The
+response likelihood is independent of the selected mean curve. The symbol
+`k` is not numerically interchangeable across curves: each family has its own
+normalized midpoint slope.
 
 ## bayesTLS constant-shape midpoint
 
@@ -77,7 +91,10 @@ z = -1 / beta1,   CT = Tbar + (log10(tref) - beta0) / beta1,
 
 which is the bayesTLS map. With the same likelihood and bounds, this smooth
 reparameterisation gives the freqTLS and bayesTLS constant-shape models the
-same fitted curve and maximum-likelihood estimate on their common domain. It
+same fitted curve and maximum-likelihood estimate on their common domain when
+`curve = "loglogistic"`. Log-normal and Weibull fits preserve the direct
+`CTmax`/`z` midpoint interpretation but use different mean models and are
+outside this equivalence claim. It
 does not imply equal Bayesian posteriors under independently specified priors.
 `CTmax` and `z` are freqTLS coordinates and can be profiled directly. Profile
 ordinates agree at corresponding `z` and `log_z` coordinates, and the `z`
@@ -157,11 +174,12 @@ the unique solution inside the observed temperature range to
 
 ```
 survival(T, d) = low(T) + (up(T) - low(T)) *
-  plogis(-k(T) * (log10(d) - mid(T))) = target_surv.
+  F_curve(k(T) * (log10(d) - mid(T))) = target_surv.
 ```
 
 The implementation scans the bounded interval on a 201-point grid and applies
-`uniroot()` only when it detects one crossing. Crossings closer than the grid
+`uniroot()` only when it detects one crossing. `F_curve` is the normalized
+descending kernel defined above. Crossings closer than the grid
 spacing may not be distinguished. `derive_ctmax()` permits explicit bounds;
 `extract_tdt()` uses the fitted observed temperature range and retains unusable
 bootstrap inversions as `NA`, with requested/converged counts in its metadata.

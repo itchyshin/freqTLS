@@ -32,8 +32,11 @@ shrimp_lethal
 Replicate lethal-TDT trials for brown shrimp (\emph{Crangon crangon}). Each
 row is one tank of individuals exposed to a fixed assay temperature for a
 fixed duration; the response is the proportion that died. The model-ready
-fixture retained for compatibility benchmarking. It is unpublished and is
-not an active teaching example.
+fixture retained for compatibility benchmarking. It is not an active
+teaching example or part of current discovery surfaces. The fixture and its
+source CSV were included in the public \code{bayesTLS} and freqTLS 0.1.0 package
+archives; this help page describes retained compatibility data, not a claim
+that the files are unpublished.
 }
 \keyword{datasets}
 \keyword{internal}

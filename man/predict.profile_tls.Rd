@@ -51,8 +51,8 @@ For \code{type = "parameters"}, a data frame with one row per row of
 numeric vector with one element per row; survival values lie in \verb{(0, 1)}.
 }
 \description{
-\code{predict()} evaluates the fitted four-parameter logistic (4PL) thermal-load-
-sensitivity model at new temperature-by-duration cells, using exactly the
+\code{predict()} evaluates the fitted four-parameter thermal-load-sensitivity
+model at new temperature-by-duration cells, using exactly the
 same forward map as the TMB engine in \code{src/profile_tls.cpp}:
 }
 \details{
@@ -63,15 +63,17 @@ in duration;
 controls the curve's steepness. The model fits \code{log_z = log(z)} internally,
 then reports positive natural-scale \code{z} values.
 
-In R notation, \code{mid = log10(tref) - (temp - CTmax) / z} and
-\code{p = low + (up - low) * plogis(-k * (log10(duration) - mid))}.
+All supported curves use \code{mid = log10(tref) - (temp - CTmax) / z}. The
+selected curve then maps \code{eta = k * (log10(duration) - mid)} to survival.
+The default log-logistic fraction is \code{plogis(-eta)}; \code{curve} also accepts
+the log-normal and two midpoint-centred Weibull forms.
 
 Four response types are available:
 \itemize{
 \item \code{"survival"} (default) returns the fitted survival probability in \verb{(0, 1)}.
 \item \code{"link"} returns the logit of the survival probability,
 \code{qlogis(survival)}.
-\item \code{"midpoint"} returns the temperature-dependent 4PL midpoint \code{mid} on the
+\item \code{"midpoint"} returns the temperature-dependent curve midpoint \code{mid} on the
 \code{log10(duration)} axis (constant within a temperature, so the \code{duration}
 column is ignored for this type but a \code{temp} column is still required).
 \item \code{"parameters"} returns the row-specific natural-scale \code{CTmax}, \code{z}, \code{low},

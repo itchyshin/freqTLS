@@ -68,7 +68,7 @@ fraction of the lethal dose), \code{injury} (\code{dose * 100}, percent), and
 analogue of \code{bayesTLS::predict_heat_injury()}: given a fitted thermal-load-
 sensitivity curve and a temperature time-series (a "trace"), it accumulates
 thermal damage as a fraction of the lethal dose and reads survival back off the
-fitted 4PL. It does \strong{not} fit an injury or repair model -- fitting injury /
+fitted survival curve. It does \strong{not} fit an injury or repair model -- fitting injury /
 repair dynamics remains a \code{bayesTLS} concern (the complementary boundary);
 \code{predict_heat_injury()} only predicts injury from the already-fitted survival
 curve. For a random-effects fit it uses the population curve and does not add
@@ -81,18 +81,19 @@ One \strong{lethal dose} is the thermal load that drives survival to a target se
 \code{target_surv}. With the default \code{target_surv = NULL} the target is the
 project-default \strong{relative} threshold -- the curve midpoint \code{(low + up) / 2}.
 At temperature \code{T} the lethal time to the target is
-\code{LT(T) = tref * 10^((CTmax - T) / z - q / k)}, with
-\code{q = qlogis((target_surv - low) / (up - low))} (so \code{q = 0} at the midpoint, the
-same quantity as \code{\link[=derive_lt]{derive_lt()}} at survival \code{target_surv}). The instantaneous
+\code{LT(T) = tref * 10^((CTmax - T) / z - q / k)}, where \code{q} is the negative
+inverse curve coordinate for the requested normalized survival fraction.
+Thus \code{q = 0} at the common midpoint, and the value matches \code{\link[=derive_lt]{derive_lt()}}.
+The instantaneous
 damage rate is \code{1 / LT(T)} (lethal doses per time unit). Cumulative dose is
 accumulated by forward Euler over the trace, using the actual per-step time
 increments:
 \deqn{D_j = \max\!\big(0,\; D_{j-1} + (\mathrm{dmg}(T_{j-1}) -
   \mathrm{rep}_{j-1})\,\Delta t_j\big),\quad D_1 = 0,}
-where \eqn{\Delta t_j = t_j - t_{j-1}}. Survival is read back from the 4PL by
+where \eqn{\Delta t_j = t_j - t_{j-1}}. Survival is read back from the selected curve by
 treating the accumulated dose as an equivalent \code{log10}-time:
-\code{survival(D) = low + (up - low) * plogis(-k * log10(D) + q)}, so \code{D = 1} (one
-lethal dose) reaches exactly \code{target_surv} -- the relative midpoint
+\code{survival(D)} evaluates the selected mean curve at \code{k * log10(D) - q}, so
+\code{D = 1} (one lethal dose) reaches exactly \code{target_surv} -- the relative midpoint
 \code{(low + up) / 2} by default, or an \strong{absolute} survival threshold when
 \code{target_surv} is supplied.
 

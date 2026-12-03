@@ -1,9 +1,9 @@
-#' Simulate survival-count data from the 4PL thermal-load-sensitivity model
+#' Simulate survival-count data from a thermal-load-sensitivity model
 #'
 #' `simulate_tls()` draws survival counts from the locked data-generating
 #' process used throughout the freqTLS test suite and benchmarks. It builds a
 #' factorial grid of temperatures by durations by replicates, computes the true
-#' survival probability under the direct-`CTmax`/`z` 4PL (the same forward map as
+#' survival probability under the selected direct-`CTmax`/`z` mean curve (the same forward map as
 #' the TMB engine in `src/profile_tls.cpp`), and draws binomial or beta-binomial
 #' counts. The simulating truth is attached as `attr(, "truth")`.
 #'
@@ -24,7 +24,8 @@
 #' @param low,up Lower and upper survival asymptotes (`0 < low < up < 1`). A
 #'   scalar (shared) or, for a grouped simulation, one value per group.
 #' @param k Steepness of the logistic on the `log10(duration)` scale (`k > 0`). A
-#'   scalar (shared) or, for a grouped simulation, one value per group.
+#'   scalar (shared) or, for a grouped simulation, one value per group. Its
+#'   scale is curve-specific when `curve` is not `"loglogistic"`.
 #' @param CTmax Critical thermal maximum at `tref`. A scalar (ungrouped) or, for
 #'   a grouped simulation, a vector with one value per group.
 #' @param z Thermal sensitivity (`z > 0`). A scalar or, when grouped, a vector
@@ -33,6 +34,8 @@
 #'   Required when `family = "beta_binomial"` or `family = "beta"`.
 #' @param family One of `"binomial"`, `"beta_binomial"`, or `"beta"` (a
 #'   continuous proportion in `(0, 1)`, returned in a `prop` column).
+#' @param curve Mean-survival curve: `"loglogistic"` (default), `"lognormal"`,
+#'   `"weibull1"`, or `"weibull2"`.
 #' @param group Optional **atomic** vector of group labels (character, factor,
 #'   or numeric). When supplied, `CTmax` and `z` must each be either a single
 #'   scalar (shared across groups) or a vector with one value per *distinct*
@@ -92,8 +95,10 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
                          group = NULL, re_sd = NULL, re_sd_z = NULL,
                          re_sd_low = NULL, re_sd_logk = NULL,
                          n_re_groups = NULL,
-                         re_group_name = "colony", tref = 1, seed = NULL) {
+                         re_group_name = "colony", tref = 1, seed = NULL,
+                         curve = "loglogistic") {
   family <- match.arg(family)
+  curve <- tls_validate_curve(curve)
   if (!is.null(seed)) set.seed(seed)
 
   if (!all(low > 0 & up < 1 & low < up)) {
@@ -193,7 +198,7 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
       k_g   <- if (!is.null(re_sd_logk)) exp(log(k[1]) + e_logk[gi])                      else k[1]
       mid <- log10_tref - (grid$temp - CTmax_g) / z_g
       eta <- k_g * (log_time - mid)
-      p <- low_g + (up_g - low_g) * stats::plogis(-eta)
+      p <- tls_curve_mean(eta, low_g, up_g, curve)
       if (family == "binomial") {
         survived <- stats::rbinom(nrow(grid), size = n, prob = p)
         out <- data.frame(temp = grid$temp, duration = grid$duration,
@@ -216,7 +221,7 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
     dat <- do.call(rbind, lapply(seq_len(n_re_groups), build_re))
     rownames(dat) <- NULL
     attr(dat, "truth") <- list(
-      family = family, low = low[1], up = up[1], k = k[1],
+      family = family, curve = curve, low = low[1], up = up[1], k = k[1],
       CTmax = CTmax[1], z = z[1], phi = phi, tref = tref,
       re_sd = re_sd, re_sd_z = re_sd_z, re_sd_low = re_sd_low,
       re_sd_logk = re_sd_logk, n_re_groups = n_re_groups,
@@ -242,7 +247,7 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
     # Same forward map as src/profile_tls.cpp (descending in log10 duration).
     mid <- log10_tref - (grid$temp - CTmax[gi]) / z[gi]
     eta <- k[gi] * (log_time - mid)
-    p <- low[gi] + (up[gi] - low[gi]) * stats::plogis(-eta)
+    p <- tls_curve_mean(eta, low[gi], up[gi], curve)
 
     if (family == "binomial") {
       survived <- stats::rbinom(nrow(grid), size = n, prob = p)
@@ -287,6 +292,7 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
 
   truth <- list(
     family = family,
+    curve = curve,
     low = if (grouped) stats::setNames(low, levels_g) else low[1],
     up = if (grouped) stats::setNames(up, levels_g) else up[1],
     k = if (grouped) stats::setNames(k, levels_g) else k[1],

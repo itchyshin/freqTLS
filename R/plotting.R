@@ -506,7 +506,8 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
       y = "Survival probability",
       title = "Fitted survival vs duration",
       caption = sprintf(
-        "Fitted 4PL survival; points are observed proportions. CTmax defined at tref = %s %s.",
+        "Fitted %s survival; points are observed proportions. CTmax defined at tref = %s %s.",
+        fit$curve %||% "log-logistic",
         format(fit$tref), duration_unit %||% "input units"
       )
     )
@@ -522,7 +523,7 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
 #' `plot_tdt_curve()` draws the duration at which survival crosses a target
 #' probability `p` against
 #' temperature -- the classic thermal-death-time line, here read directly off the
-#' fitted 4PL via [derive_lt()]. With the default `p = NULL`, each line uses its
+#' fitted curve via [derive_lt()]. With the default `p = NULL`, each line uses its
 #' fitted relative midpoint `(low + up) / 2`, not necessarily absolute 50%
 #' survival. Supply a numeric `p` for an absolute survival threshold. Time is
 #' shown on a log10 axis. For a grouped fit a line is drawn per group.
@@ -653,7 +654,7 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL,
         },
         title = "Thermal death-time curve",
         caption = paste(strwrap(if (relative_default) {
-          sprintf("Duration at each fitted relative midpoint (low + up) / 2, read off the 4PL midpoint at tref = %s %s.",
+          sprintf("Duration at each fitted relative midpoint (low + up) / 2, read off the fitted curve midpoint at tref = %s %s.",
                   format(fit$tref), duration_unit %||% "input units")
         } else {
           sprintf("Duration at which fitted survival crosses %.2f (absolute threshold) at tref = %s %s.",
@@ -743,7 +744,8 @@ plot_survival_surface <- function(fit, temps = NULL, times = NULL,
       x = "Temperature (\u00b0C)",
       y = sprintf("Exposure duration (%s; log scale)", duration_unit %||% "input units"),
       title = "Fitted survival surface",
-      caption = sprintf("Fitted 4PL survival probability. CTmax defined at tref = %s %s.",
+        caption = sprintf("Fitted %s survival probability. CTmax defined at tref = %s %s.",
+                          fit$curve %||% "log-logistic",
                         format(fit$tref), duration_unit %||% "input units")
     )
 

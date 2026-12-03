@@ -27,9 +27,9 @@ standardize_data(
 
 \item{temp}{Column name of the assay temperature (°C).}
 
-\item{duration}{Column name of the exposure duration. The unit is
-whatever is in the source data; record it via
-\code{duration_unit}.}
+\item{duration}{Column name of the exposure duration. Supply its source
+unit with \code{duration_unit}; \code{standardize_data()}
+converts the values to minutes.}
 
 \item{n_total}{Column name for total individuals per replicate.
 Required for count responses; leave \code{NULL} (default)
@@ -101,10 +101,10 @@ and \code{has_left_censoring} (whether censoring columns were explicitly
 requested for a proportion response).
 }
 \description{
-Rewrites user column names into a single project-standard schema and attaches
-metadata used by every downstream fitting and prediction helper. This is the
-single entry point for raw data — everything else in the library assumes the
-output of this function.
+Rewrites user column names into the common data schema used by \code{fit_4pl()}
+and the TDT compatibility helpers. Direct \code{fit_tls()} column and \code{tls_bf()}
+formula fits can use a data frame without this conversion; supply durations
+in minutes for those interfaces.
 }
 \details{
 Two response types are supported:
