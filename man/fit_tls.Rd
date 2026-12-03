@@ -133,7 +133,7 @@ so both headline quantities can be profiled. Survival is a function of
 default curve preserves the matched bayesTLS benchmark; optional curves use
 curve-specific steepness scales \code{k} (see \code{vignette("model-math")}). The
 thermal-load-sensitivity modelling framework was introduced by Daniel W. A.
-Noble, Pieter A. Arnold, and Patrice Pottier in
+Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
 \href{https://daniel1noble.github.io/bayesTLS/}{bayesTLS}.
 }
 \details{

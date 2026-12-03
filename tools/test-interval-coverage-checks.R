@@ -252,3 +252,25 @@ stopifnot(
 )
 
 cat("INTERVAL_COVERAGE_CHECKS_OK\n")
+
+if ("--runner-failure-smoke" %in% commandArgs(trailingOnly = TRUE)) {
+  smoke_path <- tempfile("freqtls-ci-failure-", fileext = ".rds")
+  Sys.setenv(FREQTLS_INTERVAL_COVERAGE_OUT = smoke_path)
+  runner <- new.env()
+  runner$commandArgs <- function(trailingOnly = FALSE) "smoke"
+  runner$confint <- function(object, ..., method) {
+    if (identical(method, "profile")) stop("controlled profile failure")
+    stats::confint(object, ..., method = method)
+  }
+  sys.source("data-raw/re-interval-coverage-study.R", envir = runner)
+  smoked <- readRDS(smoke_path)$replicate_results
+  failed <- smoked[smoked$method_requested == "profile", , drop = FALSE]
+  stopifnot(
+    nrow(failed) == 2L, all(failed$fit_converged),
+    all(failed$error == "controlled profile failure"),
+    all(!failed$interval_available), all(is.finite(failed$estimate)),
+    coverage_fit_interval_consistency_valid(smoked)
+  )
+  unlink(c(smoke_path, paste0(smoke_path, ".checkpoint.rds")))
+  cat("COVERAGE_RUNNER_CI_FAILURE_OK\n")
+}

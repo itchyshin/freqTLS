@@ -22,7 +22,7 @@ mean curves, the direct `CTmax`/`z` parameterisation, the
 disjoint-bounds asymptote transform, the relative-versus-absolute survival threshold, and the
 algebraic bridge to [`bayesTLS`](https://github.com/daniel1noble/bayesTLS). The
 thermal-load-sensitivity framework was introduced by Daniel W. A. Noble, Pieter A.
-Arnold, and Patrice Pottier in `bayesTLS`.
+Arnold, Shinichi Nakagawa, and Patrice Pottier in `bayesTLS`.
 The package's implementation contract is tested against these equations; this vignette
 mirrors it and checks the bridge identities numerically (no Stan required). If you
 already understand the matched-configuration bridge to bayesTLS, you can skip

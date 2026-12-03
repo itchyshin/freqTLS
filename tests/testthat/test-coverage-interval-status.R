@@ -39,6 +39,12 @@ test_that("fit and interval status rows cannot contradict fit outcomes", {
   )
   expect_true(freqTLS:::coverage_fit_interval_consistency_valid(valid))
 
+  no_hessian <- transform(valid, pd_hess = FALSE)
+  expect_true(freqTLS:::coverage_fit_interval_consistency_valid(no_hessian))
+  expect_false(freqTLS:::coverage_fit_interval_consistency_valid(
+    transform(no_hessian, method_returned = "wald")
+  ))
+
   failed_fit_with_interval <- transform(valid, fit_converged = FALSE)
   expect_false(freqTLS:::coverage_fit_interval_consistency_valid(
     failed_fit_with_interval

@@ -194,9 +194,10 @@ coma_fit <- fit_4pl(
 ```
 
 All displayed ML fits converged with a positive-definite Hessian and passed the
-package's raw-gradient gate. The interval method for the direct-coordinate rows
-below is Wald; the all-age aphid cell values and mortality absolute-LT50 values
-are point predictions and are labelled accordingly. The organism-specific
+package's raw-gradient gate. The direct-coordinate rows use Wald intervals.
+The all-age aphid cells report point predictions. For mortality, the comparison
+also attempts bootstrap intervals for the absolute 50% survival temperature
+at 240 minutes and reports how many bootstrap estimates were usable. The organism-specific
 articles show the shape-identification warnings: temperature-varying `low`,
 `up`, or `k` can be weakly identified, so readers should inspect `check_tls()`
 before interpreting a shape effect.
@@ -221,7 +222,7 @@ freq_diagnostics <- do.call(rbind, lapply(names(fit_list), function(case_id) {
     interval_method = if (case_id == "aphid_all_age") {
       "ML point prediction"
     } else if (case_id == "drosophila_mortality") {
-      "Wald direct coordinates; absolute LT50 point only"
+      "Wald direct coordinates; attempted bootstrap for absolute CTmax"
     } else {
       "Wald 95% confidence interval"
     }

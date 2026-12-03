@@ -84,6 +84,8 @@ coverage_fit_interval_consistency_valid <- function(x) {
     return(FALSE)
   }
   if (any(x$fit_converged & !is.finite(x$estimate))) return(FALSE)
+  if (any(!x$pd_hess & x$interval_available &
+          x$method_returned %in% "wald")) return(FALSE)
   key <- interaction(x$n_groups, x$replicate, drop = TRUE)
   for (idx in split(seq_len(nrow(x)), key)) {
     rows <- x[idx, , drop = FALSE]

@@ -8,11 +8,9 @@
 #' Replicate lethal-TDT trials for brown shrimp (\emph{Crangon crangon}). Each
 #' row is one tank of individuals exposed to a fixed assay temperature for a
 #' fixed duration; the response is the proportion that died. The model-ready
-#' fixture retained for compatibility benchmarking. It is not an active
-#' teaching example or part of current discovery surfaces. The fixture and its
-#' source CSV were included in the public `bayesTLS` and freqTLS 0.1.0 package
-#' archives; this help page describes retained compatibility data, not a claim
-#' that the files are unpublished.
+#' fixture is retained for compatibility benchmarking. The source CSV was
+#' published in the historical `bayesTLS` Git repository. CRAN's freqTLS 0.1.0
+#' source archive includes the CSV and the reconstructed freqTLS data object.
 #'
 #' @format A data frame with 148 rows and 6 variables:
 #' \describe{
@@ -41,8 +39,9 @@
 #' (knockdown) at a fixed assay temperature. Cleaned from the raw clock-time
 #' records (excluded rows dropped; start/stop times parsed to elapsed minutes).
 #' This legacy fixture is retained only for compatibility benchmarking. It is
-#' excluded from current teaching examples and discovery surfaces; its source
-#' CSV was included in the public `bayesTLS` and freqTLS 0.1.0 package archives.
+#' excluded from current teaching examples and discovery surfaces. The source
+#' CSV was published in the historical `bayesTLS` Git repository and is
+#' included in the freqTLS 0.1.0 source archive on CRAN.
 #'
 #' @format A data frame with 299 rows and 5 variables:
 #' \describe{

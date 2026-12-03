@@ -11,7 +11,7 @@
 #' default curve preserves the matched bayesTLS benchmark; optional curves use
 #' curve-specific steepness scales `k` (see `vignette("model-math")`). The
 #' thermal-load-sensitivity modelling framework was introduced by Daniel W. A.
-#' Noble, Pieter A. Arnold, and Patrice Pottier in
+#' Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
 #' [bayesTLS](https://daniel1noble.github.io/bayesTLS/).
 #'
 #' There are two equivalent interfaces. In the **column interface**, columns are

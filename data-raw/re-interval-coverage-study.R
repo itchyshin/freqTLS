@@ -295,6 +295,11 @@ for (grid_i in seq_len(nrow(run_grid))) {
     }
 
     for (target in names(targets)) {
+      target_estimate <- if (fitted) {
+        fit$estimates$estimate[match(target, fit$estimates$parameter)]
+      } else {
+        NA_real_
+      }
       for (method in targets[[target]]) {
         row_i <- row_i + 1L
         row <- data.frame(
@@ -307,7 +312,8 @@ for (grid_i in seq_len(nrow(run_grid))) {
           n_boot_failed = if (is.null(bootstrap_replicates)) NA_integer_ else
             bootstrap_replicates$nboot - bootstrap_replicates$n_converged,
           method_returned = NA_character_, conf_status = NA_character_,
-          estimate = NA_real_, conf_low = NA_real_, conf_high = NA_real_,
+          estimate = target_estimate,
+          conf_low = NA_real_, conf_high = NA_real_,
           elapsed_sec = NA_real_, error = fit_error,
           bootstrap_error = bootstrap_error,
           stringsAsFactors = FALSE
@@ -338,7 +344,6 @@ for (grid_i in seq_len(nrow(run_grid))) {
           if (!is.null(ci) && nrow(ci) == 1L) {
             row$method_returned <- as.character(ci$method[[1L]])
             row$conf_status <- as.character(ci$conf.status[[1L]])
-            row$estimate <- as.numeric(ci$estimate[[1L]])
             row$conf_low <- as.numeric(ci$conf.low[[1L]])
             row$conf_high <- as.numeric(ci$conf.high[[1L]])
           }
