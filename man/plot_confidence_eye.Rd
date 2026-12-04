@@ -45,10 +45,10 @@ retained.}
 \item{legend}{Logical; show the interval-status legend (default \code{FALSE}).}
 
 \item{fallback, nboot, boot_seed, cores}{Forwarded to \code{\link[=confint.profile_tls]{confint.profile_tls()}}:
-control the parametric-bootstrap fallback for non-closing profiles (so the
-eye draws an honest bootstrap lens instead of only a hollow point), make it
-reproducible, and parallelise the refits. Defaults \code{TRUE}, \code{1000}, \code{NULL},
-and \code{1}.}
+control the fit-specific fallback for non-closing profiles (bootstrap for
+fixed-effects fits, Wald for random-effects fits), make bootstrap runs
+reproducible, and parallelise their refits. Defaults \code{TRUE}, \code{1000},
+\code{NULL}, and \code{1}.}
 
 \item{...}{Reserved; must be empty.}
 }
@@ -73,7 +73,9 @@ When a profile does not close (\code{conf.status} is \code{"open_lower"},
 row: a hollow point marks the estimate and the subtitle flags the open
 interval. The eye is never fabricated from an open profile. A
 \code{"wald_fallback"} interval (e.g. \code{up}) still gets a lens, with the source
-noted in the caption.
+noted in the caption. Rows from non-monotone, failed, or optimizer-mismatched
+profiles are shown in orange with a status note; inspect \code{conf.status} and the
+profile curve before interpreting them.
 }
 
 \subsection{Raw data}{
@@ -88,7 +90,8 @@ multiplier for \code{z}) are stacked in separate panels with a free x-axis.
 }
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 plot_confidence_eye(fit, parm = c("CTmax", "z"))

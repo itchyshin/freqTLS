@@ -72,6 +72,77 @@ test_that("the dlog_z contrast profile matches the per-group log-z difference", 
   expect_lt(abs(exp(cl$estimate) - 3 / 5), 0.25)
 })
 
+test_that("contrast refits preserve fixed asymptotes and response bounds", {
+  dg <- simulate_tls(family = "binomial", group = c("A", "B"),
+                     CTmax = c(34, 38), z = c(3, 5), low = 0.02,
+                     up = 0.98, seed = 27)
+  fg <- fit_tls(dg, y = survived, n = total, time = duration, temp = temp,
+                group = group, family = "binomial", tref = 1,
+                bounds = c(0.01, 0.99), fixed_low = 0.02,
+                fixed_up = 0.98, quiet = TRUE)
+  target <- list(ref = "A", alt = "B", which_par = "dCTmax",
+                 parm = "dCTmax:A-B")
+  contrast <- tls_contrast_refit(fg, target)
+  refit_data <- contrast$fit$tmb_inputs$data
+  expect_identical(refit_data$fixed_low, 1L)
+  expect_identical(refit_data$fixed_up, 1L)
+  expect_equal(refit_data$fixed_low_value, 0.02)
+  expect_equal(refit_data$fixed_up_value, 0.98)
+  expect_equal(contrast$fit$logLik, fg$logLik, tolerance = 1e-4)
+
+  bad_nuisance <- fg
+  bad_nuisance$diag_data$y <- bad_nuisance$diag_data$n - bad_nuisance$diag_data$y
+  expect_error(
+    suppressWarnings(tls_contrast_refit(bad_nuisance, target)),
+    "contrast refit does not reproduce the fitted likelihood"
+  )
+})
+
+test_that("contrast refits retain residual df and fixed shape designs", {
+  dg <- simulate_tls(
+    temps = seq(30, 42, by = 2), times = c(1, 2, 4, 8), reps = 3, n = 30,
+    family = "binomial", group = c("A", "B"),
+    CTmax = c(34, 38), z = c(3, 5), tref = 1, seed = 271
+  )
+  dg$x <- rep(c(-1, 1), length.out = nrow(dg))
+  fg <- fit_tls(
+    tls_bf(
+      survived | trials(total) ~ time(duration) + temp(temp),
+      CTmax ~ group, log_z ~ group,
+      low ~ x, up ~ x, log_k ~ x
+    ),
+    data = dg, family = "binomial", tref = 1, quiet = TRUE
+  )
+  target <- tls_resolve_contrast(fg, "dCTmax:A-B")
+  bad_fit <- fg
+  bad_fit$tmb_inputs$data$X_logz <- bad_fit$tmb_inputs$data$X_logz[
+    rev(seq_len(nrow(dg))), , drop = FALSE
+  ]
+  expect_error(
+    tls_contrast_refit(bad_fit, target),
+    "row-matched CTmax and log_z"
+  )
+  withr::local_options(contrasts = c("contr.sum", "contr.poly"))
+  recoded <- tls_contrast_refit(fg, target)
+  contrast <- recoded$fit
+
+  expect_equal(tls_ci_df(contrast), tls_ci_df(fg))
+  expect_identical(contrast$diag_data$y, fg$diag_data$y)
+  for (shape in c("low", "up", "logk")) {
+    X <- paste0("X_", shape)
+    beta <- switch(shape, low = "beta_low", up = "beta_up", logk = "beta_logk")
+    expect_equal(contrast$tmb_inputs$data[[X]], fg$tmb_inputs$data[[X]])
+    expect_equal(contrast$par[[beta]], fg$par[[beta]], tolerance = 1e-5)
+  }
+  expect_equal(contrast$logLik, fg$logLik, tolerance = 1e-4)
+  expect_equal(
+    recoded$target$estimate,
+    fg$estimates$estimate[match("CTmax:A", fg$estimates$parameter)] -
+      fg$estimates$estimate[match("CTmax:B", fg$estimates$parameter)],
+    tolerance = 1e-5
+  )
+})
+
 test_that("bootstrap contrasts follow the written A-minus-B direction", {
   fit <- list(estimates = data.frame(
     parameter = c("CTmax:A", "CTmax:B", "z:A", "z:B"),

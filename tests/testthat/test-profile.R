@@ -12,6 +12,172 @@ fit_binom <- function(seed = 1) {
   )
 }
 
+# Exercise the profile-warning branches with a small synthetic fit. Mocking the
+# inner NLL keeps these diagnostics deterministic and avoids extra TMB fits.
+profile_warning_fixture <- function(profile_deviance) {
+  fit <- list(
+    logLik = 0,
+    diag_data = list(y = seq_len(40)),
+    par = 1
+  )
+  target <- list(
+    parm = "CTmax",
+    theta_hat = 0,
+    estimate = 0,
+    scale = "internal",
+    transformation = "identity"
+  )
+  testthat::local_mocked_bindings(
+    tls_ci_df = function(fit) 30,
+    tls_target_curvature_se = function(fit, target) 1,
+    tls_profile_nll_fun = function(fit, target, trace) {
+      function(theta) profile_deviance(theta) / 2
+    },
+    .package = "freqTLS",
+    .env = parent.frame()
+  )
+  list(fit = fit, target = target)
+}
+
+test_that("non-monotone profile curves warn", {
+  # The right side rises from zero, dips at the second local minimum, then rises
+  # again; this isolates the profile-geometry warning from model fitting.
+  fixture <- profile_warning_fixture(function(theta) theta^2 * (theta - 2)^2)
+  expect_warning(
+    result <- tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE),
+    "non-monotone"
+  )
+  expect_false(identical(result$conf.status, "ok"))
+  expect_match(plot(result)$labels$caption, "non-monotone")
+})
+
+test_that("profile rejects a non-zero deviance at the fitted estimate", {
+  fixture <- profile_warning_fixture(function(theta) 1 + theta^2)
+  expect_warning(
+    result <- tls_profile_ci_curve(fixture$fit, fixture$target, 0.95, 31, FALSE),
+    "not approximately zero"
+  )
+
+  expect_identical(result$conf.status, "invalid_center")
+  expect_true(is.na(result$conf.low) && is.na(result$conf.high))
+})
+
+test_that("profile requires the fitted center to lie inside the confidence set", {
+  fixture <- profile_warning_fixture(function(theta) 0.0005 + theta^2)
+  expect_warning(
+    result <- tls_profile_ci_curve(
+      fixture$fit, fixture$target, level = 0.001, npoints = 31, trace = FALSE
+    ),
+    "not approximately zero"
+  )
+
+  expect_identical(result$conf.status, "invalid_center")
+  expect_true(is.na(result$conf.low) && is.na(result$conf.high))
+  expect_gt(result$deviance[which.min(abs(result$profile_value))], result$cutoff)
+})
+
+test_that("invalid profile centers do not get hidden by bootstrap fallback", {
+  fit <- fit_binom()
+  testthat::local_mocked_bindings(
+    profile = function(object, parm, ...) {
+      list(conf.low = NA_real_, conf.high = NA_real_, estimate = 36,
+           scale = "identity", conf.status = "invalid_center")
+    },
+    tls_confint_bootstrap = function(...) stop("bootstrap fallback must not run"),
+    .package = "freqTLS",
+    .env = parent.frame()
+  )
+
+  ci <- confint(fit, parm = "CTmax", method = "profile", fallback = TRUE)
+
+  expect_identical(ci$conf.status, "invalid_center")
+  expect_true(is.na(ci$conf.low) && is.na(ci$conf.high))
+})
+
+test_that("random-effects fallback preserves an invalid profile center", {
+  estimates <- c(CTmax = 36, z = 4)
+  fit <- structure(
+    list(estimates = tibble::tibble(parameter = names(estimates)),
+         convergence = list(pdHess = TRUE), re = list()),
+    class = "profile_tls"
+  )
+  testthat::local_mocked_bindings(
+    profile = function(object, parm, ...) {
+      invalid <- parm == "CTmax"
+      list(
+        conf.low = if (invalid) NA_real_ else 3,
+        conf.high = NA_real_,
+        estimate = estimates[[parm]],
+        scale = "identity",
+        conf.status = if (invalid) "invalid_center" else "open_upper"
+      )
+    },
+    tls_confint_wald = function(fit, parm, level) {
+      estimate <- unname(estimates[parm])
+      tibble::tibble(
+        parameter = parm, conf.low = estimate - 1, conf.high = estimate + 1,
+        estimate = estimate, level = level, method = "wald", scale = "identity",
+        conf.status = "ok"
+      )
+    },
+    .package = "freqTLS",
+    .env = parent.frame()
+  )
+
+  ci <- suppressMessages(
+    confint(fit, parm = names(estimates), method = "profile", fallback = TRUE)
+  )
+
+  expect_identical(ci$parameter, names(estimates))
+  expect_identical(ci$conf.status, c("invalid_center", "ok"))
+  expect_identical(ci$method, c("profile", "wald"))
+  expect_identical(ci$conf.low, c(NA_real_, 3))
+  expect_identical(ci$conf.high, c(NA_real_, 5))
+})
+
+test_that("negative deviance away from the MLE warns about an optimizer mismatch", {
+  fixture <- profile_warning_fixture(function(theta) {
+    theta^2 * (1 - 2 * exp(-((theta - 1)^2) / 0.1))
+  })
+  warnings <- character()
+  withCallingHandlers(
+    result <- tls_profile_ci_curve(
+      fixture$fit, fixture$target, 0.95, 31, FALSE
+    ),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_true(any(grepl("dips below zero away from the reported MLE", warnings)))
+  expect_true(any(grepl("reported optimum may be on a boundary or not a true interior maximum", warnings)))
+  expect_true(any(grepl("profile-t approximation may be unreliable", warnings)))
+  expect_identical(result$conf.status, "optimizer_mismatch")
+  mle_index <- which.min(abs(result$profile_value - fixture$target$estimate))
+  expect_equal(result$deviance[[mle_index]], 0, tolerance = 1e-12)
+  expect_lt(min(result$deviance, na.rm = TRUE), -1e-3)
+})
+
+test_that("inner profile re-optimization failures become NA and warn", {
+  fixture <- profile_warning_fixture(function(theta) {
+    if (abs(theta) > 0.1) return(NA_real_)
+    theta^2
+  })
+  warnings <- character()
+  withCallingHandlers(
+    result <- tls_profile_ci_curve(
+      fixture$fit, fixture$target, 0.95, 31, FALSE
+    ),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_true(any(grepl("Inner re-optimisation did not converge", warnings)))
+  expect_true(anyNA(result$deviance))
+  expect_identical(result$conf.status, "open_both")
+})
+
 test_that("the profile deviance is ~0 at the MLE", {
   fit <- fit_binom()
   pc <- suppressWarnings(profile(fit, "CTmax"))
@@ -137,6 +303,49 @@ test_that("the default Confidence Eye is minimal, scaled, and rug-free", {
   expect_identical(eye$facet$params$free$x, TRUE)
   expect_match(eye$labels$caption, "confidence")
   expect_false(grepl("posterior|credible", eye$labels$caption, ignore.case = TRUE))
+})
+
+test_that("the Confidence Eye flags finite irregular profile intervals", {
+  fit <- fit_binom()
+  testthat::local_mocked_bindings(
+    confint = function(object, parm, ...) {
+      tibble::tibble(
+        parameter = parm, conf.low = 35, conf.high = 37, estimate = 36,
+        level = 0.95, method = "profile", scale = "identity",
+        conf.status = "non_monotone"
+      )
+    },
+    .package = "freqTLS",
+    .env = parent.frame()
+  )
+
+  eye <- plot_confidence_eye(fit, parm = "CTmax", method = "profile")
+
+  expect_identical(as.character(eye$data$.reliability),
+                   "profile needs inspection")
+  expect_match(eye$labels$subtitle, "non-success profile status")
+})
+
+test_that("the Confidence Eye does not label an invalid center as open", {
+  fit <- fit_binom()
+  testthat::local_mocked_bindings(
+    confint = function(object, parm, ...) {
+      tibble::tibble(
+        parameter = parm, conf.low = NA_real_, conf.high = NA_real_, estimate = 36,
+        level = 0.95, method = "profile", scale = "identity",
+        conf.status = "invalid_center"
+      )
+    },
+    .package = "freqTLS",
+    .env = parent.frame()
+  )
+
+  eye <- plot_confidence_eye(fit, parm = "CTmax", method = "profile")
+
+  expect_identical(as.character(eye$data$.reliability),
+                   "profile needs inspection")
+  expect_match(eye$labels$subtitle, "Profile needs inspection")
+  expect_false(grepl("Profile open", eye$labels$subtitle))
 })
 
 test_that("tidy_parameters(method = 'profile') fills the 8-column shape", {

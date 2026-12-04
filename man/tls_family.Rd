@@ -22,8 +22,9 @@ parameters.
 \code{binomial_tls()} and \code{beta_binomial_tls()} describe the count response
 distribution for \code{\link[=fit_tls]{fit_tls()}}, and \code{beta_tls()} the continuous-proportion
 response in \verb{(0, 1)} (e.g. PSII operating efficiency or relative chlorophyll
-fluorescence). All three model survival as a four-parameter logistic function
-of log10 duration; the beta-binomial and beta families add a dispersion
+fluorescence). All three model survival with the selected thermal-survival
+mean curve as a function of log10 duration; the beta-binomial and beta
+families add a dispersion
 parameter \code{phi}.
 }
 \details{

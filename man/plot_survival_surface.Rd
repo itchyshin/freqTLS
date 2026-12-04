@@ -7,7 +7,8 @@
 plot_survival_surface(fit, temps = NULL, times = NULL, contour = TRUE, ...)
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
+\code{\link[=fit_4pl]{fit_4pl()}}. Workflow objects retain the standardized duration unit.}
 
 \item{temps, times}{Numeric grids passed to \code{\link[=predict_survival_surface]{predict_survival_surface()}}.
 Defaults span the observed ranges.}
@@ -26,9 +27,12 @@ heatmap over a temperature-by-duration grid, with contour lines, using
 the surface is faceted by group.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-               family = "binomial", tref = 60)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
+dat <- standardize_data(d, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes")
+fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+  method = "wald", quiet = TRUE)
 plot_survival_surface(fit)
 
 }

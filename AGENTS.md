@@ -1,8 +1,8 @@
 # freqTLS Agent Instructions
 
 `freqTLS` is an R package for maximum-likelihood and profile-likelihood
-inference on single-stage four-parameter logistic (4PL) thermal-load-sensitivity
-(thermal death-time) models, fitted via Template Model Builder (TMB).
+inference on single-stage thermal-load-sensitivity (thermal death-time) models,
+fitted via Template Model Builder (TMB).
 
 These instructions are for Codex, Claude Code, and any other coding agent
 working in this repository. Repository files are authoritative. Hidden memory
@@ -13,11 +13,11 @@ implementation slice.
 
 ## Core Scope
 
-- Fit one model class: the single-stage 4PL thermal-load-sensitivity model,
-  `p = low + (up - low) / (1 + exp(k * (log10(duration) - mid)))`, with the
-  midpoint reparameterised **directly** in `CTmax` and `z` (thermal
-  sensitivity) so that both headline quantities are direct, profile-able
-  coordinates.
+- Fit the single-stage thermal-load-sensitivity model with a descending
+  log-logistic (default), log-normal, or either of two midpoint-centred Weibull
+  mean curves. All use `mid = log10(tref) - (temp - CTmax) / z`, so headline
+  `CTmax` and `z` remain direct coordinates. Curve-specific steepness scales
+  are not numerically interchangeable.
 - Support count responses (`binomial`, `beta_binomial`) and continuous
   proportions in `(0, 1)` (`beta`), with precision/overdispersion parameter
   `phi` for the latter two families.
@@ -26,20 +26,24 @@ implementation slice.
   targets; `up`, variance components, and general shape slopes use the
   documented Wald/bootstrap routes. Display intervals as Confidence Eyes,
   never posterior densities.
-- Use the constant-shape, midpoint-only configuration by default so the
-  `bayesTLS` benchmark remains matched. Optional independent fixed-effect
-  designs may model `low`, `up`, and `log_k` outside that benchmark.
+- Use the log-logistic, constant-shape, midpoint-only configuration by default
+  so the `bayesTLS` benchmark remains matched. Only this configuration carries
+  the exact curve-equivalence claim. Optional independent fixed-effect designs
+  may model `low`, `up`, and `log_k` outside that benchmark.
 - Support column and `tls_bf()` formula interfaces, fixed effects on direct
-  coordinates, and one independent random intercept per supported coordinate
-  (`CTmax`, `log_z`, `low`, `log_k`).
+  coordinates, additive independent random intercepts on `CTmax`, and one
+  independent random intercept on each other supported coordinate (`log_z`,
+  `low`, `log_k`).
 - Benchmark freqTLS against `bayesTLS` (Bayesian) and the classical two-stage
   estimator on shared, vendored datasets, using a version-stamped cache.
 
 `freqTLS` implements the thermal-load-sensitivity modelling framework
 introduced by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier in the
-`bayesTLS` package. The model and the mapping from the 4PL midpoint slope to `z`
-and `CTmax` are theirs; freqTLS contributes the TMB likelihood, the direct
-`CTmax`/`log_z` reparameterisation, and the profile-likelihood machinery.
+`bayesTLS` package. The model and direct `CTmax`/`z` midpoint
+parameterisation are theirs; freqTLS contributes the TMB likelihood,
+alternative midpoint-centred mean-curve implementations, and profile-likelihood
+machinery. Exact bayesTLS curve equivalence applies to the log-logistic
+configuration.
 
 ### Experimental 0.1.0 release boundary
 
@@ -54,8 +58,8 @@ These capabilities are not implemented and must not be described as available:
 - Fitting heat-injury or repair-rate sub-models. Deterministic heat-injury
   prediction from a fitted 4PL and user-supplied repair scenarios are supported.
 - Absolute-threshold default (the default is the **relative** threshold).
-- Correlated, random-slope, crossed, nested, or multiple random effects per
-  coordinate; any random effect on `up`.
+- Correlated, random-slope, nested, or `up` random effects. Multiple additive
+  independent intercepts are supported on `CTmax` only.
 - Universal profile support for `up`, variance components, or general
   continuous shape slopes.
 - Submission remains subject to the exact-candidate checks and rights ledger.
@@ -107,10 +111,10 @@ Keep these stable across code, docs, tests, equations, and issues:
    package, document the source file, license, and adaptation in
    `inst/COPYRIGHTS` before treating the change as complete. Record each data
    component's source-specific licence in the data ledger and attribution files.
-   Snow-gum source material is CC BY-NC 4.0 and ships as a separately licensed
-   component with attribution, source URL, transformation record, and Pieter A.
-   Arnold's recorded holder authorization. Do not imply that its licence applies
-   to the package code or other datasets.
+   Ship the Snow-gum teaching dataset from the MIT-licensed bayesTLS 1.3.0
+   data component, with attribution, source and transformation record.
+   Preserve the provenance of the July comparison and keep the historical
+   CC BY-NC 4.0 files out of the package build.
 10. Keep public capability synchronized in one commit: when a capability is
     added or removed, update `README.Rmd`, `ROADMAP.md`, `NEWS.md`,
     `docs/dev-log/known-limitations.md`, `docs/design/46-capability-matrix.md`,
@@ -207,8 +211,9 @@ vignette, pkgdown, after-task, release, or paper-oriented text.
 Codex and Claude Code may both contribute to this repository. All agent work
 must follow the same project rules:
 
-- preserve the experimental 0.1.0 single-stage 4PL scope, including the tested
-  count and Beta families, while respecting every unsupported boundary above;
+- preserve the single-stage thermal-survival scope with a default log-logistic
+  4PL and optional midpoint-centred log-normal/Weibull curves, including the
+  tested count and Beta families, while respecting every unsupported boundary;
 - avoid unreviewed likelihood or parameterisation changes;
 - update design docs when the model, likelihood, profile algorithm, or benchmark
   protocol changes;

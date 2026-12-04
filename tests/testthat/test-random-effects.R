@@ -94,13 +94,13 @@ test_that("RE scope is enforced (no up RE, intercept only, single grouping)", {
       data = d, family = "binomial", tref = 1)),
     "random intercept|slope"
   )
-  # More than one grouping factor is not allowed.
+  # Multiple grouping factors are supported on CTmax, but not on log_z yet.
   expect_error(
     suppressWarnings(fit_tls(
       tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
-             CTmax ~ (1 | colony) + (1 | other)),
+             log_z ~ (1 | colony) + (1 | other)),
       data = d, family = "binomial", tref = 1)),
-    "one random-effects term"
+    "Multiple grouping factors"
   )
 })
 

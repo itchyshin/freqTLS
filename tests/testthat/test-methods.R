@@ -79,11 +79,42 @@ test_that("tidy_parameters returns the documented eight-column contract", {
   expect_true(all(tp$conf.high >= tp$estimate - 1e-8))
   expect_true(all(tp$conf.low[tp$parameter == "z"] > 0))
   expect_true(all(tp$conf.low[tp$parameter == "low"] > 0))
+  # The scale column describes the displayed estimate and confidence limits.
+  expect_equal(tp$scale[tp$parameter %in% c("low", "k", "z")],
+               rep("natural", 3L))
+  expect_true(tp$estimate[tp$parameter == "low"] > 0 &&
+                tp$estimate[tp$parameter == "low"] < 1)
+  expect_true(tp$estimate[tp$parameter == "k"] > 0 &&
+                tp$estimate[tp$parameter == "z"] > 0)
 
   # conf.int = FALSE drops the interval values but keeps the columns.
   tp0 <- tidy_parameters(fit, conf.int = FALSE)
   expect_true(all(is.na(tp0$conf.low)))
   expect_true(all(is.na(tp0$conf.high)))
+})
+
+test_that("tidy_parameters withholds Wald intervals for an invalid Hessian", {
+  fit <- fit_one()
+  fit$convergence$code <- 0L
+  fit$convergence$pdHess <- FALSE
+
+  out <- tidy_parameters(fit, method = "wald")
+  expect_true(all(is.finite(out$estimate)))
+  expect_true(all(is.na(out$conf.low)))
+  expect_true(all(is.na(out$conf.high)))
+
+  public_extractors <- list(
+    get_ctmax(fit, method = "wald"),
+    get_z(fit, method = "wald"),
+    get_shape(fit, method = "wald")
+  )
+  expect_true(all(vapply(public_extractors, function(x) {
+    all(is.na(x$conf.low)) && all(is.na(x$conf.high))
+  }, logical(1))))
+
+  table <- tdt_parameter_table(fit, method = "wald")
+  expect_true(all(is.na(table$lower)))
+  expect_true(all(is.na(table$upper)))
 })
 
 test_that("get_ctmax, get_z, and get_shape subset the tidy table", {

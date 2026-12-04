@@ -24,7 +24,8 @@ A \link[tibble:tibble]{tibble} of the \code{z} row(s) from
 Extract the thermal-sensitivity (z) estimate(s)
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 get_z(fit)

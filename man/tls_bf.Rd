@@ -38,12 +38,15 @@ continuous covariate (\code{log_k ~ body_size}), or an intercept — and need no
 share one factor or match the headline-parameter grouping. \code{CTmax} and \code{log_z}
 accept fixed-effect formulas but must produce the same model-matrix columns
 (for example, use \verb{CTmax ~ group, log_z ~ group}); their supported random-
-intercept groupings may differ. A single random intercept,
-\verb{<param> ~ <fixed> + (1 | group)}, is accepted on \code{CTmax}, \code{log_z}, \code{low}, and
-\code{log_k} (one grouping factor each, intercept only) -- but not on the upper
-asymptote \code{up}, for which the compiled objective has no random-intercept term. Putting the same
-grouping factor on two or more of them fits independent variances (no
-correlation term) and warns. Phylogenetic covariance structures (for
+intercept groupings may differ. \code{CTmax} accepts multiple additive independent
+intercepts, such as \code{CTmax ~ 1 + (1 | plant) + (1 | meas_day)}, when they
+encode distinct grouping partitions. Aliased grouping columns are rejected
+because only the sum of their variances is identifiable. \code{log_z},
+\code{low}, and \code{log_k} accept at most one grouping factor each. All random
+intercepts are independent; putting the same grouping factor on two or more
+coordinates fits separate variances (no correlation term) and warns. Random
+intercepts are not supported on the upper asymptote \code{up}. Phylogenetic
+covariance structures (for
 example, \code{gr(species, cov = tree)}) are not implemented; use \code{bayesTLS} for
 that model.
 }

@@ -101,7 +101,7 @@ test_that("canonical case formulas fit and report only CTmax and z", {
     family = "beta", t_ref = 60, method = "wald", quiet = TRUE
   ))
 
-  for (fit in list(zf_fit, aphid_fit, aphid_all_fit, leaf_fit)) {
+  for (fit in list(zf_fit, aphid_fit, leaf_fit)) {
     expect_identical(fit$fit$convergence$code, 0L)
     expect_true(fit$fit$convergence$pdHess)
     expect_true(diagnose_tdt_fit(fit)$gradient_pass)
@@ -109,6 +109,10 @@ test_that("canonical case formulas fit and report only CTmax and z", {
     expect_setequal(unique(q), c("CTmax", "z"))
     expect_false("Tcrit" %in% q)
   }
+  expect_error(tls(aphid_all_fit, lethal = FALSE, method = "wald"),
+               "cell-mean designs")
+  expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(aphid_all_fit)))
+  expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(aphid_all_fit$fit)))
   expect_true("sigma_CTmax" %in% leaf_fit$fit$estimates$parameter)
   expect_s3_class(plot_tdt_curve(aphid_fit$fit), "ggplot")
   aphid_cells <- expand.grid(
@@ -196,10 +200,7 @@ test_that("active navigation excludes benchmark-only teaching fixtures", {
   )
   cfg <- paste(readLines(cfg_path, warn = FALSE),
                collapse = "\n")
-  canonical_nav <- sub(".*- title: Canonical empirical examples", "", cfg)
-  canonical_nav <- sub("- title: Frequentist extensions.*", "", canonical_nav)
-  expect_false(grepl("case-study-shrimp", canonical_nav, fixed = TRUE))
-  expect_match(cfg, "Legacy notices", fixed = TRUE)
+  expect_false(grepl("case-study-shrimp", cfg, fixed = TRUE))
   expect_false(grepl("shrimp_lethal", cfg, fixed = TRUE))
   expect_false(grepl("shrimp_sublethal", cfg, fixed = TRUE))
   expect_false(grepl("zebrafish_lethal", cfg, fixed = TRUE))

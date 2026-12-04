@@ -4,7 +4,14 @@
 \alias{derive_ctmax}
 \title{Derive the temperature giving a target survival at a fixed exposure}
 \usage{
-derive_ctmax(object, surv = NULL, duration = NULL, group = NULL)
+derive_ctmax(
+  object,
+  surv = NULL,
+  duration = NULL,
+  group = NULL,
+  temp_bounds = NULL,
+  cell = NULL
+)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
@@ -16,33 +23,53 @@ the relative midpoint \code{(low + up) / 2}, reproducing \code{CTmax} at \code{t
 Defaults to the fit's \code{tref}.}
 
 \item{group}{Optional single group level (grouped fits only).}
+
+\item{temp_bounds}{Optional finite increasing temperature bounds for the
+numerical inverse used when a fitted shape depends on temperature. The
+default is the fitted data's observed temperature range.}
+
+\item{cell}{Optional named list of one-row predictor values for a general
+formula design. Use this when CTmax cells combine predictors and a shape
+formula uses one of the source columns, for example
+\code{cell = list(group = factor("A", levels = c("A", "B")), site = factor("north", levels = c("north", "south")))} for
+\code{CTmax ~ group:site}. For an absolute inversion, omit \code{temp}, \code{temp_c},
+and the source column named in \code{temp()}; the inversion sets those from its
+candidate temperature.}
 }
 \value{
 A numeric vector of temperatures (degrees C), one per \code{duration}.
 }
 \description{
-\code{derive_ctmax()} inverts the fitted 4PL for \strong{temperature}: it returns the
+\code{derive_ctmax()} inverts the fitted thermal-survival curve for \strong{temperature}: it returns the
 assay temperature at which survival equals a target \code{surv} after exposure
 \code{duration}. By default \code{surv} is the \emph{relative} midpoint threshold
 \code{(low + up) / 2} and \code{duration} is \code{tref}, so \code{derive_ctmax(fit)} reproduces
 the fitted \code{CTmax}. Supplying an \strong{absolute} \code{surv} gives the absolute-
 threshold critical temperature (the analogue of the \code{bayesTLS}
 \code{extract_tdt()} absolute mode), with the asymmetry correction
-\code{qlogis((surv - low) / (up - low)) / k} built in.
+family-specific inverse curve built in, including the exact log-logistic
+inverse for the default model.
+For a supplied absolute \code{surv} target, a temperature-varying shape uses a
+201-point bounded scan and refines one crossing detected inside \code{temp_bounds}
+(the observed range by default). The relative default uses the analytic
+inverse. Crossings closer than the scan spacing may not be distinguished.
 }
 \details{
-Solving \code{surv = low + (up - low) * plogis(-k (log10(duration) - mid))} with
-\code{mid = log10(tref) - (temp - CTmax) / z} for the temperature gives
-\deqn{temp = CTmax - z\Big(\log_{10} duration - \log_{10} t_{ref} +
-  \mathrm{qlogis}\!\big(\tfrac{surv - low}{up - low}\big) / k\Big).}
+Let \code{eta_curve(q)} be the inverse of the selected normalized survival curve
+at \code{q = (surv - low) / (up - low)}. Solving for temperature gives
+\code{temp = CTmax - z * (log10(duration) - log10(tref) - eta_curve(q) / k)}.
 The target \code{surv} must lie strictly between \code{low} and \code{up}.
+For a supplied absolute \code{surv} target, a temperature-varying shape uses bounded
+numerical inversion and requires one crossing detected by the fixed grid
+inside the search interval. The relative default is evaluated analytically.
 For a random-effects fit this is a population-level derived quantity; it does
 not add a group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 derive_ctmax(fit)                                  # ~ CTmax (relative, at tref)
-derive_ctmax(fit, surv = 0.5, duration = c(1, 4))  # absolute 50\% survival
+derive_ctmax(fit, surv = 0.5, duration = c(60, 240)) # absolute 50\% survival
 }

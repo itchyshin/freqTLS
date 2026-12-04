@@ -4,18 +4,19 @@
 ## close when a parameter is weakly identified, and the Wald/Hessian path is
 ## undefined when the fitted Hessian is not positive definite (`pdHess = FALSE`).
 ## A parametric bootstrap fills both gaps while staying prior-free: it regenerates
-## survival counts at the OBSERVED design from the fitted 4PL, refits, and reads
-## the sampling distribution of each estimator. It is the likelihood-path analogue
-## of the bayesTLS posterior -- both summarise estimator uncertainty, but an
-## unstable frequentist estimator can still leave an interval unavailable.
+## count or Beta-proportion responses at the observed design from the fitted mean,
+## refits,
+## and reads the sampling distribution of each estimator. An unstable
+## frequentist estimator can still leave a confidence interval unavailable.
 ##
 ## The refit reuses the same machinery as the profile path: the clean TMB inputs
 ## retained in `fit$tmb_inputs`, warm-started at the fitted MLE for speed and
-## robustness. No Stan, no recompilation of the model -- only the response vector
-## `y` changes between replicates. Percentiles are taken on each parameter's
-## construction scale (z/k/phi on log, low on logit, CTmax/up on identity) and
-## back-transformed, so the bootstrap is exactly equivariant in the same way the
-## profile is: the z interval equals exp() of the log_z interval.
+## robustness. No Stan or model recompilation is needed. Each replicate replaces
+## the response vector `y` with its simulated outcome. Percentiles are taken on each parameter's
+## construction scale (z/phi on log, low on logit, CTmax/up on identity);
+## general shape coefficients are already reported on their link scale. Natural-
+## scale parameters are back-transformed, so the z interval equals exp() of the
+## log_z interval.
 ## User-facing behaviour is documented in vignette("profile-likelihood").
 
 # Fixed varying shapes are valid bootstrap refits. Downstream derived quantities
@@ -26,7 +27,40 @@ tls_bootstrap_varying_shapes <- function(fit) {
     up = fit$tmb_inputs$data$X_up,
     log_k = fit$tmb_inputs$data$X_logk
   )
-  names(shape_mats)[vapply(shape_mats, ncol, integer(1)) > 1L]
+  names(shape_mats)[vapply(shape_mats, function(X) {
+    !tls_is_constant_design(X) && !tls_is_onehot(X)
+  }, logical(1))]
+}
+
+# Apply the observation limit to latent Beta draws. Returns the observed
+# placeholder response and a newly generated censor indicator; it never reuses
+# the original fit's outcome flags.
+tls_apply_beta_censoring <- function(latent, censor_limit) {
+  latent <- as.numeric(latent)
+  censor_limit <- as.numeric(censor_limit)
+  if (length(latent) != length(censor_limit)) {
+    cli::cli_abort("Bootstrap Beta draws and censor limits must have equal length.")
+  }
+  if (!any(censor_limit > 0)) {
+    latent[latent <= 0] <- 1e-6
+    latent[latent >= 1] <- 1 - 1e-6
+    return(latent)
+  }
+  censored <- censor_limit > 0 & latent <= censor_limit
+  observed <- latent
+  observed[censored] <- censor_limit[censored]
+  exact <- !censored
+  # Preserve valid interior draws exactly. Only RNG-rounded boundary values
+  # need a representation inside the Beta support. At the upper endpoint, a
+  # high declared detection limit takes precedence over the generic clamp so
+  # the exact draw cannot contradict its censoring metadata.
+  lower_endpoint <- exact & observed <= 0
+  upper_endpoint <- exact & observed >= 1
+  observed[lower_endpoint] <- 1e-6
+  observed[upper_endpoint] <- pmax(
+    1 - 1e-6, censor_limit[upper_endpoint]
+  )
+  list(y = observed, left_censored = censored)
 }
 
 #' Parametric bootstrap replicates matching the fitted parameter table
@@ -126,11 +160,14 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
   is_re <- length(re_blocks) > 0L
   if (is_re) {
     full_par <- fit$obj$env$last.par.best
-    re_random <- vapply(re_blocks, function(bk) bk$b_name, character(1))
+    re_random <- unique(vapply(re_blocks, function(bk) bk$b_name, character(1)))
     # Per-block: the positions of its b vector in the full par, and its MLE SD.
     re_draw <- lapply(re_blocks, function(bk) {
-      list(idx = which(names(full_par) == bk$b_name),
-           sigma = rep0[[bk$sigma_report]])
+      all_idx <- which(names(full_par) == bk$b_name)
+      idx <- all_idx[bk$b_idx]
+      sigma_values <- as.numeric(rep0[[bk$sigma_report]])
+      sigma <- if (length(sigma_values) == 1L) sigma_values else sigma_values[bk$sd_idx]
+      list(idx = idx, sigma = sigma)
     })
   } else {
     re_random <- NULL
@@ -153,7 +190,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
   up_names <- shape_names("up")
   k_names <- shape_names("k")
   shape_values <- function(report_values, beta_name, X, opt) {
-    if (ncol(X) == 1L || tls_is_onehot(X)) return(as.numeric(report_values))
+    if (tls_is_constant_design(X) || tls_is_onehot(X)) return(as.numeric(report_values))
     as.numeric(opt$par[names(opt$par) == beta_name])
   }
 
@@ -163,12 +200,18 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
 
   draw_from_p <- function(p) {
     if (identical(fam_code, 2L)) {
-      # beta: redraw continuous proportions directly, clamped off {0, 1} to
-      # match the fit's own beta clamp so a refit never sees a boundary value.
-      prop <- stats::rbeta(nobs, p * phi_hat, (1 - p) * phi_hat)
-      pmin(pmax(prop, 1e-6), 1 - 1e-6)
+      # beta: redraw latent continuous proportions, then reapply the explicit
+      # row-specific detection limits. Censor flags belong to the simulated
+      # replicate, not to the original observed response. Match the shape floor
+      # used by the compiled exact and censored Beta likelihood contributions.
+      shapes <- tls_beta_shape_parameters(p, phi_hat)
+      prop <- stats::rbeta(nobs, shapes$a, shapes$b)
+      tls_apply_beta_censoring(prop, as.numeric(base_data$censor_limit))
     } else if (identical(fam_code, 1L)) {
-      prob <- stats::rbeta(nobs, p * phi_hat, (1 - p) * phi_hat)
+      # Match the beta-binomial likelihood's floored shape parameters, including
+      # at the optimizer's extreme-phi boundary.
+      shapes <- tls_beta_shape_parameters(p, phi_hat)
+      prob <- stats::rbeta(nobs, shapes$a, shapes$b)
       stats::rbinom(nobs, size = n_trials, prob = prob)
     } else {
       stats::rbinom(nobs, size = n_trials, prob = p)
@@ -191,7 +234,12 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
 
   refit_one <- function(y_star) {
     d <- base_data
-    d$y <- as.numeric(y_star)
+    if (is.list(y_star)) {
+      d$y <- as.numeric(y_star$y)
+      d$left_censored <- as.integer(y_star$left_censored)
+    } else {
+      d$y <- as.numeric(y_star)
+    }
     inner <- tryCatch(
       TMB::MakeADFun(data = d, parameters = base_par, map = base_map,
                      random = re_random, DLL = "freqTLS",
@@ -235,7 +283,11 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     if (fam_code >= 1L && "phi" %in% param_names) vals["phi"] <- rp$phi
     vals[ct_names] <- as.numeric(rp$beta_CT)
     vals[z_names] <- as.numeric(rp$z_group)
-    if (is_re && "sigma_CTmax" %in% param_names) vals["sigma_CTmax"] <- rp$sigma_CT
+    for (bk in Filter(function(bk) identical(bk$param, "CTmax"), re_blocks)) {
+      if (bk$sigma_label %in% param_names) {
+        vals[bk$sigma_label] <- as.numeric(rp$sigma_CT)[bk$sd_idx]
+      }
+    }
     if (is_re && "sigma_logz" %in% param_names) vals["sigma_logz"] <- rp$sigma_logz
     if (is_re && "sigma_low" %in% param_names) vals["sigma_low"] <- rp$sigma_low
     if (is_re && "sigma_logk" %in% param_names) vals["sigma_logk"] <- rp$sigma_logk
@@ -275,6 +327,12 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     nboot = nboot,
     param_names = param_names
   )
+}
+
+# Match the shape floor in `src/profile_tls.cpp` for Beta likelihood and
+# parametric-bootstrap generation.
+tls_beta_shape_parameters <- function(p, phi) {
+  list(a = pmax(p * phi, 1e-8), b = pmax((1 - p) * phi, 1e-8))
 }
 
 #' Map a target name to its bootstrap replicates on the construction scale
@@ -333,6 +391,23 @@ tls_boot_target <- function(parm, fit, reps) {
   # Direct natural-scale parameter, taken on its construction scale.
   if (parm %in% cn) {
     base <- sub(":.*$", "", parm)
+    if (startsWith(parm, "sigma_CTmax:")) base <- "sigma_CTmax"
+    shape_design <- switch(base,
+      low = fit$tmb_inputs$data$X_low,
+      up = fit$tmb_inputs$data$X_up,
+      k = fit$tmb_inputs$data$X_logk,
+      NULL
+    )
+    # General shape coefficients are already stored on their link scale. A
+    # further log()/qlogis() would corrupt slopes (and can turn valid negative
+    # coefficients into NaN).
+    general_shape_coefficient <- !is.null(shape_design) &&
+      !tls_is_constant_design(shape_design) && !tls_is_onehot(shape_design)
+    if (general_shape_coefficient) {
+      link <- switch(base, low = "logit", up = "logit", k = "log")
+      return(list(values = reps[, parm], backtransform = ident,
+                  estimate = est_of(parm), scale = link))
+    }
     spec <- switch(base,
       CTmax = list(fwd = ident, back = ident, scale = "identity"),
       up    = list(fwd = ident, back = ident, scale = "identity"),

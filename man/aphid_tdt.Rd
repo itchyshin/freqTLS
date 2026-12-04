@@ -51,7 +51,7 @@ std <- standardize_data(a, temp = "temp", duration = "duration_min",
                         duration_unit = "minutes")
 wf <- fit_4pl(std, ctmax = ~ 0 + species, z = ~ 0 + species,
               low = ~ 1, up = ~ 1, k = ~ temp_c, t_ref = 60)
-tls(wf, by = "species", lethal = FALSE)  # z and CTmax; no Tcrit here
+tls(wf, by = "species", lethal = FALSE, method = "wald")
 }
 }
 \keyword{datasets}

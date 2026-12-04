@@ -8,8 +8,9 @@
 #' Replicate lethal-TDT trials for brown shrimp (\emph{Crangon crangon}). Each
 #' row is one tank of individuals exposed to a fixed assay temperature for a
 #' fixed duration; the response is the proportion that died. The model-ready
-#' fixture retained for compatibility benchmarking. It is unpublished and is
-#' not an active teaching example.
+#' fixture is retained for compatibility benchmarking. The source CSV was
+#' published in the historical `bayesTLS` Git repository. CRAN's freqTLS 0.1.0
+#' source archive includes the CSV and the reconstructed freqTLS data object.
 #'
 #' @format A data frame with 148 rows and 6 variables:
 #' \describe{
@@ -37,7 +38,10 @@
 #' individuals contributes the elapsed time to loss of response to touch
 #' (knockdown) at a fixed assay temperature. Cleaned from the raw clock-time
 #' records (excluded rows dropped; start/stop times parsed to elapsed minutes).
-#' This unpublished object is retained only for compatibility benchmarking.
+#' This legacy fixture is retained only for compatibility benchmarking. It is
+#' excluded from current teaching examples and discovery surfaces. The source
+#' CSV was published in the historical `bayesTLS` Git repository and is
+#' included in the freqTLS 0.1.0 source archive on CRAN.
 #'
 #' @format A data frame with 299 rows and 5 variables:
 #' \describe{
@@ -60,9 +64,11 @@
 #' Lethal-TDT trials for zebrafish (\emph{Danio rerio}) at three life stages.
 #' Built from the raw daily survival sheet by summing the per-day
 #' morning/afternoon mortality counts into one death count per trial and dropping
-#' excluded rows. One row per assay trial. This unpublished life-stage object is
-#' retained only for compatibility benchmarking; the active zebrafish example
-#' is the oxygen-gradient \code{zebrafish_o2} dataset.
+#' excluded rows. One row per assay trial. This legacy life-stage object is
+#' retained only for compatibility benchmarking; it is excluded from current
+#' teaching examples and discovery surfaces. Its source was included in the
+#' public freqTLS 0.1.0 package archive. The active zebrafish example is the
+#' oxygen-gradient \code{zebrafish_o2} dataset.
 #'
 #' @format A data frame with 323 rows and 7 variables:
 #' \describe{
@@ -176,7 +182,7 @@
 #'                         duration_unit = "minutes")
 #' wf <- fit_4pl(std, ctmax = ~ 0 + oxygen, z = ~ 0 + oxygen,
 #'               low = ~ 0 + oxygen, up = ~ 1, k = ~ 1, t_ref = 60)
-#' tls(wf, by = "oxygen", lethal = FALSE)  # z and CTmax; no Tcrit
+#' tls(wf, by = "oxygen", lethal = FALSE, method = "wald")
 #' }
 "zebrafish_o2"
 
@@ -221,7 +227,7 @@
 #'                         duration_unit = "minutes")
 #' wf <- fit_4pl(std, ctmax = ~ 0 + species, z = ~ 0 + species,
 #'               low = ~ 1, up = ~ 1, k = ~ temp_c, t_ref = 60)
-#' tls(wf, by = "species", lethal = FALSE)  # z and CTmax; no Tcrit here
+#' tls(wf, by = "species", lethal = FALSE, method = "wald")
 #' }
 "aphid_tdt"
 
@@ -244,11 +250,10 @@
 #'   \item{final_fvfm}{Post-exposure Fv/Fm.}
 #'   \item{fvfm_prop}{Retained PSII proportion.}
 #' }
-#' @source Arnold et al. (2026), \doi{10.64898/2026.04.09.717599}. The
-#'   development copy is redistributed under CC BY-NC 4.0 with attribution.
-#'   Pieter A. Arnold, the data holder, authorised package use on 2026-07-16.
-#'   The dataset remains separately licensed CC BY-NC 4.0; retain its
-#'   attribution and source URL when reusing it. See \file{inst/COPYRIGHTS}.
+#' @source Arnold et al. (2026), \doi{10.64898/2026.04.09.717599}.
+#'   The 394-row object is redistributed from the MIT-licensed data component
+#'   of bayesTLS 1.3.0. The authors' source data and code are archived at
+#'   \doi{10.5281/zenodo.21403347}. Retain the notice in \file{inst/COPYRIGHTS}.
 #' @examples
 #' \donttest{
 #' std <- standardize_data(snowgum_psii, temp = "Temp", duration = "Time",

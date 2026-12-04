@@ -27,6 +27,9 @@
 \item{newdata}{A data frame with numeric columns \code{temp} and \code{duration}, plus
 every predictor used in the fitted \code{CTmax}, \code{log_z}, \code{low}, \code{up}, and
 \code{log_k} fixed designs. Include \code{group} for a grouped column-interface fit.
+For a formula fit whose \code{temp()} axis uses another source-column name,
+temperature-dependent shape predictions rebuild that source column from
+\code{newdata$temp}.
 Conditional random-effect predictions additionally require every fitted
 grouping column. \code{duration} must be strictly positive (it is
 \code{log10}-transformed). For \code{type = "midpoint"} or \code{"parameters"}, \code{duration}
@@ -48,8 +51,8 @@ For \code{type = "parameters"}, a data frame with one row per row of
 numeric vector with one element per row; survival values lie in \verb{(0, 1)}.
 }
 \description{
-\code{predict()} evaluates the fitted four-parameter logistic (4PL) thermal-load-
-sensitivity model at new temperature-by-duration cells, using exactly the
+\code{predict()} evaluates the fitted four-parameter thermal-load-sensitivity
+model at new temperature-by-duration cells, using exactly the
 same forward map as the TMB engine in \code{src/profile_tls.cpp}:
 }
 \details{
@@ -60,15 +63,17 @@ in duration;
 controls the curve's steepness. The model fits \code{log_z = log(z)} internally,
 then reports positive natural-scale \code{z} values.
 
-\deqn{mid = \log_{10}(t_{ref}) - (temp - CTmax_g) / z_g}
-\deqn{p = low + (up - low)\,\mathrm{plogis}(-k(\log_{10}(duration) - mid)).}
+All supported curves use \code{mid = log10(tref) - (temp - CTmax) / z}. The
+selected curve then maps \code{eta = k * (log10(duration) - mid)} to survival.
+The default log-logistic fraction is \code{plogis(-eta)}; \code{curve} also accepts
+the log-normal and two midpoint-centred Weibull forms.
 
 Four response types are available:
 \itemize{
 \item \code{"survival"} (default) returns the fitted survival probability in \verb{(0, 1)}.
 \item \code{"link"} returns the logit of the survival probability,
 \code{qlogis(survival)}.
-\item \code{"midpoint"} returns the temperature-dependent 4PL midpoint \code{mid} on the
+\item \code{"midpoint"} returns the temperature-dependent curve midpoint \code{mid} on the
 \code{log10(duration)} axis (constant within a temperature, so the \code{duration}
 column is ignored for this type but a \code{temp} column is still required).
 \item \code{"parameters"} returns the row-specific natural-scale \code{CTmax}, \code{z}, \code{low},
@@ -87,10 +92,11 @@ direct numeric design columns but asks the user to refit with a literal
 safely.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
-nd <- expand.grid(temp = c(34, 36, 38), duration = c(1, 2, 4))
+nd <- expand.grid(temp = c(34, 36, 38), duration = c(60, 120, 240))
 predict(fit, nd, type = "survival")
 
 # A continuous predictor used by CTmax and log_z must also be in newdata.
@@ -100,11 +106,12 @@ fit_x <- fit_tls(
          CTmax ~ x, log_z ~ x),
   data = d, family = "binomial", tref = 60
 )
-predict(fit_x, data.frame(temp = 36, duration = 2, x = c(-1, 1)))
+predict(fit_x, data.frame(temp = 36, duration = 60, x = c(-1, 1)))
 
 \donttest{
 # Choose population or fitted-group prediction explicitly for an RE fit.
 dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(30, 60, 120, 240, 480), tref = 60,
                     re_sd = 1, n_re_groups = 8, seed = 2)
 fit_re <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -112,7 +119,7 @@ fit_re <- fit_tls(
   data = dre, family = "binomial", tref = 60
 )
 colony <- as.character(ranef(fit_re)$group[1])
-nd_re <- data.frame(temp = 36, duration = 2, colony = colony)
+nd_re <- data.frame(temp = 36, duration = 60, colony = colony)
 predict(fit_re, nd_re, re.form = "population")
 predict(fit_re, nd_re, re.form = "conditional")
 }

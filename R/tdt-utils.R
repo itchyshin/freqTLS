@@ -186,6 +186,70 @@ compute_4pl_bounds <- function(lower = 0, upper = 1,
        midpoint = midpoint)
 }
 
+tls_validate_shape_bounds <- function(bounds) {
+  if (!is.numeric(bounds) || length(bounds) != 2L || any(!is.finite(bounds)) ||
+      bounds[1L] < 0 || bounds[2L] > 1 || bounds[1L] >= bounds[2L]) {
+    cli::cli_abort("{.arg bounds} must be two finite values with 0 <= lower < upper <= 1.")
+  }
+  compute_4pl_bounds(bounds[1L], bounds[2L])
+}
+
+tls_validate_fixed_asymptote <- function(value, arg, bounds) {
+  if (is.null(value)) return(NULL)
+  if (!is.numeric(value) || length(value) != 1L || !is.finite(value) ||
+      value < bounds[1L] || value > bounds[2L]) {
+    cli::cli_abort("{.arg {arg}} must be one finite value inside bounds.")
+  }
+  as.numeric(value)
+}
+
+tls_resolve_fix_asymptotes <- function(x, bounds) {
+  b4 <- tls_validate_shape_bounds(bounds)
+  if (is.null(x) || (is.logical(x) && length(x) == 1L && identical(x, FALSE))) {
+    return(list(low = NULL, up = NULL))
+  }
+  if (is.logical(x) && length(x) == 1L && !is.na(x) && isTRUE(x)) {
+    return(list(low = b4$low_min, up = b4$up_min + b4$up_w))
+  }
+  if (is.character(x)) {
+    if (!length(x) || anyNA(x) || anyDuplicated(x) ||
+        any(!x %in% c("low", "up"))) {
+      cli::cli_abort("Only {.val low} and {.val up} can be fixed with {.arg fix_asymptotes}.")
+    }
+    return(list(
+      low = if ("low" %in% x) b4$low_min else NULL,
+      up = if ("up" %in% x) b4$up_min + b4$up_w else NULL
+    ))
+  }
+  if (!is.numeric(x) || !length(x) || is.null(names(x)) ||
+      anyNA(names(x)) || any(!nzchar(names(x))) ||
+      anyDuplicated(names(x)) || any(!names(x) %in% c("low", "up")) ||
+      any(!is.finite(x))) {
+    cli::cli_abort(c(
+      "{.arg fix_asymptotes} must be TRUE, a subset of {.val low} / {.val up}, or a named numeric vector.",
+      i = "Named numeric values must be finite and use only the names {.val low} and {.val up}."
+    ))
+  }
+  values <- as.list(x)
+  if (!is.null(values$low) &&
+      isTRUE(all.equal(as.numeric(values$low), as.numeric(bounds[1L])))) {
+    values$low <- b4$low_min
+  }
+  if (!is.null(values$up) &&
+      isTRUE(all.equal(as.numeric(values$up), as.numeric(bounds[2L])))) {
+    values$up <- b4$up_min + b4$up_w
+  }
+  if (!is.null(values$low) &&
+      (values$low < b4$low_min || values$low > b4$low_min + b4$low_w)) {
+    cli::cli_abort("A fixed {.arg low} must lie in the lower disjoint band inside {.arg bounds}.")
+  }
+  if (!is.null(values$up) &&
+      (values$up < b4$up_min || values$up > b4$up_min + b4$up_w)) {
+    cli::cli_abort("A fixed {.arg up} must lie in the upper disjoint band inside {.arg bounds}.")
+  }
+  list(low = values$low, up = values$up)
+}
+
 #' Convert a time-unit label to minutes
 #'
 #' Maps a free-text duration/time unit (e.g. `"hours"`, `"min"`, `"s"`) to its

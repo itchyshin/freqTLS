@@ -6,7 +6,8 @@
 #' (`drmTMB::R/methods.R:2-40,1826-1864,2025-2037`).
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(
 #'   d, y = survived, n = total, time = duration, temp = temp,
 #'   family = "binomial", tref = 60, quiet = TRUE
@@ -19,6 +20,32 @@
 #' @keywords internal
 NULL
 
+tls_fit_print_details <- function(x, digits = 4) {
+  data_inputs <- x$tmb_inputs$data
+  details <- character()
+  fixed_parts <- c(
+    if (identical(as.integer(data_inputs$fixed_low), 1L))
+      paste0("low = ", tls_fmt(data_inputs$fixed_low_value, digits)),
+    if (identical(as.integer(data_inputs$fixed_up), 1L))
+      paste0("up = ", tls_fmt(data_inputs$fixed_up_value, digits))
+  )
+  if (length(fixed_parts)) {
+    details <- c(details, paste0("Fixed asymptotes: ",
+                                 paste(fixed_parts, collapse = "; ")))
+  }
+  ds <- x$data_summary
+  if (identical(x$family$family, "beta") &&
+      isTRUE(ds$n_left_censored > 0L)) {
+    limits <- x$diag_data$censor_limit[x$diag_data$left_censored]
+    details <- c(details, paste0(
+      "Left-censored Beta rows: ", ds$n_left_censored,
+      "; detection limits: ", tls_fmt(min(limits), digits), " to ",
+      tls_fmt(max(limits), digits)
+    ))
+  }
+  details
+}
+
 #' @describeIn profile_tls-methods Print a compact, readable summary: the call,
 #'   the family, `tref`, the data summary, the natural-scale estimates table,
 #'   and the convergence state.
@@ -29,7 +56,7 @@ NULL
 #'   object; the extractors return the quantities named in their titles.
 #' @export
 print.profile_tls <- function(x, digits = 4, ...) {
-  cli::cli_text("<freqTLS {x$family$family} 4PL fit>")
+  cli::cli_text("<freqTLS {x$family$family} {x$curve} fit>")
   cli::cli_text("Call: {paste(deparse(x$call), collapse = ' ')}")
 
   ds <- x$data_summary
@@ -48,13 +75,28 @@ print.profile_tls <- function(x, digits = 4, ...) {
     "{tls_fmt(ds$time_range[2], digits)}]"
   )
   if (identical(x$family$family, "beta")) {
-    cli::cli_text(
-      "      mean observed proportion {tls_fmt(ds$total_successes / ds$n_obs, digits)}"
-    )
+    if (isTRUE(ds$n_left_censored > 0L)) {
+      if (ds$n_exact > 0L) {
+        cli::cli_text(
+          "      Exact-row mean proportion {tls_fmt(ds$mean_exact_proportion, digits)} from {ds$n_exact} rows; {ds$n_left_censored} left-censored rows"
+        )
+      } else {
+        cli::cli_text(
+          "      {ds$n_left_censored} left-censored rows; no exact-row mean proportion"
+        )
+      }
+    } else {
+      cli::cli_text(
+        "      mean observed proportion {tls_fmt(ds$total_successes / ds$n_obs, digits)}"
+      )
+    }
   } else {
     cli::cli_text(
       "      {ds$total_successes} survivor{?s} of {ds$total_trials} trial{?s}"
     )
+  }
+  for (detail in tls_fit_print_details(x, digits)) {
+    cli::cli_text("{detail}")
   }
   for (blk in tls_re_blocks(x)) {
     cli::cli_text(
@@ -94,13 +136,35 @@ print.profile_tls <- function(x, digits = 4, ...) {
 #' @export
 summary.profile_tls <- function(object, ...) {
   est <- object$estimates
+  scales <- rep("natural", nrow(est))
+  shape_specs <- list(
+    low = list(matrix = object$tmb_inputs$data$X_low, link = "logit"),
+    up = list(matrix = object$tmb_inputs$data$X_up, link = "logit"),
+    k = list(matrix = object$tmb_inputs$data$X_logk, link = "log")
+  )
+  for (natural in names(shape_specs)) {
+    spec <- shape_specs[[natural]]
+    if (!tls_is_constant_design(spec$matrix) && !tls_is_onehot(spec$matrix)) {
+      rows <- startsWith(est$parameter, paste0(natural, ":"))
+      scales[rows] <- paste0(spec$link, " link")
+    }
+  }
   z <- est$estimate / est$std.error
   pval <- 2 * stats::pnorm(abs(z), lower.tail = FALSE)
+  fixed_rows <- vapply(est$parameter, function(parameter) {
+    !is.null(tls_fixed_asymptote_value(object, parameter))
+  }, logical(1))
+  scales[fixed_rows] <- "fixed (natural)"
+  standard_error <- est$std.error
+  standard_error[fixed_rows] <- NA_real_
+  z[fixed_rows] <- NA_real_
+  pval[fixed_rows] <- NA_real_
   coefficients <- data.frame(
     parameter = est$parameter,
     group = est$group,
+    scale = scales,
     estimate = est$estimate,
-    std.error = est$std.error,
+    std.error = standard_error,
     statistic = z,
     p.value = pval,
     stringsAsFactors = FALSE
@@ -109,9 +173,11 @@ summary.profile_tls <- function(object, ...) {
     list(
       call = object$call,
       family = object$family,
+      curve = object$curve,
       tref = object$tref,
       group_levels = object$group_levels,
       data_summary = object$data_summary,
+      print_details = tls_fit_print_details(object),
       coefficients = coefficients,
       logLik = object$logLik,
       df = object$df,
@@ -125,7 +191,7 @@ summary.profile_tls <- function(object, ...) {
 #' @describeIn profile_tls-methods Print a `summary.profile_tls` object.
 #' @export
 print.summary.profile_tls <- function(x, digits = 4, ...) {
-  cli::cli_text("<freqTLS {x$family$family} 4PL fit>  summary")
+  cli::cli_text("<freqTLS {x$family$family} {x$curve} fit>  summary")
   cli::cli_text("Call: {paste(deparse(x$call), collapse = ' ')}")
 
   ds <- x$data_summary
@@ -137,12 +203,19 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
   }
   cli::cli_text("Reference time (tref): {x$tref}  |  family: {x$family$family}")
   cli::cli_text("Data: {ds$n_obs} observation{?s}, {group_txt}")
+  if (!is.null(x$model_formulas)) {
+    cli::cli_text("Shape formulas: low {x$model_formulas[['low']]}; up {x$model_formulas[['up']]}; k {x$model_formulas[['k']]}")
+  }
+  for (detail in x$print_details %||% character()) {
+    cli::cli_text("{detail}")
+  }
 
-  cat("\nCoefficients (natural scale; Wald z-test):\n")
+  cat("\nCoefficients (scale shown per row; Wald z-test):\n")
   co <- x$coefficients
   out <- data.frame(
     parameter = co$parameter,
     group = ifelse(is.na(co$group), "", co$group),
+    scale = co$scale,
     estimate = signif(co$estimate, digits),
     std.error = signif(co$std.error, digits),
     `z value` = signif(co$statistic, digits),
@@ -243,6 +316,7 @@ nobs.profile_tls <- function(object, ...) {
 #'   BLUP), and `std.error` (the conditional SE).
 #' @examples
 #' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+#'                   times = c(30, 60, 120, 240, 480), tref = 60,
 #'                   re_sd = 1.5, n_re_groups = 12, seed = 42)
 #' fit <- fit_tls(
 #'   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -278,6 +352,7 @@ ranef.profile_tls <- function(object, ...) {
   sm <- summary(sdr, select = "random")
   parts <- lapply(blocks, function(bk) {
     rows <- which(rownames(sm) == bk$b_name)
+    rows <- rows[bk$b_idx]
     if (length(rows) != bk$spec$n) {
       cli::cli_abort("Internal: expected {bk$spec$n} {bk$term} random intercept{?s}, found {length(rows)}.")
     }

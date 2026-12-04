@@ -70,7 +70,7 @@ derived quantity should use the supplement rather than interpret its omission
 here as a zero biological effect.
 
 ```{r tdt, fig.alt="Thermal death-time curves for three cereal aphid species in the heat branch at age six."}
-plot_tdt_curve(aphid6_fit$fit)
+plot_tdt_curve(aphid6_fit)
 ```
 
 The table reports Wald confidence intervals. The TDT figure shows fitted point

@@ -127,18 +127,18 @@ mort_lt50 <- data.frame(
     }
     uniroot(objective, range(mort$temp), tol = 1e-10)$root
   }, numeric(1)),
-  interval_method = "none: exact-model bootstrap unstable"
+  interval_method = "not computed in this vignette"
 )
 mort_lt50
 ```
 
-This is an ML point comparison, not a confidence interval. The exact-model
-parametric bootstrap produced too few converged refits, so freqTLS does not
-print a misleading interval here. Use the pinned bayesTLS Case 4 posterior fit
-for the independently regularized absolute-LT50 interval.
+This is an ML point comparison, not a confidence interval. This vignette does
+not calculate a frequentist interval for the absolute LT50. The pinned bayesTLS
+Case 4 posterior fit reports a Bayesian interval under its independently
+regularized model.
 
 ```{r fitted-curves, fig.alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature."}
-plot_survival_curves(mort_fit$fit)
+plot_survival_curves(mort_fit)
 ```
 
 The pinned bayesTLS comparison uses its recorded specification; current bayesTLS

@@ -16,8 +16,10 @@ standardize_data(
   proportion = NULL,
   proportion_eps = 0.001,
   random_effects = NULL,
-  duration_unit = "minutes",
-  temp_mean = NULL
+  duration_unit = NULL,
+  temp_mean = NULL,
+  left_censored = NULL,
+  censor_limit = NULL
 )
 }
 \arguments{
@@ -25,9 +27,9 @@ standardize_data(
 
 \item{temp}{Column name of the assay temperature (°C).}
 
-\item{duration}{Column name of the exposure duration. The unit is
-whatever is in the source data; record it via
-\code{duration_unit}.}
+\item{duration}{Column name of the exposure duration. Supply its source
+unit with \code{duration_unit}; \code{standardize_data()}
+converts the values to minutes.}
 
 \item{n_total}{Column name for total individuals per replicate.
 Required for count responses; leave \code{NULL} (default)
@@ -42,46 +44,67 @@ via \code{n_surv = n_total - n_dead}.}
 Converted to integer counts via \code{n_total}.}
 
 \item{mortality}{Column name for mortality proportions in \verb{[0, 1]}.
-Converted by reconstructing \code{n_dead = round(mortality * n_total)}
-then setting \code{n_surv = n_total - n_dead}.}
+Converted to \code{n_surv = round((1 - mortality) * n_total)}.}
 
 \item{proportion}{Column name for a continuous proportion response in
 \verb{[0, 1]} with no denominator (modelled with a Beta
 likelihood). Mutually exclusive with the count
 arguments above.}
 
-\item{proportion_eps}{Boundary clamp applied to \code{proportion} so values sit
-strictly inside \verb{(0, 1)} (the Beta density is undefined
-at exactly 0 or 1). Default \code{0.001}.}
+\item{proportion_eps}{Boundary clamp applied to exact \code{proportion} values so
+they sit strictly inside \verb{(0, 1)} (the Beta density is
+undefined at exactly 0 or 1). With censoring columns,
+exact interior values and flagged placeholders are
+preserved, and an upper-boundary clamp must remain at
+or above its detection limit. Must be one finite value
+in \verb{(0, 0.5)}. Default \code{0.001}.}
 
 \item{random_effects}{Optional character vector of grouping variables for
 random effects, e.g. \code{c("Date", "Tank")}. These
-columns are converted to factors and stored in
-metadata for the fitter to read.}
+columns are converted to factors and recorded in the
+standardization metadata; this argument does not add
+model effects. Specify supported random intercepts in
+the \code{ctmax}, \code{z}, \code{low}, or \code{k} formula passed to
+\code{\link[=fit_4pl]{fit_4pl()}}. Group names cannot collide with columns
+created by standardization.}
 
 \item{duration_unit}{Unit of the input \code{duration} column. A recognised value
 (\code{"seconds"}, \code{"minutes"}, \code{"hours"}, or \code{"days"},
 with common abbreviations) is required. Durations are
 converted to minutes, so \code{tref} / \code{t_ref} is always in
-minutes and the one-hour default is \code{60}. Default \code{"minutes"}.}
+minutes and the one-hour default is \code{60}. This argument is required.}
 
 \item{temp_mean}{Value to subtract from \code{temp} to form \code{temp_c}.
 \code{NULL} (default) uses \code{mean(temp)}. Supply a fixed
 value to align multiple datasets to a common centre.}
+
+\item{left_censored}{Optional column name containing non-missing logical
+indicators for measurements known only to lie below a
+detection limit. Must be paired with \code{censor_limit};
+zero values are not inferred to be censored. An exact
+response below its declared limit is an error before
+boundary clamping; an exact value equal to its limit
+is allowed.}
+
+\item{censor_limit}{Optional numeric column name with one lower detection
+limit per observation. Values must be finite and
+strictly inside \verb{(0, 1)}.}
 }
 \value{
 A tibble with the standardised columns plus a \code{"tdt_meta"} attribute
 storing \code{temp_mean}, \code{duration_unit} (always \code{"minutes"}),
 \code{input_duration_unit}, \code{random_effects},
 \code{response_type} (\code{"count"} or \code{"proportion"}), \code{response_var}
-(the response column name for a proportion fit, else \code{NULL}), and
-\code{proportion_eps} (the clamp used for a proportion fit, else \code{NULL}).
+(the response column name for a proportion fit, else \code{NULL}),
+\code{proportion_eps} (the clamp used for a proportion fit, else \code{NULL}),
+and \code{has_left_censoring} (whether censoring columns were explicitly
+requested for a proportion response).
 }
 \description{
-Rewrites user column names into a single project-standard schema and attaches
-metadata used by every downstream fitting and prediction helper. This is the
-single entry point for raw data — everything else in the library assumes the
-output of this function.
+Rewrites user column names into the common data schema used by \code{fit_4pl()}
+and the TDT compatibility helpers. Direct \code{fit_tls()} column and \code{tls_bf()}
+formula fits can use a data frame without this conversion; supply durations
+in minutes for those interfaces.
 }
 \details{
 Two response types are supported:
@@ -92,11 +115,14 @@ are derived and the standardised columns include \code{n_total}, \code{n_surv},
 \code{n_dead}, \code{survival}. \code{response_type} is recorded as \code{"count"}.
 \item \strong{Continuous proportion} (Beta), e.g. a chlorophyll-fluorescence
 \eqn{F_v/F_m} ratio with no denominator: supply \code{proportion} and omit the
-count arguments. The value is stored in \code{survival} (clamped into the open
-interval \verb{(proportion_eps, 1 - proportion_eps)} so the Beta likelihood is
-finite). A warning reports the affected count and epsilon whenever values
-are changed; no \code{n_total}/\code{n_surv} columns are created. \code{response_type} is
-recorded as \code{"proportion"}.
+count arguments. The value is stored in \code{survival}; without censoring,
+values are clamped into \verb{(proportion_eps, 1 - proportion_eps)}. For explicit
+left-censored measurements, provide both censoring columns below. Their
+placeholders and exact interior proportions are retained; exact boundary
+values are clamped only when this keeps them above their detection limit.
+A warning reports affected rows whenever values are changed; no
+\code{n_total}/\code{n_surv} columns are created. \code{response_type}
+is recorded as \code{"proportion"}.
 }
 
 If the dataset spans multiple categories (life stages, species, populations,

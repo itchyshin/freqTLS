@@ -2,13 +2,13 @@
 # the fitted survival probability over a temperature x duration grid with
 # confidence bands, in bayesTLS's $summary shape (survival_lower/median/upper).
 # Bands come from the parametric bootstrap;
-# the per-cell survival is the forward 4PL evaluated at each replicate's natural
+# the per-cell survival is the forward mean curve evaluated at each replicate's natural
 # parameters, matching the engine's predict()/src/profile_tls.cpp forward map.
 
 #' Predict the fitted survival surface with bootstrap confidence bands
 #'
 #' The frequentist analogue of `bayesTLS::predict_survival_curves()`. Evaluates the
-#' fitted 4PL survival probability over a temperature-by-duration grid and adds
+#' fitted thermal-survival probability over a temperature-by-duration grid and adds
 #' parametric-bootstrap confidence bands. For random-effects fits the curves are
 #' population-level: random intercepts are integrated during bootstrap refits,
 #' but no fitted group BLUP (best linear unbiased predictor; see [ranef()]) is
@@ -16,8 +16,9 @@
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
 #' @param temps Temperatures to predict at (default: the observed assay temps).
-#' @param durations Exposure durations (default: 100 points log-spaced over the
-#'   observed range, in the data's duration unit).
+#' @param durations Exposure durations in minutes (default: 100 points
+#'   log-spaced over the observed range). `fit_4pl()` standardizes duration to
+#'   minutes, including data supplied in hours.
 #' @param nboot Number of bootstrap replicates for the bands (default 500).
 #'   Bootstrap bands currently require shared fixed-effect shape formulas
 #'   (`low = up = log_k = ~ 1`). For varying shapes, use [predict()] for the
@@ -31,14 +32,15 @@
 #' @seealso [fit_4pl()], [predict_survival_surface()], [tls()]
 #' @examples
 #' \donttest{
-#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+#'                     times = c(30, 60, 120, 240, 480), tref = 60, seed = 1)
 #' dat <- standardize_data(
 #'   raw, temp = "temp", duration = "duration",
-#'   n_total = "total", n_surv = "survived"
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes"
 #' )
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 #' curves <- predict_survival_curves(
-#'   fit, temps = c(34, 36), durations = c(1, 4), nboot = 10, seed = 1
+#'   fit, temps = c(34, 36), durations = c(60, 240), nboot = 10, seed = 1
 #' )
 #' curves$summary
 #' }
@@ -81,11 +83,11 @@ predict_survival_curves <- function(object, temps = NULL, durations = NULL,
     cli::cli_abort("Too few converged bootstrap replicates ({nrow(R)}); increase {.arg nboot}.")
   low_v <- R[, "low"]; up_v <- R[, "up"]; k_v <- R[, "k"]
 
-  # Forward 4PL (descending), identical to src/profile_tls.cpp:
-  #   mid = log10(tref) - (temp - CTmax)/z ; survival = low + (up-low)/(1+exp(k(logd - mid)))
+  # Forward fitted curve, matching src/profile_tls.cpp for every bootstrap draw.
   fwd <- function(temp, dur, CT, z) {
     mid <- log10(tref) - (temp - CT) / z
-    low_v + (up_v - low_v) / (1 + exp(k_v * (log10(dur) - mid)))
+    tls_curve_mean(k_v * (log10(dur) - mid), low_v, up_v,
+                   fit$curve %||% "loglogistic")
   }
   alpha <- (1 - level) / 2; qs <- c(alpha, 0.5, 1 - alpha)
   clean <- function(g) if (!is.na(g) && startsWith(g, by_name)) sub(paste0("^", by_name), "", g) else g
