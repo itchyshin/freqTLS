@@ -130,10 +130,8 @@ est[est$parameter %in% c("CTmax", "z", "sigma_CTmax"),
 `sigma_CTmax` is the estimated between-colony standard deviation of `CTmax`, in °C;
 it is directly interpretable on the thermal-tolerance scale. It is a maximum-
 likelihood variance component and can be weakly identified with few groups.
-The table reports results from the package's earlier recovery study. A separate
-comparison of Wald, profile, and bootstrap interval coverage is in progress;
-do not infer that one interval method is preferred from this table. Repository
-maintainers can regenerate the recovery study with the source-only
+The table reports results from the package's earlier recovery study.
+Repository maintainers can regenerate that study with the source-only
 `data-raw/re-recovery-study.R` script, which is not installed:
 
 ```{r re-recovery, echo = FALSE}
@@ -152,10 +150,11 @@ if (nzchar(rr_path) && file.exists(rr_path)) {
 }
 ```
 
-These results describe one simulation design and the Wald interval only. With
-few groups, treat the variance component and interval limits cautiously until
-the comparative coverage study is complete. The `sigma_CTmax` estimate is a
-model-based between-group standard deviation, not a confidence bound.
+The table describes one simulation design and the Wald interval. A separate
+binomial random-intercept comparison found substantial undercoverage at three
+groups across the evaluated methods. Treat variance estimates and interval
+limits cautiously with few groups. The `sigma_CTmax` estimate is the model's
+between-group standard deviation.
 
 The conditional modes (BLUPs), each colony's shrunken deviation from the
 population `CTmax`, come from `ranef()`:

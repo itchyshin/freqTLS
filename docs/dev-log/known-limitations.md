@@ -6,7 +6,7 @@ freqTLS, indexed by capability. It mirrors the missing-cell audit in
 `ROADMAP.md`, `NEWS.md`, and the capability matrix in the same commit when a
 capability changes.
 
-> **0.2.0 candidate (2026-11-30).** The active empirical teaching set
+> **0.2.0.** The active empirical teaching set
 > mirrors the pinned bayesTLS supplement: oxygen-gradient zebrafish, cereal
 > aphids, Snow-gum PSII, and the mortality and awake/coma *Drosophila suzukii*
 > endpoints. Brown shrimp and life-stage zebrafish remain benchmark-only
@@ -28,18 +28,16 @@ capability changes.
 > path is slower than the supported relative profile route. The benchmark cache
 > is version-stamped and maintainer-built.
 
-## Current status: 0.2.0 correctness candidate
+## Current status in 0.2.0
 
-The 0.2.0 candidate retains the single-stage four-parameter model scope. The
+Version 0.2.0 retains the single-stage four-parameter model scope. The
 default mean curve is log-logistic (the 4PL), with optional log-normal and two
-midpoint-centred Weibull alternatives. Only the log-logistic, constant-shape
-configuration is matched to bayesTLS. Its likelihood, diagnostics, unit handling, prediction,
-summary, and formula-validation corrections remain under candidate validation;
-this document does not imply a release or CRAN submission.
+midpoint-centred Weibull alternatives. The constant-shape log-logistic model
+is the default bridge to bayesTLS. The empirical comparison article gives
+explicit shape formulas for its separately matched cases.
 
-The current 0.2.0 candidate includes explicit left-censored Beta observations
-and multiple additive independent `CTmax` intercepts. They remain experimental
-and unreleased until their own checks and review are complete.
+Version 0.2.0 includes explicit left-censored Beta observations and multiple
+additive independent `CTmax` intercepts. Both remain experimental.
 
 Absolute-threshold derivations now support temperature-only varying shape
 formulas through a bounded search over the observed temperature range. The

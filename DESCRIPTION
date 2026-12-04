@@ -15,9 +15,9 @@ Authors@R: c(
     person("Daniel W. A.", "Noble", role = "aut",
            comment = c(ORCID = "0000-0001-9460-8743",
                        "senior author of the bayesTLS thermal-load-sensitivity framework")))
-Description: 'freqTLS' implements the frequentist counterpart to the
-    thermal-load-sensitivity framework introduced in 'bayesTLS' by Noble,
-    Arnold, Nakagawa, and Pottier. Its default log-logistic four-parameter
+Description: Fits frequentist thermal-load-sensitivity models using the
+    framework introduced by Noble, Arnold, Nakagawa, and Pottier
+    in 'bayesTLS'. The default log-logistic four-parameter
     logistic (4PL) model uses a Template Model Builder (TMB) likelihood with
     the midpoint parameterized directly by critical thermal maximum (CTmax)
     and thermal sensitivity (z). Optional log-normal and two midpoint-centered

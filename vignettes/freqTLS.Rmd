@@ -309,7 +309,8 @@ the default), so uncertainty in the variance component is included. Independent
 random intercepts are supported on `CTmax`, `log_z`, `low`, and `log_k`, with
 multiple additive grouping terms on `CTmax`; see `vignette("random-effects")`
 for the hierarchical workflow. Interpret variance components and intervals
-cautiously with few groups; small-sample interval coverage is under evaluation.
+cautiously with few groups. In a binomial random-intercept simulation,
+coverage could fall below the nominal level even when the fit converged.
 
 ## The core workflow at a glance
 

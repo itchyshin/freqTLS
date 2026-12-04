@@ -1,4 +1,4 @@
-# freqTLS 0.2.0 candidate (not yet released)
+# freqTLS 0.2.0
 
 ## Compatibility and paper-model follow-up
 

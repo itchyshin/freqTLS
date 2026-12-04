@@ -23,7 +23,7 @@ knitr::opts_chunk$set(
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![R-CMD-check](https://github.com/itchyshin/freqTLS/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/itchyshin/freqTLS/actions/workflows/R-CMD-check.yaml)
 [![pkgdown](https://github.com/itchyshin/freqTLS/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/itchyshin/freqTLS/actions/workflows/pkgdown.yaml)
-[![License: GPL (>= 3)](https://img.shields.io/badge/license-GPL%20(%3E%3D%203)-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
+[![License: GPL (>= 3)](https://img.shields.io/badge/license-GPL%20(%3E%3D%203)-blue.svg)](https://cran.r-project.org/web/licenses/GPL-3)
 [![Questions welcome](https://img.shields.io/badge/questions-welcome-0b9f8c.svg)](https://github.com/itchyshin/freqTLS/issues)
 [![Open source](https://img.shields.io/badge/open%20source-%E2%99%A5-e85285.svg)](https://github.com/itchyshin/freqTLS)
 <!-- badges: end -->
@@ -161,24 +161,18 @@ same thermal-load-sensitivity framework, not competitors.
 
 ## Installation
 
-This source tree describes the `freqTLS` 0.2.0 candidate, which remains under
-validation and has not been released. `pak::pak("itchyshin/freqTLS")` installs
-the GitHub default branch, not this local candidate. Install the current CRAN
-release with:
+To install or check the current CRAN version, run the following.
 
-``` r
+```r
 install.packages("freqTLS")
+packageVersion("freqTLS")
 ```
 
-To install this unreleased candidate from a local checkout, change to the root
-of the checkout on the candidate branch and run:
+To reproduce an analysis with version 0.2.0, download its source tarball or
+install the pinned GitHub tag with `pak::pak("itchyshin/freqTLS@v0.2.0")`.
+[Source tarball and checksum](https://github.com/itchyshin/freqTLS/releases/tag/v0.2.0)
 
-```sh
-R CMD INSTALL .
-```
-
-This installs the source tree in the current directory; it does not retrieve a
-different GitHub branch.
+To install from a local source checkout, run `R CMD INSTALL .` from its root.
 
 ## Quick start
 
