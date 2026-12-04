@@ -185,14 +185,10 @@ Fitted:
   source files were included in public package archives. They may be used by
   internal legacy benchmark tests but are excluded from active examples,
   navigation, search, summaries, and current comparison claims.
-- The byte-identical *Eucalyptus pauciflora* Snow-gum PSII object is installed,
-  tested, and rendered in the experimental GitHub/pkgdown development build
-  under its separately recorded CC BY-NC 4.0 terms and the data holder's
-  package-use authorization. The component ledger records this component as
-  eligible for source-package distribution with its own licence notice and
-  attribution; this does not authorize commercial downstream redistribution or
-  adaptations, which require broader written permission. See
-  `docs/design/47-data-license-ledger.md` for the controlling record.
+- The teaching dataset for Snow-gum PSII (*Eucalyptus pauciflora*) comes from
+  the MIT-licensed bayesTLS 1.3.0 data component. The historical raw files
+  remain excluded from package builds. The component ledger records the
+  sources and licence notices.
 - `dsuzukii` (1407 rows, per-individual *Drosophila suzukii* mortality by sex with
   a 0/1 `dead` indicator; CC BY 4.0, Ørsted et al. 2024, Zenodo
   10.5281/zenodo.10602268) is the lethal endpoint. Aggregating to `(temp, time,

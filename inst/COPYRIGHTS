@@ -92,14 +92,37 @@ data-raw/licensing-pending/environmental-traces tree pending compatible primary
 terms or written permission. No installed vignette, example, or cache consumes
 them.
 
-The snow-gum PSII data are not CC BY 4.0. Arnold et al. (2026),
-doi:10.64898/2026.04.09.717599, release the source material under CC BY-NC 4.0.
-On 2026-07-16 Pieter A. Arnold, the data holder and a freqTLS coauthor,
-authorised use of the byte-identical 394-row object as this package's teaching
-dataset. That authorisation does not override CC BY-NC 4.0: the component
-remains separately labelled and its attribution, source URL, and transformation
-record must travel with it. The raw CSVs remain under the build-excluded
-data-raw/licensing-pending tree.
+The installed Snow-gum PSII dataset (data/snowgum_psii.rda, 394 rows)
+is copied byte-for-byte from the MIT-licensed data component of bayesTLS 1.3.0.
+The authors derived the object from Data/Exp1_wide.csv in their public data
+and code deposit (doi:10.5281/zenodo.21403347), using the Eucalyptus experiment
+and retaining complete observations with final / initial at most one.
+See Arnold et al. (2026), doi:10.64898/2026.04.09.717599, for the study.
+The bayesTLS 1.3.0 data object has SHA-256
+20fd38c0dca50e29723b409371d60146197064641c9b51c579cf926d21e89864.
+The separate historical CC BY-NC 4.0 source files remain build-excluded.
+
+MIT License
+
+Copyright (c) 2026 Pieter Arnold
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 The Kristineberg hourly station extract has no explicit redistribution licence
 in the source page reviewed for this release, and that page asks users to
@@ -121,10 +144,10 @@ summaries and diagnostics for the six locked comparison analysis units. It was b
 from bayesTLS commit `76510412e06c594c96894a1baba1f0e1a34a5aea`; the published
 file SHA-256 is
 `3b04bb161250abb1628e3018ff25648984b7c6a4131272e6e9c0557b15c3b2f0`.
-Source-data licences remain attached to the summaries. In particular, the
-Snow-gum rows retain their separate CC BY-NC 4.0 notice and the recorded
-data-holder authorization; the cache is subject to the same attribution and
-licence terms as the installed Snow-gum object.
+The Snow-gum comparison used the byte-identical object from the historical
+July supplement, for which Pieter A. Arnold recorded package-use permission
+under CC BY-NC 4.0. The cache contains fit summaries and diagnostics.
+The MIT notice above covers the distributed copy of the teaching dataset.
 
 The cross-case-study cache `inst/extdata/case_study_summary_cache.rds` is built
 by `data-raw/build_case_study_summary_cache.R` from the shipped brown-shrimp,

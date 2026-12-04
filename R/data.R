@@ -250,11 +250,10 @@
 #'   \item{final_fvfm}{Post-exposure Fv/Fm.}
 #'   \item{fvfm_prop}{Retained PSII proportion.}
 #' }
-#' @source Arnold et al. (2026), \doi{10.64898/2026.04.09.717599}. The
-#'   development copy is redistributed under CC BY-NC 4.0 with attribution.
-#'   Pieter A. Arnold, the data holder, authorised package use on 2026-07-16.
-#'   The dataset remains separately licensed CC BY-NC 4.0; retain its
-#'   attribution and source URL when reusing it. See \file{inst/COPYRIGHTS}.
+#' @source Arnold et al. (2026), \doi{10.64898/2026.04.09.717599}.
+#'   The 394-row object is redistributed from the MIT-licensed data component
+#'   of bayesTLS 1.3.0. The authors' source data and code are archived at
+#'   \doi{10.5281/zenodo.21403347}. Retain the notice in \file{inst/COPYRIGHTS}.
 #' @examples
 #' \donttest{
 #' std <- standardize_data(snowgum_psii, temp = "Temp", duration = "Time",

@@ -98,9 +98,7 @@ tables. Historical evidence is not current parity evidence.
 ## Licence boundary
 
 The component ledger at `docs/design/47-data-license-ledger.md` is authoritative.
-The canonical cache inherits every input's terms. The Snow-gum object and its
-cached summaries have a separately recorded CC BY-NC 4.0 licence and the data
-holder's package-use authorization. The component ledger records source-package
-distribution with the separate notice and attribution as eligible. This
-permission does not extend to commercial downstream redistribution or
-adaptations; broader written permission is required for those uses.
+The Snow-gum cache holds fit summaries and diagnostics from the historical
+July supplement. The July input and the shipped bayesTLS 1.3.0 MIT-licensed
+object match byte for byte. The component ledger records each source and its
+terms.

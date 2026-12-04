@@ -226,8 +226,7 @@ estimand. Bare formula/column data must already use minutes.
 - Beta / continuous responses: **fitted** (`family = "beta"`). The
   simulated parameter-recovery tests and the Snow-gum development example
   demonstrate this capability. The processed Snow-gum object and vignette ship
-  as a separately licensed CC BY-NC 4.0 component under the recorded
-  data-holder authorization.
+  with the MIT notice for the bayesTLS 1.3.0 data component.
 - Time-to-event responses: non-goal (the wider TDT literature is largely
   failure-time data; the 4PL count/proportion model is the wrong tool for it).
 - Multi-trait joint likelihoods remain a non-goal. The aggregated awake/coma

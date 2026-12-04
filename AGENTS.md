@@ -111,10 +111,10 @@ Keep these stable across code, docs, tests, equations, and issues:
    package, document the source file, license, and adaptation in
    `inst/COPYRIGHTS` before treating the change as complete. Record each data
    component's source-specific licence in the data ledger and attribution files.
-   Snow-gum source material is CC BY-NC 4.0 and ships as a separately licensed
-   component with attribution, source URL, transformation record, and Pieter A.
-   Arnold's recorded holder authorization. Do not imply that its licence applies
-   to the package code or other datasets.
+   Ship the Snow-gum teaching dataset from the MIT-licensed bayesTLS 1.3.0
+   data component, with attribution, source and transformation record.
+   Preserve the provenance of the July comparison and keep the historical
+   CC BY-NC 4.0 files out of the package build.
 10. Keep public capability synchronized in one commit: when a capability is
     added or removed, update `README.Rmd`, `ROADMAP.md`, `NEWS.md`,
     `docs/dev-log/known-limitations.md`, `docs/design/46-capability-matrix.md`,
