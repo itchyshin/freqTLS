@@ -182,7 +182,7 @@
 #'                         duration_unit = "minutes")
 #' wf <- fit_4pl(std, ctmax = ~ 0 + oxygen, z = ~ 0 + oxygen,
 #'               low = ~ 0 + oxygen, up = ~ 1, k = ~ 1, t_ref = 60)
-#' tls(wf, by = "oxygen", lethal = FALSE)  # z and CTmax; no Tcrit
+#' tls(wf, by = "oxygen", lethal = FALSE, method = "wald")
 #' }
 "zebrafish_o2"
 
@@ -227,7 +227,7 @@
 #'                         duration_unit = "minutes")
 #' wf <- fit_4pl(std, ctmax = ~ 0 + species, z = ~ 0 + species,
 #'               low = ~ 1, up = ~ 1, k = ~ temp_c, t_ref = 60)
-#' tls(wf, by = "species", lethal = FALSE)  # z and CTmax; no Tcrit here
+#' tls(wf, by = "species", lethal = FALSE, method = "wald")
 #' }
 "aphid_tdt"
 
