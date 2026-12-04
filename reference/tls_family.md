@@ -5,9 +5,9 @@ distribution for
 [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md),
 and `beta_tls()` the continuous-proportion response in `(0, 1)` (e.g.
 PSII operating efficiency or relative chlorophyll fluorescence). All
-three model survival as a four-parameter logistic function of log10
-duration; the beta-binomial and beta families add a dispersion parameter
-`phi`.
+three model survival with the selected thermal-survival mean curve as a
+function of log10 duration; the beta-binomial and beta families add a
+dispersion parameter `phi`.
 
 ## Usage
 

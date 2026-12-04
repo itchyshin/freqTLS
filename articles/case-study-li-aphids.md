@@ -7,7 +7,7 @@ supplement](https://daniel1noble.github.io/bayesTLS/): the heat branch,
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -57,7 +57,7 @@ diagnose_tdt_fit(aphid6_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer  logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>       <dbl>    <int>
-#> 1 TRUE      TRUE            0.000000359 TRUE          nloptr_TN…  -760.       11
+#> 1 TRUE      TRUE          0.00000000878 TRUE          nloptr_TN…  -760.       11
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 ```
 
@@ -69,7 +69,7 @@ names(aphid6_table)[names(aphid6_table) == "median"] <- "estimate"
 aphid6_table
 #> # A tibble: 6 × 5
 #>   species                quantity estimate lower upper
-#>   <chr>                  <chr>       <dbl> <dbl> <dbl>
+#>   <fct>                  <chr>       <dbl> <dbl> <dbl>
 #> 1 Metopolophium dirhodum CTmax       35.2  35.0  35.4 
 #> 2 Rhopalosiphum padi     CTmax       37.2  37.1  37.3 
 #> 3 Sitobion avenae        CTmax       36.5  36.4  36.6 
@@ -85,7 +85,7 @@ omission here as a zero biological effect.
 
 ``` r
 
-plot_tdt_curve(aphid6_fit$fit)
+plot_tdt_curve(aphid6_fit)
 ```
 
 ![Thermal death-time curves for three cereal aphid species in the heat
@@ -131,7 +131,7 @@ diagnose_tdt_fit(aphid_all_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer  logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>       <dbl>    <int>
-#> 1 TRUE      TRUE               0.000199 TRUE          nloptr_TN… -2303.       23
+#> 1 TRUE      TRUE             0.00000731 TRUE          nloptr_TN… -2303.       23
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 ```
 

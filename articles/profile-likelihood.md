@@ -14,7 +14,7 @@ data-adequacy warning to a concrete design or analysis response.
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -50,7 +50,10 @@ deviance curve plus the interval:
 ``` r
 
 set.seed(1)
-dat <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 4, phi = 50, seed = 1)
+dat <- simulate_tls(
+  family = "beta_binomial", CTmax = 36, z = 4, phi = 50,
+  times = c(30, 60, 120, 240, 480), tref = 60, seed = 1
+)
 fit <- fit_tls(dat, y = survived, n = total, time = duration, temp = temp,
                family = "beta_binomial", tref = 60)
 
@@ -58,7 +61,7 @@ pc <- profile(fit, "CTmax")
 c(estimate = pc$estimate, conf.low = pc$conf.low, conf.high = pc$conf.high,
   cutoff = pc$cutoff, min_deviance = min(pc$deviance))
 #>     estimate     conf.low    conf.high       cutoff min_deviance 
-#>    29.067705    28.326499    29.802223     3.937117     0.000000
+#>    36.004832    35.747797    36.268991     3.937117     0.000000
 ```
 
 The deviance minimum sits essentially at zero, at the estimate. Plotting
@@ -101,7 +104,7 @@ rbind(
 # the interval is asymmetric about the estimate (in general)
 with(ci_z, c(lower_gap = estimate - conf.low, upper_gap = conf.high - estimate))
 #> lower_gap upper_gap 
-#> 0.4730212 0.4802362
+#> 0.4730210 0.4802363
 ```
 
 ## Profile versus Wald
@@ -121,8 +124,8 @@ rbind(
   wald    = unlist(confint(fit, "CTmax", method = "wald")[c("conf.low", "conf.high")])
 )
 #>         conf.low conf.high
-#> profile 28.32650  29.80222
-#> wald    28.34112  29.79429
+#> profile  35.7478  36.26899
+#> wald     35.7483  36.26136
 ```
 
 [`tidy_parameters()`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)
@@ -137,12 +140,12 @@ tidy_parameters(fit, method = "profile")[, c("parameter", "estimate", "conf.low"
 #> # A tibble: 6 × 5
 #>   parameter estimate conf.low conf.high interval_type
 #>   <chr>        <dbl>    <dbl>     <dbl> <chr>        
-#> 1 low         0.0328   0.0329     0.104 profile      
-#> 2 up          0.976    0.957      0.995 wald         
-#> 3 k           5.41     4.21       7.05  profile      
-#> 4 CTmax      29.1     28.3       29.8   profile      
-#> 5 z           3.90     3.43       4.38  profile      
-#> 6 phi        26.7     13.0       71.0   profile
+#> 1 low         0.0328   0.0174    0.0528 profile      
+#> 2 up          0.976    0.957     0.995  wald         
+#> 3 k           5.41     4.21      7.05   profile      
+#> 4 CTmax      36.0     35.7      36.3    profile      
+#> 5 z           3.90     3.43      4.38   profile      
+#> 6 phi        26.7     13.0      71.0    profile
 ```
 
 ### The upper asymptote `up`
@@ -159,14 +162,19 @@ asymmetry-respecting interval for `up`, request the bootstrap:
 
 ## Recovery when a profile does not close
 
-The headline value-add over the Bayesian path is that `freqTLS` tells
-you when the data do not identify a parameter, instead of letting a
-prior quietly fill the gap. When a profile does not rise above the
-cutoff on one side — because the data are too sparse to pin the
-parameter down — the default `fallback = TRUE` first attempts a
-parametric bootstrap. A successful bootstrap returns a prior-free
-percentile interval and labels its `method` as `"bootstrap"`; too few
-stable or non-degenerate refits still leave an unavailable interval. Set
+`freqTLS` reports when the likelihood does not identify a parameter.
+Bayesian estimates and intervals are conditional on the specified prior
+and model. With the default `fallback = TRUE`, a non-closing
+fixed-effects profile or a non-positive-definite Hessian routes the
+affected interval to a parametric bootstrap. A weakly identified
+beta-binomial dispersion can route `CTmax` and `z` to Wald intervals.
+For random-effects fits, non-closing profiles use Wald intervals;
+`method = "bootstrap"` explicitly redraws random effects and refits.
+General continuous shape coefficients use Wald intervals because they
+are not profile coordinates. Check both the returned `method` and
+`conf.status` to see which route supplied each interval. An
+`invalid_center` status means the profile refit failed to reproduce the
+fitted likelihood, so fallback does not supply an interval. Set
 `fallback = FALSE` when you specifically need to inspect the unmodified
 profile geometry. In that strict mode `freqTLS`:
 
@@ -177,21 +185,20 @@ profile geometry. In that strict mode `freqTLS`:
   `open_both`).
 
 Here is a deliberately sparse design — few temperatures and little
-mortality contrast — that does not identify `CTmax`. We fit it live,
-then show the user-facing bootstrap recovery recipe separately. A
-1,000-refit bootstrap is intentionally not executed during package
-checks; run that displayed chunk interactively when you need the
-fallback interval.
+mortality contrast — that does not identify `CTmax`. This fixed-effects
+example uses the bootstrap recovery recipe below. A 1,000-refit
+bootstrap is intentionally not executed during package checks; run that
+displayed chunk interactively when you need the fallback interval.
 
 ``` r
 
 set.seed(7)
 sparse <- simulate_tls(
   temps  = c(35, 36),     # only two temperatures
-  times  = c(1, 2),       # only two durations
+  times  = c(30, 60),     # only two durations
   reps   = 2, n = 8,
   CTmax  = 36, z = 4,
-  family = "binomial", seed = 7
+  family = "binomial", tref = 60, seed = 7
 )
 sparse_fit <- suppressWarnings(
   fit_tls(sparse, y = survived, n = total, time = duration, temp = temp,
@@ -233,9 +240,14 @@ ci_strict <- tryCatch(
   error = function(e) e
 )
 #> caught warning: NaNs produced
-#> caught warning: Inner re-optimisation did not converge at 1 grid point while profiling "CTmax".
-#> ℹ Those points are reported as "NA"; the interval is taken from the points that
-#>   did converge.
+#> caught warning: The profile deviance for "CTmax" is non-monotone (multiple local minima).
+#> ℹ The interval may not be a single connected region; inspect `plot(profile(fit,
+#>   "CTmax"))`.
+#> caught warning: NA/NaN replaced by maximum positive value
+#> caught warning: NA/NaN replaced by maximum positive value
+#> caught warning: NA/NaN replaced by maximum positive value
+#> caught warning: NA/NaN replaced by maximum positive value
+#> caught warning: NA/NaN replaced by maximum positive value
 #> caught warning: The profile likelihood for "CTmax" did not close on the lower and upper sides:
 #> "CTmax" is weakly identified.
 #> ℹ Returning "NA" on the open side rather than a fabricated bound.
@@ -245,7 +257,7 @@ ci_strict[, c("parameter", "conf.low", "conf.high", "estimate", "method",
 #> # A tibble: 1 × 6
 #>   parameter conf.low conf.high estimate method  conf.status
 #>   <chr>        <dbl>     <dbl>    <dbl> <chr>   <chr>      
-#> 1 CTmax           NA        NA     9.16 profile open_both
+#> 1 CTmax           NA        NA     36.0 profile open_both
 ```
 
 The Confidence Eye follows the same contract. With its default
@@ -269,44 +281,61 @@ available.](profile-likelihood_files/figure-html/non-closing-eye-1.png)
 ## Calibration: how well do the intervals cover?
 
 A confidence interval is only as good as its coverage. The
-repository-only coverage study simulates 200 datasets at a known
-`CTmax`/`z` under each family, fits every one by ML, builds 95% profile
-intervals, and records the empirical (frequentist) coverage. Its summary
-is shipped with the package:
+repository-only coverage study simulated 200 datasets at a known
+`CTmax`/`z` under each family and requested 95% intervals with
+`method = "profile"`. Its June 2026 summary is shipped with the package:
 
 ``` r
 
 cov_path <- system.file("extdata", "coverage_results.rds", package = "freqTLS")
 if (nzchar(cov_path)) {
   cov <- readRDS(cov_path)
+  coverage_table <- cov$coverage[, c(
+    "family", "n_converged", "CTmax_coverage", "z_coverage", "open_profiles"
+  )]
+  status_label <- if (identical(cov$meta$summary_schema, 2L)) {
+    "Open-profile fraction"
+  } else {
+    "Non-ok status fraction"
+  }
   knitr::kable(
-    cov$coverage, digits = 3,
-    caption = sprintf("Empirical coverage of 95%% profile CIs (nsim = %d; nominal 0.95).",
+    coverage_table, digits = 3,
+    col.names = c("Family", "Converged", "CTmax coverage", "z coverage",
+                  status_label),
+    caption = sprintf("Historical routed-interval coverage (nsim = %d; nominal 0.95).",
                       cov$meta$nsim)
   )
 }
 ```
 
-| family | n_converged | CTmax_coverage | CTmax_median_width | z_coverage | z_median_width | open_profiles |
-|:---|---:|---:|---:|---:|---:|---:|
-| binomial | 200 | 0.945 | 0.406 | 0.970 | 0.736 | 0.000 |
-| beta_binomial | 200 | 0.840 | 0.473 | 0.865 | 0.854 | 0.065 |
+| Family        | Converged | CTmax coverage | z coverage | Non-ok status fraction |
+|:--------------|----------:|---------------:|-----------:|-----------------------:|
+| binomial      |       200 |          0.945 |      0.970 |                  0.000 |
+| beta_binomial |       200 |          0.840 |      0.865 |                  0.065 |
 
-Empirical coverage of 95% profile CIs (nsim = 200; nominal 0.95).
-{.table}
+Historical routed-interval coverage (nsim = 200; nominal 0.95). {.table
+style="width:100%;"}
 
-For the **binomial** model the profile intervals are well calibrated —
-`CTmax` coverage sits at the nominal 0.95 and every profile closed. For
-the **beta-binomial** model the intervals **under-cover** (`CTmax` ≈
-0.84, `z` ≈ 0.87) at this sample size: estimating the extra
-overdispersion parameter makes the likelihood-ratio interval optimistic,
-and a small fraction of profiles do not close. The honest reading is to
-treat beta-binomial profile intervals as approximate and, when coverage
-matters, calibrate them with a parametric bootstrap or use `bayesTLS`.
-This is exactly the regime the ship stance below warns about. Repository
-maintainers can reproduce the study from a source checkout with the
-repository-only `data-raw/coverage-study.R` script; that script is not
-installed with the package.
+The cached summary reports `CTmax` and `z` coverage of 0.945 and 0.970
+for the binomial family, and 0.840 and 0.865 for the beta-binomial
+family. These are historical estimates for the requested profile route
+with its default fallback enabled. The cache does not store the realized
+interval method for each dataset, and its metadata does not pin a
+package-source SHA, so these values cannot be interpreted as pure
+profile-interval coverage or as calibration evidence for the current
+candidate. The result is a useful warning that interval behavior can
+vary by family and design, not a method-specific calibration claim.
+Reproduce and review any current coverage claim against a source-pinned
+run that records the returned method and status for each interval. In
+the June cache, `open_profiles` was computed as any
+`conf.status != "ok"`, so the displayed 0.065 is a non-ok status
+fraction that can include fallback intervals, not necessarily a fraction
+of profiles with open endpoints. The updated generator counts only the
+explicit `open_lower`, `open_upper`, and `open_both` statuses and marks
+that definition with summary schema 2. Repository maintainers can
+reproduce the study from a source checkout with the repository-only
+`data-raw/coverage-study.R` script; that script is not installed with
+the package.
 
 ## Ship stance
 

@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -94,12 +92,12 @@
 
     
     
-<p>This is the frequentist analogue of the Snow-gum PSII case in the <a href="https://daniel1noble.github.io/bayesTLS/" class="external-link"><code>bayesTLS</code>
-supplement</a>. The response is retained photosystem-II function, not
-mortality, so the experimental Beta family is used.</p>
+<p>We fit the Snow-gum PSII example from the <a href="https://daniel1noble.github.io/bayesTLS/" class="external-link"><code>bayesTLS</code>
+supplement</a> with freqTLS. The experimental Beta family models the
+proportion of photosystem-II function retained after heat exposure.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; freqTLS 0.1.0</span></span>
+<span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
 <span><span class="co">#&gt;   bioRxiv. doi:10.64898/2026.07.16.738378</span></span>
@@ -138,10 +136,9 @@ visible.</p>
 <code>CTmax</code>; <code>low</code>, <code>up</code>, and
 <code>k</code> are shared. The reference time is 60 minutes and the
 threshold is the relative midpoint.</p>
-<p>This shared-shape choice is an intentional freqTLS analogue, not a
-claim of formula identity: the pinned bayesTLS supplement also teaches
-recovery-by-temperature shape terms. Those additional Bayesian shape
-terms are not silently substituted here.</p>
+<p>This fit uses shared shape parameters across recovery conditions. The
+pinned bayesTLS supplement also illustrates models with
+recovery-by-temperature shape terms.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">leaf_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_4pl.html">fit_4pl</a></span><span class="op">(</span></span>
 <span>  <span class="va">leaf_std</span>,</span>
@@ -168,7 +165,7 @@ terms are not silently substituted here.</p>
 <span><span class="va">leaf_table</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 5</span></span></span>
 <span><span class="co">#&gt;   recovery quantity estimate lower upper</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Dark     CTmax       45.7  45.2  46.3 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Light    CTmax       44.1  43.6  44.6 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Dark     z            4.71  4.29  5.16</span></span>
@@ -185,11 +182,11 @@ interpretation.</p>
 <div class="section level2">
 <h2 id="licence-boundary">Licence boundary<a class="anchor" aria-label="anchor" href="#licence-boundary"></a>
 </h2>
-<p>Arnold et al. (2026; <a href="doi:10.64898/2026.04.09.717599" class="uri">doi:10.64898/2026.04.09.717599</a>) release the current
-source under CC BY-NC 4.0. Pieter A. Arnold, the data holder, authorised
-its use as this package’s separately licensed teaching dataset. Retain
-the source and licence notice when reusing it. See
-<code>inst/COPYRIGHTS</code> and the licence ledger.</p>
+<p>The packaged data come from the MIT-licensed Snow-gum component of
+bayesTLS 1.3.0. The authors archived the data and code for the study at
+<a href="doi:10.5281/zenodo.21403347" class="uri">doi:10.5281/zenodo.21403347</a>. Cite Arnold et al. (2026,
+<a href="doi:10.64898/2026.04.09.717599" class="uri">doi:10.64898/2026.04.09.717599</a>) and retain the notice in
+<code>inst/COPYRIGHTS</code> when reusing the data.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

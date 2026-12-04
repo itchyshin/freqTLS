@@ -1,12 +1,12 @@
-# Simulate survival-count data from the 4PL thermal-load-sensitivity model
+# Simulate survival-count data from a thermal-load-sensitivity model
 
 `simulate_tls()` draws survival counts from the locked data-generating
 process used throughout the freqTLS test suite and benchmarks. It builds
 a factorial grid of temperatures by durations by replicates, computes
-the true survival probability under the direct-`CTmax`/`z` 4PL (the same
-forward map as the TMB engine in `src/profile_tls.cpp`), and draws
-binomial or beta-binomial counts. The simulating truth is attached as
-`attr(, "truth")`.
+the true survival probability under the selected direct-`CTmax`/`z` mean
+curve (the same forward map as the TMB engine in `src/profile_tls.cpp`),
+and draws binomial or beta-binomial counts. The simulating truth is
+attached as `attr(, "truth")`.
 
 ## Usage
 
@@ -31,7 +31,8 @@ simulate_tls(
   n_re_groups = NULL,
   re_group_name = "colony",
   tref = 1,
-  seed = NULL
+  seed = NULL,
+  curve = "loglogistic"
 )
 ```
 
@@ -62,7 +63,8 @@ simulate_tls(
 - k:
 
   Steepness of the logistic on the `log10(duration)` scale (`k > 0`). A
-  scalar (shared) or, for a grouped simulation, one value per group.
+  scalar (shared) or, for a grouped simulation, one value per group. Its
+  scale is curve-specific when `curve` is not `"loglogistic"`.
 
 - CTmax:
 
@@ -137,12 +139,18 @@ simulate_tls(
 - tref:
 
   Reference time at which `CTmax` is defined, in minutes (default `1`,
-  one minute). Supply `tref = 60` to simulate the package's one-hour
-  fitting default.
+  one minute). To match the package's one-hour fitting default, supply
+  `tref = 60` together with minute-valued durations such as
+  `times = c(30, 60, 120, 240, 480)`.
 
 - seed:
 
   Optional integer seed for reproducibility.
+
+- curve:
+
+  Mean-survival curve: `"loglogistic"` (default), `"lognormal"`,
+  `"weibull1"`, or `"weibull2"`.
 
 ## Value
 

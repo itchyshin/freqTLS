@@ -58,10 +58,13 @@ confint(
 
 - fallback:
 
-  Logical; when `method = "profile"` (the default), fall back to the
-  parametric bootstrap for any parameter whose profile does not close,
-  and for all parameters when the fit's Hessian is not positive definite
-  (`pdHess = FALSE`). Default `TRUE`.
+  Logical; when `method = "profile"` (the default), use the parametric
+  bootstrap for fixed-effects fits when the profile does not close or
+  `pdHess = FALSE`. Random-effects fits use Wald intervals for fallback.
+  Both routes preserve `NA` limits and `conf.status = "invalid_center"`
+  when the profile refit fails to reproduce the likelihood at the fitted
+  estimate. General shape-regression coefficients are reported on the
+  link scale by Wald intervals. Default `TRUE`.
 
 - nboot:
 
@@ -110,21 +113,25 @@ row per target and columns `parameter`, `conf.low`, `conf.high`,
   (link) scale, back-transformed.
 
 - `method = "bootstrap"` returns prior-free parametric-bootstrap
-  percentile intervals: survival counts are regenerated at the observed
-  design from the fitted 4PL, the model is refitted `nboot` times, and
-  the interval is the percentile range of the replicate estimates. This
-  is a frequentist resampling interval, not a posterior or credible
-  interval. It returns a finite interval only when enough stable,
-  non-degenerate refits remain.
+  percentile intervals: responses are regenerated at the observed design
+  from the fitted mean and response family, the model is refitted
+  `nboot` times, and the interval is the percentile range of the
+  replicate estimates. This is a frequentist resampling interval, not a
+  posterior or credible interval. A finite interval requires at least 20
+  usable refits; otherwise limits are `NA` with
+  `conf.status = "bootstrap_unstable"`.
 
-When a profile does not close on one side, or the fitted Hessian is not
-positive definite (`pdHess = FALSE`),
-[`confint()`](https://rdrr.io/r/stats/confint.html) falls back to the
-parametric bootstrap for the affected parameters (with a message). The
-fallback can still return `NA` when too few valid refits remain. Set
-`fallback = FALSE` to keep the strict profile behaviour, which returns
-`NA` on the open side (never a fabricated bound) with a warning that the
-parameter is weakly identified (see
+When a fixed-effects profile does not close on one side, or the fitted
+Hessian is not positive definite (`pdHess = FALSE`),
+[`confint()`](https://rdrr.io/r/stats/confint.html) attempts a
+parametric bootstrap for the affected parameters (with a message). For
+random-effects fits, these conditions route profiled fixed effects to
+Wald intervals; variance components also use Wald intervals. The
+explicit `method = "bootstrap"` option performs random-effects-aware
+refits. Either fallback can still return `NA` when its interval is
+unavailable. Set `fallback = FALSE` to keep the strict profile
+behaviour, which returns `NA` on the open side (never a fabricated
+bound) with a warning that the parameter is weakly identified (see
 [`vignette("profile-likelihood")`](https://itchyshin.github.io/freqTLS/articles/profile-likelihood.md)).
 The upper asymptote `up` has its own coordinate `beta_up` under disjoint
 bounds but is not yet profiled, so it is reported with the delta-method
@@ -133,23 +140,26 @@ Wald interval under the profile/Wald methods, with a message.
 For a fit with a random intercept (`CTmax ~ <fixed> + (1 | group)`),
 `method = "profile"` profiles the fixed-effect coordinates by re-running
 the Laplace approximation at each grid point, which is slower than a
-fixed-effects profile. Variance components keep their log-scale Wald
-intervals under the profile method, and a non-closing random-effects
-profile falls back to Wald. `method = "bootstrap"` instead redraws every
-active random-intercept block and refits with the Laplace approximation,
+fixed-effects profile. General continuous shape coefficients are
+reported with their Wald intervals because they are not profile
+coordinates. Variance components keep their log-scale Wald intervals
+under the profile method, and a non-closing random-effects profile falls
+back to Wald. `method = "bootstrap"` instead redraws every active
+random-intercept block and refits with the Laplace approximation,
 returning percentile intervals when enough stable refits remain.
 
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 confint(fit, "CTmax", method = "profile")
 #> # A tibble: 1 × 8
 #>   parameter conf.low conf.high estimate level method  scale    conf.status
 #>   <chr>        <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr>    <chr>      
-#> 1 CTmax         28.2      29.4     28.8  0.95 profile identity ok         
+#> 1 CTmax         35.7      36.1     35.9  0.95 profile identity ok         
 confint(fit, "z", method = "profile")
 #> # A tibble: 1 × 8
 #>   parameter conf.low conf.high estimate level method  scale conf.status

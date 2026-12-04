@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -95,21 +93,21 @@
     
     
 <p>This vignette is the mathematical reference for <code>freqTLS</code>:
-the four-parameter logistic (4PL) thermal death-time curve, the direct
+its thermal-survival mean curves, the direct
 <code>CTmax</code>/<code>z</code> parameterisation, the disjoint-bounds
 asymptote transform, the relative-versus-absolute survival threshold,
 and the algebraic bridge to <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>.
 The thermal-load-sensitivity framework was introduced by Daniel W. A.
-Noble, Pieter A. Arnold, and Patrice Pottier in <code>bayesTLS</code>.
-The package’s implementation contract is tested against these equations;
-this vignette mirrors it and checks the bridge identities numerically
-(no Stan required). If you already understand the matched-configuration
-bridge to bayesTLS, you can skip straight to the worked examples in
-<code><a href="../articles/freqTLS.html">vignette("freqTLS")</a></code> and
+Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
+<code>bayesTLS</code>. The package’s implementation contract is tested
+against these equations; this vignette mirrors it and checks the bridge
+identities numerically (no Stan required). If you already understand the
+matched-configuration bridge to bayesTLS, you can skip straight to the
+worked examples in <code><a href="../articles/freqTLS.html">vignette("freqTLS")</a></code> and
 <code><a href="../articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code>.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; freqTLS 0.1.0</span></span>
+<span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
 <span><span class="co">#&gt;   bioRxiv. doi:10.64898/2026.07.16.738378</span></span>
@@ -117,11 +115,10 @@ bridge to bayesTLS, you can skip straight to the worked examples in
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Tutorial &amp; online vignette: https://itchyshin.github.io/freqTLS/</span></span></code></pre></div>
 <div class="section level2">
-<h2 id="the-4pl-thermal-death-time-curve">The 4PL thermal death-time curve<a class="anchor" aria-label="anchor" href="#the-4pl-thermal-death-time-curve"></a>
+<h2 id="the-default-log-logistic-thermal-death-time-curve">The default log-logistic thermal death-time curve<a class="anchor" aria-label="anchor" href="#the-default-log-logistic-thermal-death-time-curve"></a>
 </h2>
-<p>Let <span class="math inline">d</span> be the exposure duration and
-<span class="math inline">\log d = \log_{10} d</span>. Survival
-probability follows the descending four-parameter logistic</p>
+<p>Let <span class="math inline">d</span> be exposure duration and <span class="math inline">\log d = \log_{10} d</span>. By default, survival
+follows the descending four-parameter log-logistic curve</p>
 <p><span class="math display">
 p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 +
 \exp\!\big(k\,(\log_{10} d - \mathrm{mid})\big)},
@@ -142,6 +139,79 @@ internal coordinate is the natural logarithm <span class="math inline">\ln k</sp
 <span class="math inline">\log_{10} d</span> axis.</li>
 </ul>
 <p>Survival is high at short durations and falls toward <span class="math inline">\mathrm{low}</span> at long durations.</p>
+</div>
+<div class="section level2">
+<h2 id="optional-mean-curves">Optional mean curves<a class="anchor" aria-label="anchor" href="#optional-mean-curves"></a>
+</h2>
+<p><code><a href="../reference/fit_tls.html">fit_tls()</a></code> also fits a log-normal curve and two
+midpoint-centred Weibull curves. They use the same midpoint and
+asymptotes, but their normalized shapes and steepness scales differ. Let
+<span class="math inline">\eta = k(\log_{10} d - \mathrm{mid})</span>
+and <span class="math inline">q = (p - \mathrm{low})/(\mathrm{up} -
+\mathrm{low})</span>. The curve-specific maps are:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Curve</th>
+<th align="left">Normalized survival <span class="math inline">q(\eta)</span>
+</th>
+<th align="left">Inverse <span class="math inline">\eta(q)</span>
+</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Log-logistic (default)</td>
+<td align="left"><span class="math inline">\operatorname{logit}^{-1}(-\eta)</span></td>
+<td align="left"><span class="math inline">-\operatorname{logit}(q)</span></td>
+</tr>
+<tr class="even">
+<td align="left">Log-normal</td>
+<td align="left"><span class="math inline">\Phi(-\eta)</span></td>
+<td align="left"><span class="math inline">-\Phi^{-1}(q)</span></td>
+</tr>
+<tr class="odd">
+<td align="left">Weibull type 1</td>
+<td align="left"><span class="math inline">\exp\{-\log(2)\exp(\eta)\}</span></td>
+<td align="left"><span class="math inline">\log\{-\log(q)/\log(2)\}</span></td>
+</tr>
+<tr class="even">
+<td align="left">Weibull type 2</td>
+<td align="left"><span class="math inline">1-\exp\{-\log(2)\exp(-\eta)\}</span></td>
+<td align="left"><span class="math inline">-\log\{-\log(1-q)/\log(2)\}</span></td>
+</tr>
+</tbody>
+</table>
+<p>Every curve reaches halfway between <code>low</code> and
+<code>up</code> at <span class="math inline">\eta = 0</span>. Therefore
+<code>CTmax</code> still identifies the temperature where the relative
+midpoint occurs at <code>tref</code>, and <code>z</code> still controls
+how that midpoint moves with temperature. <code>k</code> depends on the
+selected curve, so compare its numerical value across families only
+after converting to a common slope definition.</p>
+<p>Use <code><a href="../reference/fit_lognormal.html">fit_lognormal()</a></code>, <code>fit_weibull(type = 1)</code>,
+or <code>fit_weibull(type = 2)</code> to select an alternative. These
+wrappers set <code>curve</code> to <code>"lognormal"</code>,
+<code>"weibull1"</code>, and <code>"weibull2"</code>, respectively;
+<code><a href="../reference/fit_tls.html">fit_tls()</a></code> accepts those same values when all other fitting
+arguments are held constant. Only the log-logistic default is matched to
+the bayesTLS benchmark. For example, simulate from and fit the
+log-normal model with:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">d_ln</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
+<span>  family <span class="op">=</span> <span class="st">"binomial"</span>, curve <span class="op">=</span> <span class="st">"lognormal"</span>, temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">32</span>, <span class="fl">40</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">15</span>, <span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">4</span>, n <span class="op">=</span> <span class="fl">80</span>,</span>
+<span>  CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">2</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">fit_ln</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_lognormal.html">fit_lognormal</a></span><span class="op">(</span></span>
+<span>  <span class="va">d_ln</span>, y <span class="op">=</span> <span class="va">survived</span>, n <span class="op">=</span> <span class="va">total</span>, time <span class="op">=</span> <span class="va">duration</span>, temp <span class="op">=</span> <span class="va">temp</span>,</span>
+<span>  family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">fit_ln</span><span class="op">$</span><span class="va">curve</span></span>
+<span><span class="co">#&gt; [1] "lognormal"</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-direct-ctmaxz-parameterisation">The direct <code>CTmax</code>/<code>z</code> parameterisation<a class="anchor" aria-label="anchor" href="#the-direct-ctmaxz-parameterisation"></a>
@@ -170,20 +240,23 @@ exposure duration.</li>
 <p>Because <code>CTmax</code> and <code>z</code> are model parameters
 (not derived afterwards), each can be profiled directly. We can check
 the two properties on a fitted model:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
+<span>  family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>  times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">1</span></span>
+<span><span class="op">)</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">survived</span>, n <span class="op">=</span> <span class="va">total</span>, time <span class="op">=</span> <span class="va">duration</span>, temp <span class="op">=</span> <span class="va">temp</span>,</span>
 <span>               family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
 <span><span class="va">ct</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get_ctmax.html">get_ctmax</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">$</span><span class="va">estimate</span></span>
 <span><span class="va">zz</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/get_z.html">get_z</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">$</span><span class="va">estimate</span></span>
 <span></span>
 <span><span class="co"># (1) midpoint at temp = CTmax equals log10(tref) = log10(60)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="va">ct</span>, duration <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"midpoint"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="va">ct</span>, duration <span class="op">=</span> <span class="fl">60</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"midpoint"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 1.778151</span></span>
 <span></span>
 <span><span class="co"># (2) midpoint slope in temperature is -1/z</span></span>
-<span><span class="va">mids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ct</span>, <span class="va">ct</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span>, duration <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"midpoint"</span><span class="op">)</span></span>
+<span><span class="va">mids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ct</span>, <span class="va">ct</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span>, duration <span class="op">=</span> <span class="fl">60</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"midpoint"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>slope <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="va">mids</span><span class="op">)</span>, minus_one_over_z <span class="op">=</span> <span class="op">-</span><span class="fl">1</span> <span class="op">/</span> <span class="va">zz</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            slope minus_one_over_z </span></span>
 <span><span class="co">#&gt;       -0.2501231       -0.2501231</span></span></code></pre></div>
@@ -274,9 +347,9 @@ a fixed survival probability on the response scale:</p>
 <strong>Relative</strong> (the <code>freqTLS</code> default): the
 target is interpreted relative to the fitted asymptotes, so relative
 fraction <span class="math inline">0.5</span> means halfway between
-<code>low</code> and <code>up</code> — which is exactly the 4PL midpoint
-<span class="math inline">\mathrm{mid}</span>. This is the configuration
-that matches the <code>bayesTLS</code>
+<code>low</code> and <code>up</code> — which is exactly the mean-curve
+midpoint <span class="math inline">\mathrm{mid}</span>. This is the
+configuration that matches the <code>bayesTLS</code>
 <code>target_surv = "relative"</code> setting and is what the benchmark
 uses (see <code><a href="../articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code>).</li>
 <li>
@@ -284,25 +357,26 @@ uses (see <code><a href="../articles/comparing-to-bayesTLS.html">vignette("compa
 probability, requiring <span class="math inline">p</span> to lie
 strictly between <code>low</code> and <code>up</code>.</li>
 </ul>
-<p><code><a href="../reference/derive_lt.html">derive_lt()</a></code> solves the 4PL for the duration at which
-survival reaches its numeric absolute probability <code>p</code>, which
-must lie strictly between <code>low</code> and <code>up</code>. At the
-relative midpoint, use <code>p = (low + up) / 2</code>;
-<code><a href="../reference/plot_tdt_curve.html">plot_tdt_curve()</a></code> uses that midpoint by default and can plot
-another valid absolute <code>p</code>. On the <span class="math inline">\log_{10} d</span> axis the relative-threshold
-crossing is the line <span class="math inline">\log_{10} d =
-\mathrm{mid}(T) = \log_{10}(t_\mathrm{ref}) - (T -
-\mathrm{CTmax})/z</span>, whose slope is <span class="math inline">-1/z</span> — the classic log-linear thermal
-death-time line.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Absolute 50% survival at three temperatures, in hours</span></span>
+<p><code><a href="../reference/derive_lt.html">derive_lt()</a></code> solves the selected mean curve for the
+duration at which survival reaches its numeric absolute probability
+<code>p</code>, which must lie strictly between <code>low</code> and
+<code>up</code>. At the relative midpoint, use
+<code>p = (low + up) / 2</code>; <code><a href="../reference/plot_tdt_curve.html">plot_tdt_curve()</a></code> uses that
+midpoint by default and can plot another valid absolute <code>p</code>.
+On the <span class="math inline">\log_{10} d</span> axis the
+relative-threshold crossing is the line <span class="math inline">\log_{10} d = \mathrm{mid}(T) =
+\log_{10}(t_\mathrm{ref}) - (T - \mathrm{CTmax})/z</span>, whose slope
+is <span class="math inline">-1/z</span> — the classic log-linear
+thermal death-time line.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Absolute 50% survival at three temperatures, in minutes</span></span>
 <span><span class="fu"><a href="../reference/derive_lt.html">derive_lt</a></span><span class="op">(</span><span class="va">fit</span>, p <span class="op">=</span> <span class="fl">0.5</span>, temp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">35</span>, <span class="fl">36</span>, <span class="fl">37</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 1.6998017 0.9555978 0.5372199</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 101.98811  57.33587  32.23319</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-bridge-to-bayestls">The bridge to bayesTLS<a class="anchor" aria-label="anchor" href="#the-bridge-to-bayestls"></a>
 </h2>
-<p>For the matched constant-shape midpoint configuration
+<p>For the matched constant-shape log-logistic configuration
 (<code>temp_effects = "mid"</code>), <code>bayesTLS</code> parameterises
 the midpoint as a line in temperature,</p>
 <p><span class="math display">
@@ -332,32 +406,37 @@ z = -\frac{1}{\beta_1}, \qquad
 <p>These are the midpoint-line identities used by <code>bayesTLS</code>.
 The reparameterisation shares <code>(low, up, k)</code> and is smooth
 and invertible while <code>z</code> is finite. Therefore a matched
-constant-shape, relative-threshold likelihood has the same fitted curve
-under either coordinate system. Current <code>bayesTLS</code> also
-offers direct CTmax/z parameterisation and an absolute-threshold option;
-numerical comparisons must still match data, formulas, bounds,
-threshold, and random-effect structure. freqTLS’s distinct contribution
-is maximum-likelihood fitting with direct profile-likelihood
-targets.</p>
+log-logistic, constant-shape, relative-threshold likelihood has the same
+fitted curve under either coordinate system. Current
+<code>bayesTLS</code> also offers direct CTmax/z parameterisation and an
+absolute-threshold option; numerical comparisons must still match data,
+formulas, bounds, threshold, and random-effect structure. freqTLS’s
+distinct contribution is maximum-likelihood fitting with direct
+profile-likelihood targets.</p>
 <p>We can verify the bridge numerically without <code>bayesTLS</code>.
 Fit the midpoint line directly from the model’s own predicted midpoints
 (linear in <span class="math inline">T</span>), then recover
 <code>CTmax</code> and <code>z</code> from the slope and intercept:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Tbar</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">35</span>, <span class="fl">37</span><span class="op">)</span><span class="op">)</span>               <span class="co"># any centring temperature works</span></span>
-<span><span class="va">mids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">35</span>, <span class="fl">37</span><span class="op">)</span>, duration <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"midpoint"</span><span class="op">)</span></span>
+<span><span class="va">mids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">35</span>, <span class="fl">37</span><span class="op">)</span>, duration <span class="op">=</span> <span class="fl">60</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"midpoint"</span><span class="op">)</span></span>
 <span><span class="va">beta1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="va">mids</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span>               <span class="co"># slope in T  (= -1/z)</span></span>
 <span><span class="va">beta0</span> <span class="op">&lt;-</span> <span class="va">mids</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">-</span> <span class="va">beta1</span> <span class="op">*</span> <span class="op">(</span><span class="fl">35</span> <span class="op">-</span> <span class="va">Tbar</span><span class="op">)</span> <span class="co"># intercept at T = Tbar</span></span>
 <span></span>
 <span><span class="va">z_recovered</span>     <span class="op">&lt;-</span> <span class="op">-</span><span class="fl">1</span> <span class="op">/</span> <span class="va">beta1</span></span>
-<span><span class="va">ctmax_recovered</span> <span class="op">&lt;-</span> <span class="va">Tbar</span> <span class="op">+</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span> <span class="op">-</span> <span class="va">beta0</span><span class="op">)</span> <span class="op">/</span> <span class="va">beta1</span></span>
+<span><span class="va">ctmax_recovered</span> <span class="op">&lt;-</span> <span class="va">Tbar</span> <span class="op">+</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">tref</span><span class="op">)</span> <span class="op">-</span> <span class="va">beta0</span><span class="op">)</span> <span class="op">/</span> <span class="va">beta1</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/Logic.html" class="external-link">isTRUE</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">ctmax_recovered</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">ct</span><span class="op">)</span>, tolerance <span class="op">=</span> <span class="fl">1e-10</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/Logic.html" class="external-link">isTRUE</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">z_recovered</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">zz</span><span class="op">)</span>, tolerance <span class="op">=</span> <span class="fl">1e-10</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
 <span>  fitted    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>CTmax <span class="op">=</span> <span class="va">ct</span>, z <span class="op">=</span> <span class="va">zz</span><span class="op">)</span>,</span>
 <span>  recovered <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>CTmax <span class="op">=</span> <span class="va">ctmax_recovered</span>, z <span class="op">=</span> <span class="va">z_recovered</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;              CTmax        z</span></span>
-<span><span class="co">#&gt; fitted    28.81676 3.998031</span></span>
+<span><span class="co">#&gt; fitted    35.92586 3.998031</span></span>
 <span><span class="co">#&gt; recovered 35.92586 3.998031</span></span></code></pre></div>
 <p>The recovered <code>CTmax</code> and <code>z</code> match the fitted
 values to numerical precision, confirming that the direct

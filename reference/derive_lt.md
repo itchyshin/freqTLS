@@ -1,10 +1,11 @@
 # Derive the lethal / survival-threshold duration at a temperature
 
-`derive_lt()` solves the fitted 4PL for the duration at which survival
-crosses a target probability `p` at a given temperature (an "LT" /
-lethal- time-style quantity, e.g. `p = 0.5` gives the absolute 50%
-survival time). To obtain the curve's relative midpoint, use
-`p = (low + up) / 2`; that crossing has `log10(duration) = mid` exactly.
+`derive_lt()` solves the fitted four-parameter curve for the duration at
+which survival crosses a target probability `p` at each requested
+temperature (an "LT" / lethal- time-style quantity, e.g. `p = 0.5` gives
+the absolute 50% survival time). To obtain the curve's relative
+midpoint, use `p = (low + up) / 2`; that crossing has
+`log10(duration) = mid` exactly.
 
 ## Usage
 
@@ -17,15 +18,20 @@ derive_lt(object, p = 0.5, temp, group = NULL)
 - object:
 
   A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  or a
+  [`freq_tls`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+  workflow fit.
 
 - p:
 
-  Absolute target survival probability in `(low, up)` (default `0.5`).
+  Absolute target survival probability in `(low, up)` (default `0.5`);
+  either one value or one value per temperature.
 
 - temp:
 
-  Numeric temperature(s) at which to solve.
+  Numeric temperature(s) at which to solve. If `p` is a vector, it must
+  have the same length as `temp`.
 
 - group:
 
@@ -34,19 +40,24 @@ derive_lt(object, p = 0.5, temp, group = NULL)
 
 ## Value
 
-A numeric vector of durations (same length as `temp`) on the data's
-native time unit.
+A numeric vector of durations (same length as `temp`) in the fitted
+duration unit;
+[`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)
+fits use minutes.
 
 ## Details
 
-Survival follows
-`p = low + (up - low) * plogis(-k (log10(duration) - mid))`, so the
-duration at which survival equals a target `p` solves
-\$\$\log\_{10}(duration) = mid - \mathrm{qlogis}\\\left(\frac{p -
-low}{up - low}\right) / k.\$\$ The target must lie strictly between
-`low` and `up` for a finite crossing; otherwise the survival curve never
-reaches `p` and `derive_lt()` aborts with an explanatory message
-(confidence-language, never silent). For a random-effects fit this is a
+The selected curve maps the normalized fraction `(p - low) / (up - low)`
+back to `eta = k * (log10(duration) - mid)`. The log-logistic,
+log-normal, and both Weibull curves use their own inverse map; all
+return `log10(duration)` relative to the common midpoint. The target
+must lie strictly between `low` and `up` for a finite crossing;
+otherwise the survival curve never reaches `p` and `derive_lt()` aborts
+with an explanatory message (confidence-language, never silent). A
+vector of `p` values may be supplied, one for each temperature.
+Temperature- varying shape formulas and a
+[`freq_tls`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+workflow fit are supported. For a random-effects fit this is a
 population-level derived quantity; it does not add a group BLUP (best
 linear unbiased predictor; see
 [`ranef()`](https://itchyshin.github.io/freqTLS/reference/ranef.md)).
@@ -54,10 +65,11 @@ linear unbiased predictor; see
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 # Absolute 50% survival duration at 36 C:
 derive_lt(fit, p = 0.5, temp = 36)
-#> [1] 0.9555978
+#> [1] 57.33587
 ```

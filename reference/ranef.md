@@ -41,6 +41,7 @@ row per group level (per RE term): `group`, `term` (`"CTmax"`,
 
 ``` r
 d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                  times = c(30, 60, 120, 240, 480), tref = 60,
                   re_sd = 1.5, n_re_groups = 12, seed = 42)
 fit <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),

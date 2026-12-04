@@ -1,9 +1,13 @@
 # Standardise a raw survival / proportion dataset for the TDT function library
 
-Rewrites user column names into a single project-standard schema and
-attaches metadata used by every downstream fitting and prediction
-helper. This is the single entry point for raw data — everything else in
-the library assumes the output of this function.
+Rewrites user column names into the common data schema used by
+[`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+and the TDT compatibility helpers. Direct
+[`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+column and
+[`tls_bf()`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)
+formula fits can use a data frame without this conversion; supply
+durations in minutes for those interfaces.
 
 ## Usage
 
@@ -20,8 +24,10 @@ standardize_data(
   proportion = NULL,
   proportion_eps = 0.001,
   random_effects = NULL,
-  duration_unit = "minutes",
-  temp_mean = NULL
+  duration_unit = NULL,
+  temp_mean = NULL,
+  left_censored = NULL,
+  censor_limit = NULL
 )
 ```
 
@@ -37,8 +43,8 @@ standardize_data(
 
 - duration:
 
-  Column name of the exposure duration. The unit is whatever is in the
-  source data; record it via `duration_unit`.
+  Column name of the exposure duration. Supply its source unit with
+  `duration_unit`; `standardize_data()` converts the values to minutes.
 
 - n_total:
 
@@ -62,9 +68,8 @@ standardize_data(
 
 - mortality:
 
-  Column name for mortality proportions in `[0, 1]`. Converted by
-  reconstructing `n_dead = round(mortality * n_total)` then setting
-  `n_surv = n_total - n_dead`.
+  Column name for mortality proportions in `[0, 1]`. Converted to
+  `n_surv = round((1 - mortality) * n_total)`.
 
 - proportion:
 
@@ -74,23 +79,30 @@ standardize_data(
 
 - proportion_eps:
 
-  Boundary clamp applied to `proportion` so values sit strictly inside
-  `(0, 1)` (the Beta density is undefined at exactly 0 or 1). Default
-  `0.001`.
+  Boundary clamp applied to exact `proportion` values so they sit
+  strictly inside `(0, 1)` (the Beta density is undefined at exactly 0
+  or 1). With censoring columns, exact interior values and flagged
+  placeholders are preserved, and an upper-boundary clamp must remain at
+  or above its detection limit. Must be one finite value in `(0, 0.5)`.
+  Default `0.001`.
 
 - random_effects:
 
   Optional character vector of grouping variables for random effects,
   e.g. `c("Date", "Tank")`. These columns are converted to factors and
-  stored in metadata for the fitter to read.
+  recorded in the standardization metadata; this argument does not add
+  model effects. Specify supported random intercepts in the `ctmax`,
+  `z`, `low`, or `k` formula passed to
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
+  Group names cannot collide with columns created by standardization.
 
 - duration_unit:
 
   Unit of the input `duration` column. A recognised value (`"seconds"`,
   `"minutes"`, `"hours"`, or `"days"`, with common abbreviations) is
   required. Durations are converted to minutes, so `tref` / `t_ref` is
-  always in minutes and the one-hour default is `60`. Default
-  `"minutes"`.
+  always in minutes and the one-hour default is `60`. This argument is
+  required.
 
 - temp_mean:
 
@@ -98,14 +110,28 @@ standardize_data(
   `mean(temp)`. Supply a fixed value to align multiple datasets to a
   common centre.
 
+- left_censored:
+
+  Optional column name containing non-missing logical indicators for
+  measurements known only to lie below a detection limit. Must be paired
+  with `censor_limit`; zero values are not inferred to be censored. An
+  exact response below its declared limit is an error before boundary
+  clamping; an exact value equal to its limit is allowed.
+
+- censor_limit:
+
+  Optional numeric column name with one lower detection limit per
+  observation. Values must be finite and strictly inside `(0, 1)`.
+
 ## Value
 
 A tibble with the standardised columns plus a `"tdt_meta"` attribute
 storing `temp_mean`, `duration_unit` (always `"minutes"`),
 `input_duration_unit`, `random_effects`, `response_type` (`"count"` or
 `"proportion"`), `response_var` (the response column name for a
-proportion fit, else `NULL`), and `proportion_eps` (the clamp used for a
-proportion fit, else `NULL`).
+proportion fit, else `NULL`), `proportion_eps` (the clamp used for a
+proportion fit, else `NULL`), and `has_left_censoring` (whether
+censoring columns were explicitly requested for a proportion response).
 
 ## Details
 
@@ -119,11 +145,15 @@ Two response types are supported:
 
 - **Continuous proportion** (Beta), e.g. a chlorophyll-fluorescence
   \\F_v/F_m\\ ratio with no denominator: supply `proportion` and omit
-  the count arguments. The value is stored in `survival` (clamped into
-  the open interval `(proportion_eps, 1 - proportion_eps)` so the Beta
-  likelihood is finite). A warning reports the affected count and
-  epsilon whenever values are changed; no `n_total`/`n_surv` columns are
-  created. `response_type` is recorded as `"proportion"`.
+  the count arguments. The value is stored in `survival`; without
+  censoring, values are clamped into
+  `(proportion_eps, 1 - proportion_eps)`. For explicit left-censored
+  measurements, provide both censoring columns below. Their placeholders
+  and exact interior proportions are retained; exact boundary values are
+  clamped only when this keeps them above their detection limit. A
+  warning reports affected rows whenever values are changed; no
+  `n_total`/`n_surv` columns are created. `response_type` is recorded as
+  `"proportion"`.
 
 If the dataset spans multiple categories (life stages, species,
 populations, etc.), retain the grouping column. Use

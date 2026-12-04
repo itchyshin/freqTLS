@@ -1,7 +1,7 @@
 # Predict the fitted survival surface with bootstrap confidence bands
 
 The frequentist analogue of `bayesTLS::predict_survival_curves()`.
-Evaluates the fitted 4PL survival probability over a
+Evaluates the fitted thermal-survival probability over a
 temperature-by-duration grid and adds parametric-bootstrap confidence
 bands. For random-effects fits the curves are population-level: random
 intercepts are integrated during bootstrap refits, but no fitted group
@@ -37,8 +37,10 @@ predict_survival_curves(
 
 - durations:
 
-  Exposure durations (default: 100 points log-spaced over the observed
-  range, in the data's duration unit).
+  Exposure durations in minutes (default: 100 points log-spaced over the
+  observed range).
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+  standardizes duration to minutes, including data supplied in hours.
 
 - nboot:
 
@@ -76,22 +78,23 @@ and `$meta`.
 
 ``` r
 # \donttest{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(30, 60, 120, 240, 480), tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 curves <- predict_survival_curves(
-  fit, temps = c(34, 36), durations = c(1, 4), nboot = 10, seed = 1
+  fit, temps = c(34, 36), durations = c(60, 240), nboot = 10, seed = 1
 )
 curves$summary
 #> # A tibble: 4 × 5
 #>    temp duration survival_lower survival_median survival_upper
 #>   <dbl>    <dbl>          <dbl>           <dbl>          <dbl>
-#> 1    34        1         0.868           0.888          0.919 
-#> 2    36        1         0.433           0.470          0.518 
-#> 3    34        4         0.331           0.363          0.399 
-#> 4    36        4         0.0452          0.0641         0.0773
+#> 1    34       60         0.868           0.888          0.919 
+#> 2    36       60         0.433           0.470          0.518 
+#> 3    34      240         0.331           0.363          0.399 
+#> 4    36      240         0.0452          0.0641         0.0773
 # }
 ```

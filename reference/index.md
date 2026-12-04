@@ -2,9 +2,9 @@
 
 ## Fit and extract (shared-name workflow analogues)
 
-The primary frequentist workflow: standardise the same data, fit the 4PL
-by maximum likelihood, and extract analogous thermal-death-time
-quantities.
+The primary frequentist workflow: standardise the same data, fit the
+default 4PL or an optional midpoint-centred curve by maximum likelihood,
+and extract thermal-death-time quantities.
 
 - [`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)
   : Standardise a raw survival / proportion dataset for the TDT function
@@ -23,6 +23,9 @@ quantities.
   [`tls_tcrit()`](https://itchyshin.github.io/freqTLS/reference/tls.md)
   : Thermal-load-sensitivity quantities (z, CTmax) with confidence
   intervals
+
+- [`get_tls_est()`](https://itchyshin.github.io/freqTLS/reference/get_tls_est.md)
+  : Extract TLS summaries or bootstrap replicates
 
 - [`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
   : Extract z, CTmax and (optionally) T_crit with bootstrap confidence
@@ -67,8 +70,12 @@ The per-temperature GLM + OLS estimator, for benchmarking.
 The TMB engine behind freqTLS; use it directly for full formula control.
 
 - [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
-  : Fit a single-stage 4PL thermal-load-sensitivity model by maximum
+  : Fit a single-stage thermal-load-sensitivity model by maximum
   likelihood
+- [`fit_lognormal()`](https://itchyshin.github.io/freqTLS/reference/fit_lognormal.md)
+  : Fit a four-parameter log-normal thermal-survival curve
+- [`fit_weibull()`](https://itchyshin.github.io/freqTLS/reference/fit_weibull.md)
+  : Fit a four-parameter Weibull thermal-survival curve
 - [`tls_bf()`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)
   : Build a freqTLS formula object (brms/drmTMB-style)
 - [`print(`*`<profile_tls>`*`)`](https://itchyshin.github.io/freqTLS/reference/profile_tls-methods.md)
@@ -149,8 +156,7 @@ survival surface, and the Confidence Eye.
 Generate data from the locked data-generating process.
 
 - [`simulate_tls()`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)
-  : Simulate survival-count data from the 4PL thermal-load-sensitivity
-  model
+  : Simulate survival-count data from a thermal-load-sensitivity model
 
 ## Utilities
 

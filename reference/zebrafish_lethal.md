@@ -3,9 +3,11 @@
 Lethal-TDT trials for zebrafish (*Danio rerio*) at three life stages.
 Built from the raw daily survival sheet by summing the per-day
 morning/afternoon mortality counts into one death count per trial and
-dropping excluded rows. One row per assay trial. This unpublished
-life-stage object is retained only for compatibility benchmarking; the
-active zebrafish example is the oxygen-gradient `zebrafish_o2` dataset.
+dropping excluded rows. One row per assay trial. This legacy life-stage
+object is retained only for compatibility benchmarking; it is excluded
+from current teaching examples and discovery surfaces. Its source was
+included in the public freqTLS 0.1.0 package archive. The active
+zebrafish example is the oxygen-gradient `zebrafish_o2` dataset.
 
 ## Usage
 

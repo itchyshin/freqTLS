@@ -200,10 +200,11 @@ coma_fit <- fit_4pl(
 ```
 
 All displayed ML fits converged with a positive-definite Hessian and
-passed the package’s raw-gradient gate. The interval method for the
-direct-coordinate rows below is Wald; the all-age aphid cell values and
-mortality absolute-LT50 values are point predictions and are labelled
-accordingly. The organism-specific articles show the
+passed the package’s raw-gradient gate. The direct-coordinate rows use
+Wald intervals. The all-age aphid cells report point predictions. For
+mortality, the comparison also attempts bootstrap intervals for the
+absolute 50% survival temperature at 240 minutes and reports how many
+bootstrap estimates were usable. The organism-specific articles show the
 shape-identification warnings: temperature-varying `low`, `up`, or `k`
 can be weakly identified, so readers should inspect
 [`check_tls()`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)
@@ -230,7 +231,7 @@ freq_diagnostics <- do.call(rbind, lapply(names(fit_list), function(case_id) {
     interval_method = if (case_id == "aphid_all_age") {
       "ML point prediction"
     } else if (case_id == "drosophila_mortality") {
-      "Wald direct coordinates; absolute LT50 point only"
+      "Wald direct coordinates; attempted bootstrap for absolute CTmax"
     } else {
       "Wald 95% confidence interval"
     }
@@ -240,18 +241,18 @@ rownames(freq_diagnostics) <- NULL
 freq_diagnostics
 #>                case_id converged pd_hessian max_abs_gradient gradient_pass
 #> 1     zebrafish_oxygen      TRUE       TRUE     1.948692e-04          TRUE
-#> 2           aphid_age6      TRUE       TRUE     4.045743e-07          TRUE
-#> 3        aphid_all_age      TRUE       TRUE     6.559416e-06          TRUE
-#> 4         snowgum_psii      TRUE       TRUE     2.898513e-04          TRUE
-#> 5 drosophila_mortality      TRUE       TRUE     7.317611e-05          TRUE
-#> 6     drosophila_awake      TRUE       TRUE     1.166787e-05          TRUE
-#>                                     interval_method
-#> 1                      Wald 95% confidence interval
-#> 2                      Wald 95% confidence interval
-#> 3                               ML point prediction
-#> 4                      Wald 95% confidence interval
-#> 5 Wald direct coordinates; absolute LT50 point only
-#> 6                      Wald 95% confidence interval
+#> 2           aphid_age6      TRUE       TRUE     1.787154e-09          TRUE
+#> 3        aphid_all_age      TRUE       TRUE     8.052170e-06          TRUE
+#> 4         snowgum_psii      TRUE       TRUE     2.898515e-04          TRUE
+#> 5 drosophila_mortality      TRUE       TRUE     6.870346e-05          TRUE
+#> 6     drosophila_awake      TRUE       TRUE     1.241524e-05          TRUE
+#>                                                   interval_method
+#> 1                                    Wald 95% confidence interval
+#> 2                                    Wald 95% confidence interval
+#> 3                                             ML point prediction
+#> 4                                    Wald 95% confidence interval
+#> 5 Wald direct coordinates; attempted bootstrap for absolute CTmax
+#> 6                                    Wald 95% confidence interval
 ```
 
 ## Actual paired differences
@@ -412,8 +413,8 @@ aggregate(
   FUN = max
 )
 #>   parameter abs(difference_freq_minus_bayes)
-#> 1     CTmax                        0.0272589
-#> 2         z                        0.0224685
+#> 1     CTmax                       0.02725888
+#> 2         z                       0.02246847
 ```
 
 Snow-gum is a paired refit of the locked shared-shape analogue. It is
@@ -423,63 +424,79 @@ shape model displayed in the pinned supplement.
 ### Drosophila mortality: match the reported estimand
 
 The pinned mortality summary uses the absolute 50% threshold. freqTLS
-fits the relative direct-coordinate backbone, then can derive the same
-absolute 240-minute LT50 by solving the fitted survival curve. This
-article compares that shared point estimand; it does not relabel
-relative `CTmax` or `z` as absolute quantities.
+fits the relative direct-coordinate backbone, then derives the absolute
+240-minute LT50 and bootstrap confidence interval with
+[`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md).
+`CTmax` is the critical thermal maximum at the reference time `tref`;
+`z` is thermal sensitivity, in degrees per tenfold change in duration.
+The framework originated in bayesTLS (Noble, Arnold, Nakagawa and
+Pottier). An absolute survival threshold changes the derived `CTmax`;
+the model’s direct `z` remains the relative-midpoint coordinate.
 
 ``` r
 
-mort_lt50 <- data.frame(
-  group = mort_fit$fit$group_levels,
-  freq_estimate = vapply(mort_fit$fit$group_levels, function(sex_level) {
-    temp_grid <- seq(min(mort$temp), max(mort$temp), length.out = 1001)
-    grid_difference <- predict(
-      mort_fit,
-      data.frame(temp = temp_grid, duration = 240, group = sex_level),
-      type = "survival"
-    ) - 0.5
-    crossing <- which(
-      grid_difference[-length(grid_difference)] *
-        grid_difference[-1L] <= 0
-    )
-    stopifnot(length(crossing) == 1L)
-    objective <- function(temp) {
-      predict(
-        mort_fit,
-        data.frame(temp = temp, duration = 240, group = sex_level),
-        type = "survival"
-      ) - 0.5
-    }
-    uniroot(
-      objective,
-      temp_grid[c(crossing, crossing + 1L)],
-      tol = 1e-10
-    )$root
-  }, numeric(1))
+mort_tdt <- extract_tdt(
+  mort_fit, target_surv = "absolute", nboot = 50, seed = 6203
 )
+mort_tdt$CTmax$summary
+#> # A tibble: 2 × 4
+#>   sex   temp_median temp_lower temp_upper
+#>   <fct>       <dbl>      <dbl>      <dbl>
+#> 1 F            35.2       35.1       35.2
+#> 2 M            35.2       35.1       35.3
+mort_tdt$meta$inversion_counts
+#>   quantity group n_requested n_converged n_usable n_unusable
+#> 1    CTmax     F          50          50       50          0
+#> 2    CTmax     M          50          50       50          0
+mort_tdt$meta$interval_counts
+#>   quantity group n_requested n_converged n_failed n_usable n_unusable
+#> 1        z sex=F          50          50        0       50          0
+#> 2    CTmax sex=F          50          50        0       50          0
+#> 3        z sex=M          50          50        0       50          0
+#> 4    CTmax sex=M          50          50        0       50          0
+#>   conf.status
+#> 1   bootstrap
+#> 2   bootstrap
+#> 3   bootstrap
+#> 4   bootstrap
+
 mort_bayes <- subset(
   bayes_rows,
   case_id == "drosophila_mortality" & parameter == "CTmax"
 )
 mort_compare <- merge(
-  mort_lt50,
+  data.frame(
+    group = mort_tdt$CTmax$summary$sex,
+    freq_estimate = mort_tdt$CTmax$summary$temp_median,
+    freq_lower = mort_tdt$CTmax$summary$temp_lower,
+    freq_upper = mort_tdt$CTmax$summary$temp_upper
+  ),
   mort_bayes[c("group", "median", "lower", "upper")],
   by = "group"
 )
 names(mort_compare)[names(mort_compare) == "median"] <- "bayes_median"
 mort_compare$difference_freq_minus_bayes <-
   mort_compare$freq_estimate - mort_compare$bayes_median
-mort_compare$freq_interval <- "none: exact-model bootstrap unstable"
 stopifnot(nrow(mort_compare) == 2L)
 mort_compare
-#>   group freq_estimate bayes_median    lower    upper
-#> 1     F      35.15584     35.13553 35.01181 35.24284
-#> 2     M      35.17396     35.16390 35.04825 35.26617
-#>   difference_freq_minus_bayes                        freq_interval
-#> 1                  0.02031098 none: exact-model bootstrap unstable
-#> 2                  0.01005650 none: exact-model bootstrap unstable
+#>   group freq_estimate freq_lower freq_upper bayes_median    lower    upper
+#> 1     F      35.15584   35.10846   35.23804     35.13553 35.01181 35.24284
+#> 2     M      35.17396   35.09004   35.27335     35.16390 35.04825 35.26617
+#>   difference_freq_minus_bayes
+#> 1                  0.02031098
+#> 2                  0.01005650
 ```
+
+The inversion counts show how many requested and converged refits
+bracketed the absolute target and, for a temperature-varying shape, had
+one crossing in the observed temperature range. Percentile limits
+require at least 20 usable refits per group; with fewer, the limits are
+`NA` and the counts remain available. Increase `nboot` when failures are
+occasional. If repeated refits have no unique crossing or the target is
+not bracketed, first inspect the observed temperature range and fitted
+asymptotes; then consider an attainable target or a design with
+temperatures spanning the crossing. Do not interpret a missing interval
+as evidence of a precise estimate.
 
 The Bayesian cache also contains absolute-threshold `z`. In this
 temperature- varying-shape model, freqTLS does not return a

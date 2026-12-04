@@ -44,13 +44,15 @@ intercept — and need not share one factor or match the
 headline-parameter grouping. `CTmax` and `log_z` accept fixed-effect
 formulas but must produce the same model-matrix columns (for example,
 use `CTmax ~ group, log_z ~ group`); their supported random- intercept
-groupings may differ. A single random intercept,
-`<param> ~ <fixed> + (1 | group)`, is accepted on `CTmax`, `log_z`,
-`low`, and `log_k` (one grouping factor each, intercept only) – but not
-on the upper asymptote `up`, for which the compiled objective has no
-random-intercept term. Putting the same grouping factor on two or more
-of them fits independent variances (no correlation term) and warns.
-Phylogenetic covariance structures (for example,
+groupings may differ. `CTmax` accepts multiple additive independent
+intercepts, such as `CTmax ~ 1 + (1 | plant) + (1 | meas_day)`, when
+they encode distinct grouping partitions. Aliased grouping columns are
+rejected because only the sum of their variances is identifiable.
+`log_z`, `low`, and `log_k` accept at most one grouping factor each. All
+random intercepts are independent; putting the same grouping factor on
+two or more coordinates fits separate variances (no correlation term)
+and warns. Random intercepts are not supported on the upper asymptote
+`up`. Phylogenetic covariance structures (for example,
 `gr(species, cov = tree)`) are not implemented; use `bayesTLS` for that
 model.
 

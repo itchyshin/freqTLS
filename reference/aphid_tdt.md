@@ -72,15 +72,15 @@ std <- standardize_data(a, temp = "temp", duration = "duration_min",
                         duration_unit = "minutes")
 wf <- fit_4pl(std, ctmax = ~ 0 + species, z = ~ 0 + species,
               low = ~ 1, up = ~ 1, k = ~ temp_c, t_ref = 60)
-tls(wf, by = "species", lethal = FALSE)  # z and CTmax; no Tcrit here
-#> <tls> relative threshold; quantities: z, CTmax (profile intervals)
+tls(wf, by = "species", lethal = FALSE, method = "wald")
+#> <tls> z (relative-midpoint thermal sensitivity), CTmax at relative threshold (wald intervals, pdHess = TRUE)
 #> # A tibble: 6 × 5
 #>   species    quantity median lower upper
-#>   <chr>      <chr>     <dbl> <dbl> <dbl>
+#>   <fct>      <chr>     <dbl> <dbl> <dbl>
 #> 1 M_dirhodum CTmax     35.2  35.0  35.4 
 #> 2 S_avenae   CTmax     36.5  36.4  36.6 
 #> 3 R_padi     CTmax     37.2  37.1  37.3 
-#> 4 M_dirhodum z          4.75  4.52  5.02
+#> 4 M_dirhodum z          4.75  4.51  5.00
 #> 5 S_avenae   z          3.61  3.46  3.77
 #> 6 R_padi     z          3.97  3.70  4.25
 # }

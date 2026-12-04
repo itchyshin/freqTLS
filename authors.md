@@ -69,16 +69,16 @@ Dataset, Dryad CC0. Associated article: Journal of Thermal Biology 114:
 Arnold P (2026). “Thermal Load Sensitivity of Photosystem II in Snow
 Gum.”
 [doi:10.64898/2026.04.09.717599](https://doi.org/10.64898/2026.04.09.717599).
-Snow-gum PSII source, CC BY-NC 4.0. Pieter A. Arnold, the data holder,
-authorised its use as the separately licensed freqTLS teaching dataset;
-see inst/COPYRIGHTS and the dataset documentation for attribution.
+Snow-gum PSII study. The installed teaching dataset is redistributed
+under the MIT licence from the bayesTLS 1.3.0 data component. See
+inst/COPYRIGHTS and doi:10.5281/zenodo.21403347.
 
     @Misc{,
       title = {Thermal Load Sensitivity of Photosystem II in Snow Gum},
       author = {Pieter A. Arnold},
       year = {2026},
       doi = {10.64898/2026.04.09.717599},
-      note = {Snow-gum PSII source, CC BY-NC 4.0. Pieter A. Arnold, the data holder, authorised its use as the separately licensed freqTLS teaching dataset; see inst/COPYRIGHTS and the dataset documentation for attribution.},
+      note = {Snow-gum PSII study. The installed teaching dataset is redistributed under the MIT licence from the bayesTLS 1.3.0 data component. See inst/COPYRIGHTS and doi:10.5281/zenodo.21403347.},
     }
 
 Saruhashi S, Boerrigter JGJ, Hooymans MHL, Sinclair BJ, Verberk WCEP

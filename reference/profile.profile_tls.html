@@ -25,7 +25,7 @@ of the internal log_z interval (the headline equivariance check)."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,8 +57,6 @@ of the internal log_z interval (the headline equivariance check)."><meta propert
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -158,24 +156,28 @@ TMB's <code>map</code> mechanism and the rest re-optimised, mirroring the bracke
     <h2 id="targets">Targets<a class="anchor" aria-label="anchor" href="#targets"></a></h2>
 
 
-<table class="table table"><tr><td><strong>Target</strong></td><td><strong>Profiled coordinate</strong></td><td><strong>Endpoint transform</strong></td></tr><tr><td><code>CTmax</code>, <code>CTmax:&lt;grp&gt;</code></td><td><code>beta_CT[g]</code></td><td>identity</td></tr><tr><td><code>z</code>, <code>z:&lt;grp&gt;</code></td><td><code>beta_logz[g]</code></td><td><code>exp</code></td></tr><tr><td><code>log_z</code>, <code>log_z:&lt;grp&gt;</code></td><td><code>beta_logz[g]</code></td><td>identity</td></tr><tr><td><code>low</code></td><td><code>beta_low</code></td><td><code>plogis</code></td></tr><tr><td><code>k</code></td><td><code>beta_logk</code></td><td><code>exp</code></td></tr><tr><td><code>phi</code></td><td><code>log_phi</code></td><td><code>exp</code></td></tr><tr><td><code>up</code></td><td>(Wald/delta fallback)</td><td>–</td></tr><tr><td><code>dCTmax:&lt;a&gt;-&lt;b&gt;</code>, <code>dlog_z:&lt;a&gt;-&lt;b&gt;</code></td><td>contrast recoding</td><td>identity</td></tr></table><p>Under the disjoint-bounds parameterisation <code>up = up_min + up_w * plogis(beta_up)</code>
+<table class="table table"><tr><td><strong>Target</strong></td><td><strong>Profiled coordinate</strong></td><td><strong>Endpoint transform</strong></td></tr><tr><td><code>CTmax</code>, <code>CTmax:&lt;grp&gt;</code></td><td><code>beta_CT[g]</code></td><td>identity</td></tr><tr><td><code>z</code>, <code>z:&lt;grp&gt;</code></td><td><code>beta_logz[g]</code></td><td><code>exp</code></td></tr><tr><td><code>log_z</code>, <code>log_z:&lt;grp&gt;</code></td><td><code>beta_logz[g]</code></td><td>identity</td></tr><tr><td><code>low</code></td><td><code>beta_low</code></td><td><code>low_min + low_w * plogis</code></td></tr><tr><td><code>k</code></td><td><code>beta_logk</code></td><td><code>exp</code></td></tr><tr><td><code>phi</code></td><td><code>log_phi</code></td><td><code>exp</code></td></tr><tr><td><code>up</code></td><td>(Wald/delta fallback)</td><td>–</td></tr><tr><td><code>dCTmax:&lt;a&gt;-&lt;b&gt;</code>, <code>dlog_z:&lt;a&gt;-&lt;b&gt;</code></td><td>contrast recoding</td><td>identity</td></tr></table><p>Under the disjoint-bounds parameterisation <code>up = up_min + up_w * plogis(beta_up)</code>
 has its own coordinate <code>beta_up</code>, but freqTLS does not yet profile it (the profile
 path is wired for <code>low</code> but not <code>up</code> — symmetric work, simply not implemented).
 freqTLS falls back to the delta-method Wald interval for <code>up</code>
 and says so. Group contrasts (<code>dCTmax</code>, <code>dlog_z</code>) are profiled
-directly by recoding the design so the contrast is itself a coordinate.</p>
+directly by recoding the design so the contrast is itself a coordinate.
+General continuous-regression coefficients for <code>low</code> or <code>k</code> are on the link
+scale and are not response-scale profile targets; use <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code> for their
+link-scale Wald intervals.</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                  CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="fit_tls.html">fit_tls</a></span><span class="op">(</span><span class="va">d</span>, y <span class="op">=</span> <span class="va">survived</span>, n <span class="op">=</span> <span class="va">total</span>, time <span class="op">=</span> <span class="va">duration</span>, temp <span class="op">=</span> <span class="va">temp</span>,</span></span>
 <span class="r-in"><span>               family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">pc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/profile.html" class="external-link">profile</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"CTmax"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">pc</span><span class="op">$</span><span class="va">conf.low</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 28.23147</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 35.7173</span>
 <span class="r-in"><span><span class="va">pc</span><span class="op">$</span><span class="va">conf.high</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 29.4012</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 36.13577</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

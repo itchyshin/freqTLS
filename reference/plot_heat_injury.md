@@ -22,8 +22,12 @@ plot_heat_injury(
   conf.level = 0.95,
   seed = NULL,
   time_div = 1,
-  xlab = "Time",
-  ylab = "Survival"
+  xlab = NULL,
+  ylab = "Survival",
+  T_c = NULL,
+  trace_unit = NULL,
+  irreversible_mortality = NULL,
+  repair_pars = NULL
 )
 ```
 
@@ -67,7 +71,8 @@ plot_heat_injury(
 - repair:
 
   Optional named list of Sharpe-Schoolfield repair parameters (see
-  Details); `NULL` (default) means no repair.
+  Details); `NULL` (default) or `FALSE` means no repair. `TRUE` requires
+  `repair_pars`.
 
 - irreversible:
 
@@ -89,12 +94,31 @@ plot_heat_injury(
 
 - time_div:
 
-  Optional positive divisor applied to `time` on the x-axis (for example
-  `24` to show days when the trace is in hours); default `1`.
+  Optional positive divisor applied to returned time on the x-axis. For
+  a
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+  fit, use `60` to show hours or `1440` to show days. Default `1`.
 
 - xlab, ylab:
 
-  Axis labels.
+  Axis labels. `xlab = NULL` (default) labels the known standardized
+  scale in minutes, hours, or days according to `time_div`; direct
+  `profile_tls` fits without unit metadata use "input units".
+
+- T_c, trace_unit, irreversible_mortality, repair_pars:
+
+  Compatibility aliases for `t_c`, trace time units, `irreversible`, and
+  `repair`. `T_c` and `t_c` cannot both be supplied. `trace_unit`
+  accepts the same unit labels as
+  [`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)
+  and converts trace times to minutes when supplied. `NULL` (default)
+  means the trace time is already in minutes. In
+  `repair = TRUE, repair_pars = ...`, the Bayesian `r_ref` is converted
+  from doses per hour to doses per minute. `irreversible_mortality` sets
+  the same behavior as `irreversible`. `target_surv = "relative"`
+  selects the default relative midpoint and `target_surv = "absolute"`
+  selects 0.5. `repair_pars` accepts either freqTLS parameter names or
+  the uppercase names used by bayesTLS.
 
 ## Value
 
@@ -110,10 +134,13 @@ for the point trajectory.
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-               family = "binomial", tref = 60)
-trace <- data.frame(time = seq(0, 2, by = 0.1),
-                    temp = 34 + 6 * sin(seq(0, 2, by = 0.1)))
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
+dat <- standardize_data(raw, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes")
+fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+  method = "wald", quiet = TRUE)
+trace <- data.frame(time = seq(0, 120, by = 5),
+                    temp = 34 + 6 * sin(seq(0, 2 * pi, length.out = 25)))
 plot_heat_injury(fit, trace, nboot = 50, seed = 1)
 ```

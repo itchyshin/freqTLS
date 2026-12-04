@@ -8,7 +8,7 @@ reference time, and absolute-LT50 comparison.
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -67,7 +67,7 @@ lapply(sex_fits, diagnose_tdt_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>      <dbl>    <int>
-#> 1 TRUE      TRUE              0.0000800 TRUE          nlminb     -89.5        9
+#> 1 TRUE      TRUE              0.0000707 TRUE          nlminb     -89.5        9
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 separate_table <- do.call(rbind, lapply(names(sex_fits), function(sex_level) {
   ans <- tls(sex_fits[[sex_level]], lethal = FALSE, method = "wald")$summary
@@ -111,7 +111,7 @@ diagnose_tdt_fit(mort_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>      <dbl>    <int>
-#> 1 TRUE      TRUE              0.0000732 TRUE          nlminb     -167.       11
+#> 1 TRUE      TRUE              0.0000687 TRUE          nlminb     -167.       11
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 check_tls(mort_fit)
 ```
@@ -129,12 +129,12 @@ mort_shape <- subset(
 )
 mort_shape
 #>         parameter     estimate    std.error
-#> 1 low:(Intercept) -29.26042792 2057.0225329
-#> 2      low:temp_c  13.92842659 1086.2943115
-#> 3  up:(Intercept)   0.70428050    0.1832665
-#> 4       up:temp_c  -0.18786584    0.1203898
-#> 5   k:(Intercept)   2.98857053    0.1578812
-#> 6        k:temp_c   0.06581904    0.0997330
+#> 1 low:(Intercept) -29.26064335 2.057140e+03
+#> 2      low:temp_c  13.92854049 1.086356e+03
+#> 3  up:(Intercept)   0.70428050 1.832665e-01
+#> 4       up:temp_c  -0.18786584 1.203898e-01
+#> 5   k:(Intercept)   2.98857053 1.578812e-01
+#> 6        k:temp_c   0.06581904 9.973299e-02
 ```
 
 ``` r
@@ -144,7 +144,7 @@ names(mort_relative)[names(mort_relative) == "median"] <- "estimate"
 mort_relative
 #> # A tibble: 4 × 5
 #>   sex   quantity estimate lower upper
-#>   <chr> <chr>       <dbl> <dbl> <dbl>
+#>   <fct> <chr>       <dbl> <dbl> <dbl>
 #> 1 F     CTmax       35.2  35.1  35.3 
 #> 2 M     CTmax       35.2  35.1  35.3 
 #> 3 F     z            3.05  2.88  3.22
@@ -170,23 +170,22 @@ mort_lt50 <- data.frame(
     }
     uniroot(objective, range(mort$temp), tol = 1e-10)$root
   }, numeric(1)),
-  interval_method = "none: exact-model bootstrap unstable"
+  interval_method = "not computed in this vignette"
 )
 mort_lt50
-#>   sex LT50_240_min                      interval_method
-#> F   F     35.15584 none: exact-model bootstrap unstable
-#> M   M     35.17396 none: exact-model bootstrap unstable
+#>   sex LT50_240_min               interval_method
+#> F   F     35.15584 not computed in this vignette
+#> M   M     35.17396 not computed in this vignette
 ```
 
-This is an ML point comparison, not a confidence interval. The
-exact-model parametric bootstrap produced too few converged refits, so
-freqTLS does not print a misleading interval here. Use the pinned
-bayesTLS Case 4 posterior fit for the independently regularized
-absolute-LT50 interval.
+This is an ML point comparison, not a confidence interval. This vignette
+does not calculate a frequentist interval for the absolute LT50. The
+pinned bayesTLS Case 4 posterior fit reports a Bayesian interval under
+its independently regularized model.
 
 ``` r
 
-plot_survival_curves(mort_fit$fit)
+plot_survival_curves(mort_fit)
 ```
 
 ![Observed survival proportions and fitted Drosophila suzukii mortality

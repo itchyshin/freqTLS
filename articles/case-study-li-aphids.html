@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,7 +97,7 @@ supplement</a>: the heat branch, 6-day-old aphids for the main analysis,
 then the all-age heat extension.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; freqTLS 0.1.0</span></span>
+<span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
 <span><span class="co">#&gt;   bioRxiv. doi:10.64898/2026.07.16.738378</span></span>
@@ -144,7 +142,7 @@ unit is minutes.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 9</span></span></span>
 <span><span class="co">#&gt;   converged pd_hessian max_abs_gradient gradient_pass optimizer  logLik n_params</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>                 <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> TRUE      TRUE            0.000<span style="text-decoration: underline;">000</span>359 TRUE          nloptr_TN…  -<span style="color: #BB0000;">760.</span>       11</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> TRUE      TRUE          0.000<span style="text-decoration: underline;">000</span>008<span style="text-decoration: underline;">78</span> TRUE          nloptr_TN…  -<span style="color: #BB0000;">760.</span>       11</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 2 more variables: AIC &lt;dbl&gt;, all_pass &lt;lgl&gt;</span></span></span></code></pre></div>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">aphid6_tls</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/tls.html">tls</a></span><span class="op">(</span><span class="va">aphid6_fit</span>, by <span class="op">=</span> <span class="st">"species"</span>, lethal <span class="op">=</span> <span class="cn">FALSE</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span></span>
@@ -153,7 +151,7 @@ unit is minutes.</p>
 <span><span class="va">aphid6_table</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 5</span></span></span>
 <span><span class="co">#&gt;   species                quantity estimate lower upper</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>                  <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Metopolophium dirhodum CTmax       35.2  35.0  35.4 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Rhopalosiphum padi     CTmax       37.2  37.1  37.3 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Sitobion avenae        CTmax       36.5  36.4  36.6 </span></span>
@@ -166,7 +164,7 @@ unit is minutes.</p>
 use the supplement rather than interpret its omission here as a zero
 biological effect.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_tdt_curve.html">plot_tdt_curve</a></span><span class="op">(</span><span class="va">aphid6_fit</span><span class="op">$</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_tdt_curve.html">plot_tdt_curve</a></span><span class="op">(</span><span class="va">aphid6_fit</span><span class="op">)</span></span></code></pre></div>
 <p><img src="case-study-li-aphids_files/figure-html/tdt-1.png" class="r-plt" alt="Thermal death-time curves for three cereal aphid species in the heat branch at age six." width="672"></p>
 <p>The table reports Wald confidence intervals. The TDT figure shows
 fitted point curves, not uncertainty intervals. Check convergence,
@@ -208,7 +206,7 @@ substitute empirical case.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 9</span></span></span>
 <span><span class="co">#&gt;   converged pd_hessian max_abs_gradient gradient_pass optimizer  logLik n_params</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>                 <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> TRUE      TRUE               0.000<span style="text-decoration: underline;">199</span> TRUE          nloptr_TN… -<span style="color: #BB0000; text-decoration: underline;">2</span><span style="color: #BB0000;">303.</span>       23</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> TRUE      TRUE             0.000<span style="text-decoration: underline;">007</span>31 TRUE          nloptr_TN… -<span style="color: #BB0000; text-decoration: underline;">2</span><span style="color: #BB0000;">303.</span>       23</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># ℹ 2 more variables: AIC &lt;dbl&gt;, all_pass &lt;lgl&gt;</span></span></span></code></pre></div>
 <p>The interacted formula coefficients are not themselves species-by-age
 values. The parameter prediction below evaluates the fitted direct

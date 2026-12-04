@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -95,19 +93,21 @@
     
     
 <p>This vignette is for a thermal biologist whose survival assays are
-<strong>grouped</strong> — colonies, clutches, populations, tanks,
-broods — and who wants to model between-group variation without spending
-a fixed coefficient on every group. That is exactly what a
-<strong>random intercept</strong> does: it treats the per-group
-deviations as draws from a Gaussian, estimates a single between-group
-standard deviation, and <strong>shrinks</strong> each group’s estimate
-toward the overall mean (partial pooling). In <code>freqTLS</code> a
-random intercept is available on the thermal-tolerance midpoint
-<code>CTmax</code>, the thermal-sensitivity <code>log_z</code>, and the
-shape coordinates <code>low</code> and <code>log_k</code>.</p>
+<strong>grouped</strong>: colonies, clutches, populations, tanks, or
+broods. It shows how to model between-group variation without spending a
+fixed coefficient on every group. That is exactly what a <strong>random
+intercept</strong> does: it treats the per-group deviations as draws
+from a Gaussian, estimates a single between-group standard deviation,
+and <strong>shrinks</strong> each group’s estimate toward the overall
+mean (partial pooling). In <code>freqTLS</code> a random intercept is
+available on the thermal-tolerance midpoint <code>CTmax</code>, the
+thermal-sensitivity <code>log_z</code>, and the shape coordinates
+<code>low</code> and <code>log_k</code>. <code>CTmax</code> accepts
+multiple additive independent grouping terms, such as
+<code>CTmax ~ 1 + (1 | plant) + (1 | meas_day)</code>.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; freqTLS 0.1.0</span></span>
+<span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
 <span><span class="co">#&gt;   bioRxiv. doi:10.64898/2026.07.16.738378</span></span>
@@ -119,8 +119,8 @@ shape coordinates <code>low</code> and <code>log_k</code>.</p>
 </h2>
 <p>With a handful of well-sampled groups you can give each its own
 <strong>fixed</strong> <code>CTmax</code> (<code>CTmax ~ group</code>,
-see <code><a href="../articles/freqTLS.html">vignette("freqTLS")</a></code>). With many groups — or groups you
-regard as a sample from a population — a <strong>random
+see <code><a href="../articles/freqTLS.html">vignette("freqTLS")</a></code>). With many groups, or when you
+regard groups as a sample from a population, a <strong>random
 intercept</strong> <code>CTmax ~ 1 + (1 | group)</code> is the better
 tool: it costs one variance parameter instead of one coefficient per
 group, and the group estimates borrow strength from each other. The
@@ -133,43 +133,108 @@ group-level Gaussian block, even when its fitted variance is near
 zero.</p>
 </div>
 <div class="section level2">
+<h2 id="crossed-plant-and-measurement-day-effects">Crossed plant and measurement-day effects<a class="anchor" aria-label="anchor" href="#crossed-plant-and-measurement-day-effects"></a>
+</h2>
+<p>For assays that sample plants across measurement days, the scientific
+question may be whether thermal tolerance varies among plants and
+whether some days shift all observations. This simulated design includes
+both crossed grouping columns and fits additive independent random
+intercepts. <code>CTmax</code> is the critical thermal maximum at
+reference time <code>tref</code>; <code>z</code> is thermal sensitivity,
+in degrees per decade of exposure duration. The model idea comes from
+the bayesTLS framework introduced by Noble, Arnold, Nakagawa and
+Pottier; this example shows the crossed random-intercept extension in
+freqTLS.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">81</span><span class="op">)</span></span>
+<span><span class="va">crossed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span></span>
+<span>  plant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"P%02d"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">12</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  meas_day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"D%02d"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">8</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  temp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">33</span>, <span class="fl">35</span>, <span class="fl">37</span>, <span class="fl">39</span><span class="op">)</span>,</span>
+<span>  duration <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span><span class="op">)</span>,</span>
+<span>  KEEP.OUT.ATTRS <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">crossed</span><span class="op">$</span><span class="va">ctmax_i</span> <span class="op">&lt;-</span> <span class="fl">36</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">12</span>, <span class="fl">0</span>, <span class="fl">0.8</span><span class="op">)</span><span class="op">[</span><span class="va">crossed</span><span class="op">$</span><span class="va">plant</span><span class="op">]</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">0</span>, <span class="fl">0.35</span><span class="op">)</span><span class="op">[</span><span class="va">crossed</span><span class="op">$</span><span class="va">meas_day</span><span class="op">]</span></span>
+<span><span class="va">mid</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="fl">60</span><span class="op">)</span> <span class="op">-</span> <span class="op">(</span><span class="va">crossed</span><span class="op">$</span><span class="va">temp</span> <span class="op">-</span> <span class="va">crossed</span><span class="op">$</span><span class="va">ctmax_i</span><span class="op">)</span> <span class="op">/</span> <span class="fl">4</span></span>
+<span><span class="va">crossed</span><span class="op">$</span><span class="va">prob</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="op">-</span><span class="fl">5</span> <span class="op">*</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="va">crossed</span><span class="op">$</span><span class="va">duration</span><span class="op">)</span> <span class="op">-</span> <span class="va">mid</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">crossed</span><span class="op">$</span><span class="va">total</span> <span class="op">&lt;-</span> <span class="fl">12L</span></span>
+<span><span class="va">crossed</span><span class="op">$</span><span class="va">survived</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">crossed</span><span class="op">)</span>, <span class="va">crossed</span><span class="op">$</span><span class="va">total</span>, <span class="va">crossed</span><span class="op">$</span><span class="va">prob</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">crossed_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span><span class="va">survived</span> <span class="op">|</span> <span class="fu">trials</span><span class="op">(</span><span class="va">total</span><span class="op">)</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">duration</span><span class="op">)</span> <span class="op">+</span> <span class="fu">temp</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span>,</span>
+<span>         <span class="va">CTmax</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">plant</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">meas_day</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">crossed</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning in sqrt(diag(cov)): NaNs produced</span></span>
+<span><span class="co">#&gt; Warning in sqrt(diag(object$cov.fixed)): NaNs produced</span></span>
+<span><span class="va">crossed_fit</span><span class="op">$</span><span class="va">estimates</span><span class="op">[</span></span>
+<span>  <span class="va">crossed_fit</span><span class="op">$</span><span class="va">estimates</span><span class="op">$</span><span class="va">parameter</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"sigma_CTmax:plant"</span>,</span>
+<span>                                          <span class="st">"sigma_CTmax:meas_day"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"estimate"</span>, <span class="st">"std.error"</span><span class="op">)</span></span>
+<span><span class="op">]</span></span>
+<span><span class="co">#&gt;              parameter   estimate  std.error</span></span>
+<span><span class="co">#&gt; 4                CTmax 35.8637007 0.21553708</span></span>
+<span><span class="co">#&gt; 6    sigma_CTmax:plant  0.6499155 0.13439647</span></span>
+<span><span class="co">#&gt; 7 sigma_CTmax:meas_day  0.2943627 0.07900705</span></span></code></pre></div>
+<p>Population prediction sets both random intercepts to zero.
+Conditional prediction adds the fitted plant and day deviations, so
+<code>newdata</code> must contain both grouping columns:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">new_crossed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  temp <span class="op">=</span> <span class="fl">36</span>, duration <span class="op">=</span> <span class="fl">60</span>,</span>
+<span>  plant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">crossed</span><span class="op">$</span><span class="va">plant</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>  meas_day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">crossed</span><span class="op">$</span><span class="va">meas_day</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  prediction <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"population"</span>, <span class="st">"plant and day conditional"</span><span class="op">)</span>,</span>
+<span>  survival <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">crossed_fit</span>, <span class="va">new_crossed</span>, type <span class="op">=</span> <span class="st">"survival"</span>, re.form <span class="op">=</span> <span class="st">"population"</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">crossed_fit</span>, <span class="va">new_crossed</span>, type <span class="op">=</span> <span class="st">"survival"</span>, re.form <span class="op">=</span> <span class="st">"conditional"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;                  prediction   survival</span></span>
+<span><span class="co">#&gt; 1                population 0.45679673</span></span>
+<span><span class="co">#&gt; 2 plant and day conditional 0.09577034</span></span></code></pre></div>
+<p>These terms assume independent plant and day deviations; they do not
+estimate a plant-by-day interaction or correlation between grouping
+factors. Real studies need enough independent plants and days to
+estimate both variance components.</p>
+</div>
+<div class="section level2">
 <h2 id="a-random-intercept-on-ctmax">A random intercept on CTmax<a class="anchor" aria-label="anchor" href="#a-random-intercept-on-ctmax"></a>
 </h2>
 <p>We simulate 14 colonies whose CTmax varies with a between-colony SD
 of 1.5 °C, then fit a single random intercept.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>,</span>
 <span>                  re_sd <span class="op">=</span> <span class="fl">1.5</span>, n_re_groups <span class="op">=</span> <span class="fl">14</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span><span class="va">survived</span> <span class="op">|</span> <span class="fu">trials</span><span class="op">(</span><span class="va">total</span><span class="op">)</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">duration</span><span class="op">)</span> <span class="op">+</span> <span class="fu">temp</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span>,</span>
 <span>         <span class="va">CTmax</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">|</span> <span class="va">colony</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  data <span class="op">=</span> <span class="va">d</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  data <span class="op">=</span> <span class="va">d</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">1</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># The estimates table carries the population CTmax / z and the between-colony SD.</span></span>
 <span><span class="va">est</span> <span class="op">&lt;-</span> <span class="va">fit</span><span class="op">$</span><span class="va">estimates</span></span>
 <span><span class="va">est</span><span class="op">[</span><span class="va">est</span><span class="op">$</span><span class="va">parameter</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span>, <span class="st">"sigma_CTmax"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"estimate"</span>, <span class="st">"std.error"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;     parameter  estimate  std.error</span></span>
-<span><span class="co">#&gt; 4       CTmax 28.983670 0.39661517</span></span>
+<span><span class="co">#&gt; 4       CTmax 36.010947 0.38977872</span></span>
 <span><span class="co">#&gt; 5           z  3.952015 0.05042902</span></span>
-<span><span class="co">#&gt; 6 sigma_CTmax  1.454803 0.27579929</span></span></code></pre></div>
+<span><span class="co">#&gt; 6 sigma_CTmax  1.454802 0.27579903</span></span></code></pre></div>
 <p><code>sigma_CTmax</code> is the estimated between-colony standard
-deviation of <code>CTmax</code>, in °C — directly interpretable on the
-thermal-tolerance scale. It is a maximum-likelihood variance component,
-so it is biased <strong>low</strong> when there are few groups: it is
-essentially unbiased by ~14 groups but increasingly shrunk toward zero
-below that. A focused recovery study makes the bias concrete and shows
-the fixed-effect <code>CTmax</code> interval losing coverage in step —
-the empirical basis for the advisory <code><a href="../reference/fit_tls.html">fit_tls()</a></code> emits below
-~8 groups. Repository maintainers can regenerate it with the source-only
+deviation of <code>CTmax</code>, in °C; it is directly interpretable on
+the thermal-tolerance scale. It is a maximum- likelihood variance
+component and can be weakly identified with few groups. The table
+reports results from the package’s earlier recovery study. Repository
+maintainers can regenerate that study with the source-only
 <code>data-raw/re-recovery-study.R</code> script, which is not
 installed:</p>
 <table class="table">
 <caption>Random-intercept recovery vs number of groups (true sigma_CTmax
-= 1.5; 150 sims/cell). The ML SD is biased low and the fixed-effect
-CTmax interval under-covers with few groups; both settle by ~14
-groups.</caption>
+= 1.5; 150 sims/cell). The ML SD and fixed-effect CTmax Wald coverage
+are shown for this simulation design.</caption>
 <thead><tr class="header">
 <th align="right">n groups</th>
 <th align="right">mean sigma_CTmax</th>
@@ -181,7 +246,7 @@ groups.</caption>
 <td align="right">3</td>
 <td align="right">1.044</td>
 <td align="right">-0.304</td>
-<td align="right">0.733</td>
+<td align="right">0.740</td>
 </tr>
 <tr class="even">
 <td align="right">5</td>
@@ -209,16 +274,15 @@ groups.</caption>
 </tr>
 </tbody>
 </table>
-<p>So with only a handful of groups the reported
-<code>sigma_CTmax</code> understates the true spread and the
-<code>CTmax</code> interval is optimistic. Prefer
-<code>confint(method = "bootstrap")</code> (or <code>bayesTLS</code>)
-for the fixed effects, and describe the variance component as likely
-downward-biased rather than treating it as a precise estimate or a
-literal confidence bound.</p>
-<p>The conditional modes (BLUPs) — each colony’s shrunken deviation from
-the population <code>CTmax</code> — come from <code><a href="../reference/ranef.html">ranef()</a></code>:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p>The table describes one simulation design and the Wald interval. A
+separate binomial random-intercept comparison found substantial
+undercoverage at three groups across the evaluated methods. Treat
+variance estimates and interval limits cautiously with few groups. The
+<code>sigma_CTmax</code> estimate is the model’s between-group standard
+deviation.</p>
+<p>The conditional modes (BLUPs), each colony’s shrunken deviation from
+the population <code>CTmax</code>, come from <code><a href="../reference/ranef.html">ranef()</a></code>:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/ranef.html">ranef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 4</span></span></span>
 <span><span class="co">#&gt;   group term  estimate std.error</span></span>
@@ -231,7 +295,7 @@ the population <code>CTmax</code> — come from <code><a href="../reference/rane
 colony’s conditional curve. Population predictions set the random
 intercept to zero; conditional predictions add the fitted BLUP and
 require the grouping column in <code>newdata</code>:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">colony_1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fu"><a href="../reference/ranef.html">ranef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">$</span><span class="va">group</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">new_colony</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="fl">36</span>, duration <span class="op">=</span> <span class="fl">2</span>, colony <span class="op">=</span> <span class="va">colony_1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -242,7 +306,7 @@ require the grouping column in <code>newdata</code>:</p>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;       target   survival</span></span>
-<span><span class="co">#&gt; 1 population 0.19888286</span></span>
+<span><span class="co">#&gt; 1 population 0.19888224</span></span>
 <span><span class="co">#&gt; 2     colony 0.08525094</span></span></code></pre></div>
 <p>Calling <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> without <code>re.form</code> on a
 random-effects fit warns and returns the population prediction. An
@@ -256,7 +320,7 @@ slower than a fixed-effects profile. If that fixed-effect profile does
 not close, the default fallback is Wald; request
 <code>method = "bootstrap"</code> to redraw the random effects and refit
 the full model instead.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">suppressMessages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"sigma_CTmax"</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span></span>
 <span>  , <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"conf.low"</span>, <span class="st">"conf.high"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 3</span></span></span>
@@ -268,7 +332,7 @@ the full model instead.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
 <span><span class="co">#&gt;   parameter conf.low conf.high method </span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax         28.2      29.8 profile</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax         35.2      36.8 profile</span></span></code></pre></div>
 <p>The Confidence Eye always uses Wald intervals for a random-effects
 fit, even when <code>method = "profile"</code> is requested, because a
 profile eye would re-run the Laplace approximation at every grid point
@@ -276,7 +340,7 @@ for every row. Use <code>confint(fit, method = "profile")</code> for
 fixed-effect profiles or <code>confint(fit, method = "bootstrap")</code>
 for random-effects-aware bootstrap intervals. The eye remains a
 confidence-interval display, never a posterior.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">suppressMessages</a></span><span class="op">(</span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="random-effects_files/figure-html/eye-1.png" class="r-plt" alt="Confidence Eye for the population CTmax of a random-intercept fit: a pale outlined confidence lens with a dark centre mark and hollow estimate near 36 degrees Celsius, drawn with a Wald interval; a freqTLS uncertainty display, not a posterior density." width="576"></p>
 </div>
@@ -288,15 +352,16 @@ confidence-interval display, never a posterior.</p>
 lower, long-exposure asymptote) and <code>log_k</code> (the steepness).
 One nuance matters: because <code>z</code>, <code>low</code>, and
 <code>k</code> are modelled on transformed scales, their variance
-components live on those scales — <code>sigma_logz</code> is a SD on
+components live on those scales: <code>sigma_logz</code> is a SD on
 <code>log(z)</code>, <code>sigma_low</code> on <code>logit(low)</code>,
 <code>sigma_logk</code> on <code>log(k)</code>. Read
 <code>sigma_logz</code> as an approximate <em>multiplicative</em> spread
 on <code>z</code>: <code>exp(sigma_logz)</code> is the fold-change
-across groups, not a z-unit SD.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+across groups; <code>sigma_logz</code> has no z-unit interpretation.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">dz</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>                   times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, tref <span class="op">=</span> <span class="fl">60</span>,</span>
 <span>                   re_sd_z <span class="op">=</span> <span class="fl">0.3</span>, n_re_groups <span class="op">=</span> <span class="fl">14</span>, seed <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">fit_z</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span><span class="va">survived</span> <span class="op">|</span> <span class="fu">trials</span><span class="op">(</span><span class="va">total</span><span class="op">)</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">duration</span><span class="op">)</span> <span class="op">+</span> <span class="fu">temp</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span>,</span>
@@ -306,15 +371,15 @@ across groups, not a z-unit SD.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>sigma_logz <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">sg</span>, <span class="fl">3</span><span class="op">)</span>,</span>
 <span>  approx_fold_spread_in_z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">sg</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;              sigma_logz approx_fold_spread_in_z </span></span>
-<span><span class="co">#&gt;                    0.02                    1.02</span></span></code></pre></div>
+<span><span class="co">#&gt;                   0.265                   1.303</span></span></code></pre></div>
 <p>The upper asymptote <code>up</code> is the <strong>one shape with no
 random effect</strong>: under the disjoint-bounds parameterisation
 <code>up = up_min + up_w * plogis(beta_up)</code> it has its own
 coordinate <code>beta_up</code>, but the compiled objective carries no
 random-intercept term for <code>up</code> (and its profile path is not
-wired either — the same gap that leaves <code>up</code> with a
-delta-method interval). Put the random intercept on <code>low</code> or
-<code>log_k</code> instead.</p>
+wired, which also leaves <code>up</code> with a delta-method interval).
+Put the random intercept on <code>low</code> or <code>log_k</code>
+instead.</p>
 </div>
 <div class="section level2">
 <h2 id="combining-random-effects-and-what-is-out-of-scope">Combining random effects, and what is out of scope<a class="anchor" aria-label="anchor" href="#combining-random-effects-and-what-is-out-of-scope"></a>
@@ -323,9 +388,10 @@ delta-method interval). Put the random intercept on <code>low</code> or
 or more share the <strong>same</strong> grouping factor,
 <code>freqTLS</code> fits them as <strong>independent</strong> variances
 (all cross-correlations forced to zero) and warns:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">db</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>                   times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, tref <span class="op">=</span> <span class="fl">60</span>,</span>
 <span>                   re_sd <span class="op">=</span> <span class="fl">1.2</span>, re_sd_z <span class="op">=</span> <span class="fl">0.3</span>, n_re_groups <span class="op">=</span> <span class="fl">14</span>, seed <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co"># Both random intercepts on the same `colony` grouping. This fits, but emits a</span></span>
 <span><span class="co"># warning that the two variances are independent (no correlation term); we pass</span></span>
@@ -340,12 +406,13 @@ or more share the <strong>same</strong> grouping factor,
 deviations are usually correlated; by forcing that correlation to zero,
 the independent-variance fit absorbs it into the marginal SDs and the
 fixed-effect intervals. If you need a <strong>correlated</strong> random
-effect — or crossed/nested grouping factors, or a random <em>slope</em>
-— use <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>,
-whose Stan back end fits the full covariance. <code>freqTLS</code>
-deliberately stops at independent random intercepts on
-<code>CTmax</code> / <code>log_z</code> / <code>low</code> /
-<code>log_k</code>.</p>
+effect with estimated covariance, nested grouping syntax, or a random
+<em>slope</em>, use <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>,
+whose Stan back end fits the covariance structure. <code>freqTLS</code>
+supports additive independent plant/day intercepts on
+<code>CTmax</code>, but it does not estimate their covariance. It
+supports one intercept on each of <code>log_z</code>, <code>low</code>,
+and <code>log_k</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="the-likelihood-view-of-shrinkage">The likelihood view of shrinkage<a class="anchor" aria-label="anchor" href="#the-likelihood-view-of-shrinkage"></a>

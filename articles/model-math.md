@@ -1,16 +1,16 @@
 # The model and its parameterisation
 
-This vignette is the mathematical reference for `freqTLS`: the
-four-parameter logistic (4PL) thermal death-time curve, the direct
-`CTmax`/`z` parameterisation, the disjoint-bounds asymptote transform,
-the relative-versus-absolute survival threshold, and the algebraic
-bridge to [`bayesTLS`](https://github.com/daniel1noble/bayesTLS). The
+This vignette is the mathematical reference for `freqTLS`: its
+thermal-survival mean curves, the direct `CTmax`/`z` parameterisation,
+the disjoint-bounds asymptote transform, the relative-versus-absolute
+survival threshold, and the algebraic bridge to
+[`bayesTLS`](https://github.com/daniel1noble/bayesTLS). The
 thermal-load-sensitivity framework was introduced by Daniel W. A. Noble,
-Pieter A. Arnold, and Patrice Pottier in `bayesTLS`. The package’s
-implementation contract is tested against these equations; this vignette
-mirrors it and checks the bridge identities numerically (no Stan
-required). If you already understand the matched-configuration bridge to
-bayesTLS, you can skip straight to the worked examples in
+Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in `bayesTLS`.
+The package’s implementation contract is tested against these equations;
+this vignette mirrors it and checks the bridge identities numerically
+(no Stan required). If you already understand the matched-configuration
+bridge to bayesTLS, you can skip straight to the worked examples in
 [`vignette("freqTLS")`](https://itchyshin.github.io/freqTLS/articles/freqTLS.md)
 and
 [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md).
@@ -18,7 +18,7 @@ and
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -27,10 +27,10 @@ library(freqTLS)
 #> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/
 ```
 
-## The 4PL thermal death-time curve
+## The default log-logistic thermal death-time curve
 
-Let d be the exposure duration and \log d = \log\_{10} d. Survival
-probability follows the descending four-parameter logistic
+Let d be exposure duration and \log d = \log\_{10} d. By default,
+survival follows the descending four-parameter log-logistic curve
 
 p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 +
 \exp\\\big(k\\(\log\_{10} d - \mathrm{mid})\big)}, \qquad k = \exp(\ln
@@ -44,6 +44,54 @@ k).
 
 Survival is high at short durations and falls toward \mathrm{low} at
 long durations.
+
+## Optional mean curves
+
+[`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+also fits a log-normal curve and two midpoint-centred Weibull curves.
+They use the same midpoint and asymptotes, but their normalized shapes
+and steepness scales differ. Let \eta = k(\log\_{10} d - \mathrm{mid})
+and q = (p - \mathrm{low})/(\mathrm{up} - \mathrm{low}). The
+curve-specific maps are:
+
+| Curve | Normalized survival q(\eta) | Inverse \eta(q) |
+|:---|:---|:---|
+| Log-logistic (default) | \operatorname{logit}^{-1}(-\eta) | -\operatorname{logit}(q) |
+| Log-normal | \Phi(-\eta) | -\Phi^{-1}(q) |
+| Weibull type 1 | \exp\\-\log(2)\exp(\eta)\\ | \log\\-\log(q)/\log(2)\\ |
+| Weibull type 2 | 1-\exp\\-\log(2)\exp(-\eta)\\ | -\log\\-\log(1-q)/\log(2)\\ |
+
+Every curve reaches halfway between `low` and `up` at \eta = 0.
+Therefore `CTmax` still identifies the temperature where the relative
+midpoint occurs at `tref`, and `z` still controls how that midpoint
+moves with temperature. `k` depends on the selected curve, so compare
+its numerical value across families only after converting to a common
+slope definition.
+
+Use
+[`fit_lognormal()`](https://itchyshin.github.io/freqTLS/reference/fit_lognormal.md),
+`fit_weibull(type = 1)`, or `fit_weibull(type = 2)` to select an
+alternative. These wrappers set `curve` to `"lognormal"`, `"weibull1"`,
+and `"weibull2"`, respectively;
+[`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+accepts those same values when all other fitting arguments are held
+constant. Only the log-logistic default is matched to the bayesTLS
+benchmark. For example, simulate from and fit the log-normal model with:
+
+``` r
+
+d_ln <- simulate_tls(
+  family = "binomial", curve = "lognormal", temps = seq(32, 40, by = 2),
+  times = c(15, 30, 60, 120, 240), reps = 4, n = 80,
+  CTmax = 36, z = 4, tref = 60, seed = 2
+)
+fit_ln <- fit_lognormal(
+  d_ln, y = survived, n = total, time = duration, temp = temp,
+  family = "binomial", tref = 60
+)
+fit_ln$curve
+#> [1] "lognormal"
+```
 
 ## The direct `CTmax`/`z` parameterisation
 
@@ -73,18 +121,21 @@ fitted model:
 ``` r
 
 set.seed(1)
-dat <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+dat <- simulate_tls(
+  family = "binomial", CTmax = 36, z = 4,
+  times = c(30, 60, 120, 240, 480), tref = 60, seed = 1
+)
 fit <- fit_tls(dat, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 ct <- get_ctmax(fit)$estimate
 zz <- get_z(fit)$estimate
 
 # (1) midpoint at temp = CTmax equals log10(tref) = log10(60)
-predict(fit, data.frame(temp = ct, duration = 1), type = "midpoint")
+predict(fit, data.frame(temp = ct, duration = 60), type = "midpoint")
 #> [1] 1.778151
 
 # (2) midpoint slope in temperature is -1/z
-mids <- predict(fit, data.frame(temp = c(ct, ct + 1), duration = 1), type = "midpoint")
+mids <- predict(fit, data.frame(temp = c(ct, ct + 1), duration = 60), type = "midpoint")
 c(slope = diff(mids), minus_one_over_z = -1 / zz)
 #>            slope minus_one_over_z 
 #>       -0.2501231       -0.2501231
@@ -138,17 +189,19 @@ threshold** is a fixed survival probability on the response scale:
 
 - **Relative** (the `freqTLS` default): the target is interpreted
   relative to the fitted asymptotes, so relative fraction 0.5 means
-  halfway between `low` and `up` — which is exactly the 4PL midpoint
-  \mathrm{mid}. This is the configuration that matches the `bayesTLS`
-  `target_surv = "relative"` setting and is what the benchmark uses (see
+  halfway between `low` and `up` — which is exactly the mean-curve
+  midpoint \mathrm{mid}. This is the configuration that matches the
+  `bayesTLS` `target_surv = "relative"` setting and is what the
+  benchmark uses (see
   [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md)).
 - **Absolute**: the target is an absolute survival probability,
   requiring p to lie strictly between `low` and `up`.
 
 [`derive_lt()`](https://itchyshin.github.io/freqTLS/reference/derive_lt.md)
-solves the 4PL for the duration at which survival reaches its numeric
-absolute probability `p`, which must lie strictly between `low` and
-`up`. At the relative midpoint, use `p = (low + up) / 2`;
+solves the selected mean curve for the duration at which survival
+reaches its numeric absolute probability `p`, which must lie strictly
+between `low` and `up`. At the relative midpoint, use
+`p = (low + up) / 2`;
 [`plot_tdt_curve()`](https://itchyshin.github.io/freqTLS/reference/plot_tdt_curve.md)
 uses that midpoint by default and can plot another valid absolute `p`.
 On the \log\_{10} d axis the relative-threshold crossing is the line
@@ -158,14 +211,14 @@ death-time line.
 
 ``` r
 
-# Absolute 50% survival at three temperatures, in hours
+# Absolute 50% survival at three temperatures, in minutes
 derive_lt(fit, p = 0.5, temp = c(35, 36, 37))
-#> [1] 1.6998017 0.9555978 0.5372199
+#> [1] 101.98811  57.33587  32.23319
 ```
 
 ## The bridge to bayesTLS
 
-For the matched constant-shape midpoint configuration
+For the matched constant-shape log-logistic configuration
 (`temp_effects = "mid"`), `bayesTLS` parameterises the midpoint as a
 line in temperature,
 
@@ -192,7 +245,7 @@ z = -\frac{1}{\beta_1}, \qquad \mathrm{CTmax} = \bar T +
 
 These are the midpoint-line identities used by `bayesTLS`. The
 reparameterisation shares `(low, up, k)` and is smooth and invertible
-while `z` is finite. Therefore a matched constant-shape,
+while `z` is finite. Therefore a matched log-logistic, constant-shape,
 relative-threshold likelihood has the same fitted curve under either
 coordinate system. Current `bayesTLS` also offers direct CTmax/z
 parameterisation and an absolute-threshold option; numerical comparisons
@@ -207,19 +260,24 @@ in T), then recover `CTmax` and `z` from the slope and intercept:
 ``` r
 
 Tbar <- mean(c(35, 37))               # any centring temperature works
-mids <- predict(fit, data.frame(temp = c(35, 37), duration = 1), type = "midpoint")
+mids <- predict(fit, data.frame(temp = c(35, 37), duration = 60), type = "midpoint")
 beta1 <- diff(mids) / 2               # slope in T  (= -1/z)
 beta0 <- mids[1] - beta1 * (35 - Tbar) # intercept at T = Tbar
 
 z_recovered     <- -1 / beta1
-ctmax_recovered <- Tbar + (log10(1) - beta0) / beta1
+ctmax_recovered <- Tbar + (log10(fit$tref) - beta0) / beta1
+
+stopifnot(
+  isTRUE(all.equal(unname(ctmax_recovered), unname(ct), tolerance = 1e-10)),
+  isTRUE(all.equal(unname(z_recovered), unname(zz), tolerance = 1e-10))
+)
 
 rbind(
   fitted    = c(CTmax = ct, z = zz),
   recovered = c(CTmax = ctmax_recovered, z = z_recovered)
 )
 #>              CTmax        z
-#> fitted    28.81676 3.998031
+#> fitted    35.92586 3.998031
 #> recovered 35.92586 3.998031
 ```
 

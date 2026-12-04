@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -198,8 +196,8 @@ intercept on <code>CTmax</code>.</li>
 <li>
 <em>D. suzukii</em> mortality reports the direct model’s relative
 <code>CTmax</code> and <code>z</code>, then cross-checks the four-hour
-absolute LT50 as an ML point. Its exact-model bootstrap interval is not
-reported because too few refits converged.</li>
+absolute LT50 as an ML point. This vignette does not calculate a
+frequentist interval for that absolute LT50.</li>
 <li>
 <em>D. suzukii</em> awake/coma uses the first cell duration and
 excludes duration zero because <code>log10(duration)</code> cannot

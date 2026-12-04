@@ -38,4 +38,3 @@
   intervals](https://itchyshin.github.io/freqTLS/articles/profile-likelihood.md):
 - [Random effects: hierarchical thermal
   tolerance](https://itchyshin.github.io/freqTLS/articles/random-effects.md):
-

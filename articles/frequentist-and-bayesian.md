@@ -3,7 +3,7 @@
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -100,8 +100,8 @@ respond in opposite ways:
 
 # Sparse design: few temperatures, so the CTmax/z slope is weakly identified.
 sparse <- simulate_tls(
-  temps = c(35, 36), times = c(1, 4), reps = 2, n = 20,
-  CTmax = 36, z = 4, family = "binomial", seed = 11
+  temps = c(35, 36), times = c(30, 240), reps = 2, n = 20,
+  CTmax = 36, z = 4, family = "binomial", tref = 60, seed = 11
 )
 fit_sparse <- suppressWarnings(fit_tls(
   sparse, y = survived, n = total, time = duration, temp = temp,
@@ -113,7 +113,7 @@ suppressWarnings(confint(fit_sparse, "z", method = "profile", fallback = FALSE))
 #> # A tibble: 1 × 8
 #>   parameter conf.low conf.high estimate level method  scale conf.status
 #>   <chr>        <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr> <chr>      
-#> 1 z               NA        NA     2.35  0.95 profile log   open_both
+#> 1 z               NA        NA     2.34  0.95 profile log   open_both
 ```
 
 Neither behaviour is “right” in the abstract. The point is that they
@@ -252,8 +252,8 @@ Gelman & Liu, 2013).
 
 # Data-poor colonies (few assays each) so partial pooling has work to do.
 d_re <- simulate_tls(
-  family = "binomial", temps = c(34, 36, 38), times = c(1, 4), reps = 1, n = 8,
-  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, seed = 42
+  family = "binomial", temps = c(34, 36, 38), times = c(60, 240), reps = 1, n = 8,
+  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, tref = 60, seed = 42
 )
 # Partial pooling: a random intercept shrinks the colony effects toward 0.
 fit_re <- suppressWarnings(fit_tls(
@@ -273,7 +273,7 @@ c(no_pooling_sd = round(sd(ct_fix - mean(ct_fix)), 2),
   partial_pooling_sd = round(sd(blup), 2),
   sigma_CTmax = round(fit_re$estimates$estimate[fit_re$estimates$parameter == "sigma_CTmax"], 2))
 #>      no_pooling_sd partial_pooling_sd        sigma_CTmax 
-#>               1.30               1.48               1.48
+#>               2.32               1.48               1.48
 ```
 
 Here the spread of the colony effects is pulled in from the no-pooling

@@ -3,8 +3,10 @@
 Replicate lethal-TDT trials for brown shrimp (*Crangon crangon*). Each
 row is one tank of individuals exposed to a fixed assay temperature for
 a fixed duration; the response is the proportion that died. The
-model-ready fixture retained for compatibility benchmarking. It is
-unpublished and is not an active teaching example.
+model-ready fixture is retained for compatibility benchmarking. The
+source CSV was published in the historical `bayesTLS` Git repository.
+CRAN's freqTLS 0.1.0 source archive includes the CSV and the
+reconstructed freqTLS data object.
 
 ## Usage
 

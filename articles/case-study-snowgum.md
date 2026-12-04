@@ -1,14 +1,14 @@
 # Case 3: Snow-gum PSII under Dark and Light recovery
 
-This is the frequentist analogue of the Snow-gum PSII case in the
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/). The
-response is retained photosystem-II function, not mortality, so the
-experimental Beta family is used.
+We fit the Snow-gum PSII example from the [`bayesTLS`
+supplement](https://daniel1noble.github.io/bayesTLS/) with freqTLS. The
+experimental Beta family models the proportion of photosystem-II
+function retained after heat exposure.
 
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -50,10 +50,9 @@ one independent random intercept on `CTmax`; `low`, `up`, and `k` are
 shared. The reference time is 60 minutes and the threshold is the
 relative midpoint.
 
-This shared-shape choice is an intentional freqTLS analogue, not a claim
-of formula identity: the pinned bayesTLS supplement also teaches
-recovery-by-temperature shape terms. Those additional Bayesian shape
-terms are not silently substituted here.
+This fit uses shared shape parameters across recovery conditions. The
+pinned bayesTLS supplement also illustrates models with
+recovery-by-temperature shape terms.
 
 ``` r
 
@@ -85,7 +84,7 @@ names(leaf_table)[names(leaf_table) == "median"] <- "estimate"
 leaf_table
 #> # A tibble: 4 × 5
 #>   recovery quantity estimate lower upper
-#>   <chr>    <chr>       <dbl> <dbl> <dbl>
+#>   <fct>    <chr>       <dbl> <dbl> <dbl>
 #> 1 Dark     CTmax       45.7  45.2  46.3 
 #> 2 Light    CTmax       44.1  43.6  44.6 
 #> 3 Dark     z            4.71  4.29  5.16
@@ -108,8 +107,8 @@ assumptions before interpretation.
 
 ## Licence boundary
 
-Arnold et al. (2026; <doi:10.64898/2026.04.09.717599>) release the
-current source under CC BY-NC 4.0. Pieter A. Arnold, the data holder,
-authorised its use as this package’s separately licensed teaching
-dataset. Retain the source and licence notice when reusing it. See
-`inst/COPYRIGHTS` and the licence ledger.
+The packaged data come from the MIT-licensed Snow-gum component of
+bayesTLS 1.3.0. The authors archived the data and code for the study at
+<doi:10.5281/zenodo.21403347>. Cite Arnold et al. (2026,
+<doi:10.64898/2026.04.09.717599>) and retain the notice in
+`inst/COPYRIGHTS` when reusing the data.

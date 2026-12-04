@@ -84,14 +84,14 @@ std <- standardize_data(zf, temp = "temp", duration = "duration_min",
                         duration_unit = "minutes")
 wf <- fit_4pl(std, ctmax = ~ 0 + oxygen, z = ~ 0 + oxygen,
               low = ~ 0 + oxygen, up = ~ 1, k = ~ 1, t_ref = 60)
-tls(wf, by = "oxygen", lethal = FALSE)  # z and CTmax; no Tcrit
-#> <tls> relative threshold; quantities: z, CTmax (profile intervals)
+tls(wf, by = "oxygen", lethal = FALSE, method = "wald")
+#> <tls> z (relative-midpoint thermal sensitivity), CTmax at relative threshold (wald intervals, pdHess = TRUE)
 #> # A tibble: 4 × 5
 #>   oxygen    quantity median lower upper
-#>   <chr>     <chr>     <dbl> <dbl> <dbl>
+#>   <fct>     <chr>     <dbl> <dbl> <dbl>
 #> 1 normoxia  CTmax     38.7  38.4  39.0 
-#> 2 hyperoxia CTmax     39.3  39.0  39.5 
-#> 3 normoxia  z          6.01  4.29  8.41
-#> 4 hyperoxia z          2.50  2.11  3.57
+#> 2 hyperoxia CTmax     39.3  39.1  39.5 
+#> 3 normoxia  z          6.01  4.37  8.25
+#> 4 hyperoxia z          2.50  2.14  2.92
 # }
 ```

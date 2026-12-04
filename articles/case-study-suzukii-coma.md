@@ -9,7 +9,7 @@ different endpoint.
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -71,7 +71,7 @@ diagnose_tdt_fit(coma_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>      <dbl>    <int>
-#> 1 TRUE      TRUE              0.0000117 TRUE          nlminb     -130.       11
+#> 1 TRUE      TRUE              0.0000124 TRUE          nlminb     -130.       11
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 check_tls(coma_fit)
 ```
@@ -89,9 +89,9 @@ coma_shape <- subset(
 )
 coma_shape
 #>         parameter    estimate    std.error
-#> 1 low:(Intercept) -44.3152690 1.791051e+04
-#> 2      low:temp_c -20.2886548 8.502970e+03
-#> 3  up:(Intercept)   2.6835506 8.010875e-01
+#> 1 low:(Intercept) -44.2481852 1.762762e+04
+#> 2      low:temp_c -20.2568070 8.368668e+03
+#> 3  up:(Intercept)   2.6835505 8.010875e-01
 #> 4       up:temp_c   0.4135033 4.957870e-01
 #> 5   k:(Intercept)   2.7540874 1.471270e-01
 #> 6        k:temp_c  -0.2713143 9.005695e-02
@@ -104,7 +104,7 @@ names(coma_table)[names(coma_table) == "median"] <- "estimate"
 coma_table
 #> # A tibble: 4 × 5
 #>   sex   quantity estimate lower upper
-#>   <chr> <chr>       <dbl> <dbl> <dbl>
+#>   <fct> <chr>       <dbl> <dbl> <dbl>
 #> 1 F     CTmax       36.5  36.4  36.6 
 #> 2 M     CTmax       36.3  36.2  36.4 
 #> 3 F     z            2.43  2.29  2.59
@@ -116,7 +116,7 @@ large shape-coefficient standard errors and warnings for transparency.
 
 ``` r
 
-plot_survival_curves(coma_fit$fit)
+plot_survival_curves(coma_fit)
 ```
 
 ![Observed awake proportions and fitted Drosophila suzukii awake-coma
@@ -127,6 +127,6 @@ temperature.](case-study-suzukii-coma_files/figure-html/fitted-curves-1.png)
 
 The individual `t_coma` values form a censored time-to-event outcome,
 and `prod` requires a hurdle model for zero reproduction plus positive
-clutch size. freqTLS 0.1.0 implements neither. Use the corresponding
+clutch size. freqTLS does not fit either outcome. Use the corresponding
 bayesTLS Case 4.2 sections for those analyses rather than treating the
 count model above as a replacement.

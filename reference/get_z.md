@@ -36,12 +36,13 @@ A [tibble](https://tibble.tidyverse.org/reference/tibble.html) of the
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 get_z(fit)
 #> # A tibble: 1 × 8
-#>   parameter group estimate std.error conf.low conf.high interval_type scale
-#>   <chr>     <chr>    <dbl>     <dbl>    <dbl>     <dbl> <chr>         <chr>
-#> 1 z         all       4.00     0.191     3.64      4.40 wald          log  
+#>   parameter group estimate std.error conf.low conf.high interval_type scale  
+#>   <chr>     <chr>    <dbl>     <dbl>    <dbl>     <dbl> <chr>         <chr>  
+#> 1 z         all       4.00     0.191     3.64      4.40 wald          natural
 ```

@@ -87,7 +87,7 @@ endpoint solver in `drmTMB::R/profile.R:2314-2373`. See
 | `CTmax`, `CTmax:<grp>` | `beta_CT[g]` | identity |
 | `z`, `z:<grp>` | `beta_logz[g]` | `exp` |
 | `log_z`, `log_z:<grp>` | `beta_logz[g]` | identity |
-| `low` | `beta_low` | `plogis` |
+| `low` | `beta_low` | `low_min + low_w * plogis` |
 | `k` | `beta_logk` | `exp` |
 | `phi` | `log_phi` | `exp` |
 | `up` | (Wald/delta fallback) | – |
@@ -99,17 +99,22 @@ but freqTLS does not yet profile it (the profile path is wired for `low`
 but not `up` — symmetric work, simply not implemented). freqTLS falls
 back to the delta-method Wald interval for `up` and says so. Group
 contrasts (`dCTmax`, `dlog_z`) are profiled directly by recoding the
-design so the contrast is itself a coordinate.
+design so the contrast is itself a coordinate. General
+continuous-regression coefficients for `low` or `k` are on the link
+scale and are not response-scale profile targets; use
+[`confint()`](https://rdrr.io/r/stats/confint.html) for their link-scale
+Wald intervals.
 
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 pc <- profile(fit, "CTmax")
 pc$conf.low
-#> [1] 28.23147
+#> [1] 35.7173
 pc$conf.high
-#> [1] 29.4012
+#> [1] 36.13577
 ```

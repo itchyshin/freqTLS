@@ -9,7 +9,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,8 +41,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -61,7 +59,7 @@
     <div class="section level2">
       <h2 id="fit-and-extract-shared-name-workflow-analogues-">Fit and extract (shared-name workflow analogues)<a class="anchor" aria-label="anchor" href="#fit-and-extract-shared-name-workflow-analogues-"></a></h2>
 
-      <div class="section-desc"><p>The primary frequentist workflow: standardise the same data, fit the 4PL by maximum likelihood, and extract analogous thermal-death-time quantities.</p></div>
+      <div class="section-desc"><p>The primary frequentist workflow: standardise the same data, fit the default 4PL or an optional midpoint-centred curve by maximum likelihood, and extract thermal-death-time quantities.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -95,6 +93,13 @@
 
         </dt>
         <dd>Thermal-load-sensitivity quantities (z, CTmax) with confidence intervals</dd>
+
+        <dt>
+
+          <code><a href="get_tls_est.html">get_tls_est()</a></code>
+
+        </dt>
+        <dd>Extract TLS summaries or bootstrap replicates</dd>
 
         <dt>
 
@@ -182,7 +187,21 @@
           <code><a href="fit_tls.html">fit_tls()</a></code>
 
         </dt>
-        <dd>Fit a single-stage 4PL thermal-load-sensitivity model by maximum likelihood</dd>
+        <dd>Fit a single-stage thermal-load-sensitivity model by maximum likelihood</dd>
+
+        <dt>
+
+          <code><a href="fit_lognormal.html">fit_lognormal()</a></code>
+
+        </dt>
+        <dd>Fit a four-parameter log-normal thermal-survival curve</dd>
+
+        <dt>
+
+          <code><a href="fit_weibull.html">fit_weibull()</a></code>
+
+        </dt>
+        <dd>Fit a four-parameter Weibull thermal-survival curve</dd>
 
         <dt>
 
@@ -384,7 +403,7 @@
           <code><a href="simulate_tls.html">simulate_tls()</a></code>
 
         </dt>
-        <dd>Simulate survival-count data from the 4PL thermal-load-sensitivity model</dd>
+        <dd>Simulate survival-count data from a thermal-load-sensitivity model</dd>
       </dl></div><div class="section level2">
       <h2 id="utilities">Utilities<a class="anchor" aria-label="anchor" href="#utilities"></a></h2>
 

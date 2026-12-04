@@ -30,7 +30,13 @@ fit_4pl(
   start = NULL,
   control = list(),
   trace = FALSE,
-  quiet = FALSE
+  quiet = FALSE,
+  ...,
+  fixed_low = NULL,
+  fixed_up = NULL,
+  fix_asymptotes = NULL,
+  lower = NULL,
+  upper = NULL
 )
 ```
 
@@ -40,6 +46,9 @@ fit_4pl(
 
   Output of
   [`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md).
+  The current function records input units there; for data created by an
+  older release with a non-minute standardized-unit marker, `fit_4pl()`
+  converts durations to minutes and reports the conversion.
 
 - ctmax, z, up, low, k, by:
 
@@ -72,9 +81,10 @@ fit_4pl(
 
 - bounds:
 
-  Asymptote range. Only `c(0, 1)` is currently accepted. Supply survival
-  as a probability in `[0, 1]` and let the model estimate `low` and `up`
-  within that range; non-default bounds stop with an error.
+  Finite ordered range for estimated asymptotes, contained in `[0, 1]`.
+  Defaults to `c(0, 1)`. The bayesTLS aliases `lower` and `upper` can
+  set either endpoint separately; they cannot be combined with a custom
+  `bounds` value.
 
 - family:
 
@@ -86,10 +96,65 @@ fit_4pl(
   Default interval method for downstream extraction (`"profile"`,
   `"wald"`, or `"bootstrap"`); stored in the object.
 
-- start, control, trace, quiet:
+- start:
 
-  Passed to the engine
+  Initial values passed to the engine
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+
+- control:
+
+  A list containing optional `optimizer` controls for
+  [`stats::nlminb()`](https://rdrr.io/r/stats/nlminb.html) and an
+  optional logical `trace` flag. Optimizer settings must be finite
+  numeric values in their valid ranges; `scale` may be a positive
+  numeric vector passed to
+  [`nlminb()`](https://rdrr.io/r/stats/nlminb.html), while `scale.init`
+  is a scalar. `abs.tol = 0` disables the absolute convergence check.
+  Integer controls must fit R's integer range. Bayesian HMC controls
+  such as `adapt_delta` and `max_treedepth` are rejected because freqTLS
+  does not run a sampler.
+
+- trace:
+
+  Logical scalar; print optimiser progress. `NA` and non-logical values
+  are rejected.
+
+- quiet:
+
+  Logical; suppress diagnostic messages and warnings from the underlying
+  fit when `TRUE`.
+
+- ...:
+
+  Recognized bayesTLS-only fitting arguments are rejected with guidance
+  because freqTLS does not run Bayesian sampling. Use formulas for
+  random-intercept structure and `start`, `control`, and `quiet` for the
+  maximum-likelihood optimizer.
+
+- fixed_low:
+
+  Optional exact value for the constant lower asymptote. It must lie in
+  `bounds` and remain below the estimated upper band. This and the other
+  asymptote controls are trailing named arguments, preserving the
+  existing positional interface.
+
+- fixed_up:
+
+  Optional exact value for the constant upper asymptote. It must lie in
+  `bounds` and remain above the estimated lower band. Fix both to fit a
+  two-parameter logistic curve.
+
+- fix_asymptotes:
+
+  Bayesian-style asymptote pinning. `TRUE` fixes both to the padded
+  edges of the disjoint bands; `"low"` or `"up"` fixes one, and a named
+  numeric vector fixes selected values within their bands.
+
+- lower, upper:
+
+  Optional bayesTLS-compatible aliases for the lower and upper endpoints
+  of `bounds`; omitted endpoints retain 0 and 1. These aliases cannot be
+  combined with a non-default `bounds` value.
 
 ## Value
 
@@ -115,7 +180,7 @@ Run
 before interpreting the fit. It gives a concrete recovery action for
 each data-adequacy warning;
 [`vignette("profile-likelihood")`](https://itchyshin.github.io/freqTLS/articles/profile-likelihood.md)
-explains open profiles and the bootstrap fallback.
+explains open profiles and the fit-specific bootstrap / Wald fallback.
 
 ## See also
 
@@ -127,15 +192,20 @@ explains open profiles and the bootstrap fallback.
 ## Examples
 
 ``` r
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(
   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE
 )
 coef(fit)
 #>         low          up           k       CTmax           z 
-#>  0.01990612  0.97732869  4.89171231 28.81675603  3.99803137 
+#>  0.01990609  0.97732873  4.89170992 35.92586046  3.99803066 
+fit_2pl <- fit_4pl(
+  dat, family = "binomial", t_ref = 60, fixed_low = 0, fixed_up = 1,
+  quiet = TRUE
+)
 ```

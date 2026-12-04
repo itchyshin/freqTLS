@@ -17,7 +17,7 @@ sub-parameter."><meta property="og:image" content="https://itchyshin.github.io/f
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,8 +49,6 @@ sub-parameter."><meta property="og:image" content="https://itchyshin.github.io/f
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -112,12 +110,15 @@ continuous covariate (<code>log_k ~ body_size</code>), or an intercept — and n
 share one factor or match the headline-parameter grouping. <code>CTmax</code> and <code>log_z</code>
 accept fixed-effect formulas but must produce the same model-matrix columns
 (for example, use <code>CTmax ~ group, log_z ~ group</code>); their supported random-
-intercept groupings may differ. A single random intercept,
-<code>&lt;param&gt; ~ &lt;fixed&gt; + (1 | group)</code>, is accepted on <code>CTmax</code>, <code>log_z</code>, <code>low</code>, and
-<code>log_k</code> (one grouping factor each, intercept only) – but not on the upper
-asymptote <code>up</code>, for which the compiled objective has no random-intercept term. Putting the same
-grouping factor on two or more of them fits independent variances (no
-correlation term) and warns. Phylogenetic covariance structures (for
+intercept groupings may differ. <code>CTmax</code> accepts multiple additive independent
+intercepts, such as <code>CTmax ~ 1 + (1 | plant) + (1 | meas_day)</code>, when they
+encode distinct grouping partitions. Aliased grouping columns are rejected
+because only the sum of their variances is identifiable. <code>log_z</code>,
+<code>low</code>, and <code>log_k</code> accept at most one grouping factor each. All random
+intercepts are independent; putting the same grouping factor on two or more
+coordinates fits separate variances (no correlation term) and warns. Random
+intercepts are not supported on the upper asymptote <code>up</code>. Phylogenetic
+covariance structures (for
 example, <code>gr(species, cov = tree)</code>) are not implemented; use <code>bayesTLS</code> for
 that model.</p>
     </div>

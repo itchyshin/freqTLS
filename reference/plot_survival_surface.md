@@ -18,7 +18,10 @@ plot_survival_surface(fit, temps = NULL, times = NULL, contour = TRUE, ...)
 - fit:
 
   A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  or workflow object from
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
+  Workflow objects retain the standardized duration unit.
 
 - temps, times:
 
@@ -41,9 +44,12 @@ A `ggplot` object.
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-               family = "binomial", tref = 60)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
+dat <- standardize_data(d, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes")
+fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+  method = "wald", quiet = TRUE)
 plot_survival_surface(fit)
 
 ```

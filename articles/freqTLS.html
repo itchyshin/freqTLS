@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -94,18 +92,21 @@
 
     
     
-<p><code>freqTLS</code> fits single-stage four-parameter logistic (4PL)
-thermal-load-sensitivity (TLS) / thermal death-time models by maximum
-likelihood, parameterised <strong>directly in
-<code>CTmax</code></strong> (the critical thermal maximum at the
-reference time <code>tref</code>) <strong>and <code>z</code></strong>
-(thermal sensitivity, degrees Celsius per order-of-magnitude change in
-exposure duration). It returns prior-free <strong>frequentist</strong>
-confidence intervals — Wald, profile-likelihood (asymmetry-respecting,
-the default), and bootstrap. It is the likelihood complement to the
-Bayesian <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>
-package. The thermal-load-sensitivity modelling framework was introduced
-by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier; see
+<p><code>freqTLS</code> fits single-stage thermal-load-sensitivity (TLS)
+/ thermal death-time models by maximum likelihood, parameterised
+<strong>directly in <code>CTmax</code></strong> (the critical thermal
+maximum at the reference time <code>tref</code>) <strong>and
+<code>z</code></strong> (thermal sensitivity, degrees Celsius per
+order-of-magnitude change in exposure duration). It returns prior-free
+<strong>frequentist</strong> confidence intervals — Wald,
+profile-likelihood (asymmetry-respecting, the default), and bootstrap.
+It is the likelihood complement to the Bayesian <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>
+package. The default is the log-logistic 4PL used for the matched
+bayesTLS benchmark; <code><a href="../reference/fit_tls.html">fit_tls()</a></code> also supports log-normal and
+two midpoint-centred Weibull curves (see
+<code><a href="../articles/model-math.html">vignette("model-math")</a></code>). The thermal-load-sensitivity
+modelling framework was introduced by Daniel W. A. Noble, Pieter A.
+Arnold, and Patrice Pottier; see
 <code><a href="../articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code> for the comparison
 boundary.</p>
 <p>This vignette walks through the core loop: simulate → fit →
@@ -113,7 +114,7 @@ confidence intervals → plot. It runs end to end with a small simulation
 and needs no Stan, no MCMC, and no internet.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; freqTLS 0.1.0</span></span>
+<span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
 <span><span class="co">#&gt;   bioRxiv. doi:10.64898/2026.07.16.738378</span></span>
@@ -135,23 +136,24 @@ grows.</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
 <span>  temps  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
-<span>  times  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span>,</span>
+<span>  times  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>,</span>
 <span>  reps   <span class="op">=</span> <span class="fl">3</span>,</span>
 <span>  n      <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  CTmax  <span class="op">=</span> <span class="fl">36</span>,</span>
 <span>  z      <span class="op">=</span> <span class="fl">4</span>,</span>
 <span>  phi    <span class="op">=</span> <span class="fl">50</span>,</span>
 <span>  family <span class="op">=</span> <span class="st">"beta_binomial"</span>,</span>
+<span>  tref   <span class="op">=</span> <span class="fl">60</span>,</span>
 <span>  seed   <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">dat</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   temp duration total survived          p</span></span>
-<span><span class="co">#&gt; 1   30      0.5    20       20 0.97988215</span></span>
-<span><span class="co">#&gt; 2   32      0.5    20       18 0.97856626</span></span>
-<span><span class="co">#&gt; 3   34      0.5    20       20 0.96282035</span></span>
-<span><span class="co">#&gt; 4   36      0.5    20       17 0.80560767</span></span>
-<span><span class="co">#&gt; 5   38      0.5    20        3 0.27915697</span></span>
-<span><span class="co">#&gt; 6   40      0.5    20        2 0.04828075</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   30       30    20       20 0.97988215</span></span>
+<span><span class="co">#&gt; 2   32       30    20       18 0.97856626</span></span>
+<span><span class="co">#&gt; 3   34       30    20       20 0.96282035</span></span>
+<span><span class="co">#&gt; 4   36       30    20       17 0.80560767</span></span>
+<span><span class="co">#&gt; 5   38       30    20        3 0.27915697</span></span>
+<span><span class="co">#&gt; 6   40       30    20        2 0.04828075</span></span></code></pre></div>
 <p>Each row is one temperature-by-duration cell: <code>survived</code>
 out of <code>total</code> individuals survived the exposure. The true
 parameters used to generate the data are kept as an attribute, which is
@@ -188,7 +190,7 @@ minute. Bare formula/column data must already use minutes.</p>
 <span>  duration <span class="op">=</span> <span class="st">"duration"</span>,</span>
 <span>  n_total  <span class="op">=</span> <span class="st">"total"</span>,</span>
 <span>  n_surv   <span class="op">=</span> <span class="st">"survived"</span>,</span>
-<span>  duration_unit <span class="op">=</span> <span class="st">"hours"</span></span>
+<span>  duration_unit <span class="op">=</span> <span class="st">"minutes"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_4pl.html">fit_4pl</a></span><span class="op">(</span><span class="va">std</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span><span class="op">)</span></span>
@@ -197,7 +199,8 @@ minute. Bare formula/column data must already use minutes.</p>
 <span><span class="co">#&gt;   Data:    105 rows; 7 temperatures; 5 durations</span></span>
 <span><span class="co">#&gt;   T_bar:   36.00</span></span>
 <span><span class="co">#&gt;   Family:  beta_binomial (relative threshold, t_ref = 60 minutes)</span></span>
-<span><span class="co">#&gt;   Fit:     converged (pdHess = TRUE); default CI method = profile</span></span></code></pre></div>
+<span><span class="co">#&gt;   Fit:     converged (pdHess = TRUE); default CI method = profile</span></span>
+<span><span class="co">#&gt;   Model:   low ~ 1; up ~ 1; k ~ 1</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="formula-interface">Formula interface<a class="anchor" aria-label="anchor" href="#formula-interface"></a>
 </h3>
@@ -208,8 +211,8 @@ shorthand (for example, <code>by = "population"</code>). The engine also
 exposes the explicit 4PL formula grammar through <code><a href="../reference/tls_bf.html">tls_bf()</a></code>:
 the response is survival counts, <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code> identifies
 duration, and <code>temp()</code> identifies assay temperature. The
-following formula still fits the single-stage 4PL, not an ordinary
-linear model; it matches the preceding fit:</p>
+following formula fits the default log-logistic 4PL rather than an
+ordinary linear model; it matches the preceding fit:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span><span class="va">survived</span> <span class="op">|</span> <span class="fu">trials</span><span class="op">(</span><span class="va">total</span><span class="op">)</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">duration</span><span class="op">)</span> <span class="op">+</span> <span class="fu">temp</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -217,60 +220,110 @@ linear model; it matches the preceding fit:</p>
 <span>  family <span class="op">=</span> <span class="st">"beta_binomial"</span>,</span>
 <span>  tref   <span class="op">=</span> <span class="fl">60</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit_f</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Mean relative difference: 0.105005"</span></span></code></pre></div>
-<p>The grammar scales well beyond a single ungrouped fit: each
-sub-parameter can take a grouping factor, a continuous covariate, or an
-<code>lme4</code>-style random intercept. See <strong>Going
-further</strong> below.</p>
-<p>The print method reports the headline quantities (<code>CTmax</code>,
-<code>z</code>), the shape parameters (<code>low</code>,
-<code>up</code>, <code>k</code>), the overdispersion <code>phi</code>,
-and the convergence status. <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> adds standard errors
-and the log-likelihood:</p>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Logic.html" class="external-link">isTRUE</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit_f</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, tolerance <span class="op">=</span> <span class="fl">1e-8</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>The grammar also supports fixed effects on each model coordinate.
+Independent random intercepts are available for <code>CTmax</code>,
+<code>log_z</code>, <code>low</code>, and <code>log_k</code>; only
+<code>CTmax</code> accepts multiple additive grouping terms.
+<code>up</code> supports fixed effects but not random effects. See
+<strong>Going further</strong> below for the exact boundaries.</p>
+<p>Printing <code>fit</code> reports the data, family, reference time,
+fitted formulas, and convergence status. <code>summary(fit)</code>
+reports the parameter estimates and Wald tests; it marks continuous
+shape coefficients on their link scale and adds the log-likelihood:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;freqTLS beta_binomial 4PL fit&gt; summary</span></span>
+<span><span class="co">#&gt; &lt;freqTLS beta_binomial loglogistic fit&gt; summary</span></span>
 <span><span class="co">#&gt; Call: fit_tls(x = ff, family = fam_name, tref = t_ref, start = start, control =</span></span>
-<span><span class="co">#&gt; control, trace = trace, quiet = quiet, data = data)</span></span>
+<span><span class="co">#&gt; control, trace = trace, quiet = quiet, data = data, left_censored =</span></span>
+<span><span class="co">#&gt; left_censored_arg, censor_limit = censor_limit_arg, bounds = bounds, fixed_low</span></span>
+<span><span class="co">#&gt; = fixed_low, fixed_up = fixed_up)</span></span>
 <span><span class="co">#&gt; Reference time (tref): 60 | family: beta_binomial</span></span>
 <span><span class="co">#&gt; Data: 105 observations, ungrouped</span></span>
+<span><span class="co">#&gt; Shape formulas: low ~ 1; up ~ 1; k ~ 1</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Coefficients (natural scale; Wald z-test):</span></span>
-<span><span class="co">#&gt;  parameter group estimate std.error z value  Pr(&gt;|z|)</span></span>
-<span><span class="co">#&gt;        low         0.0328  0.008901   3.685 2.284e-04</span></span>
-<span><span class="co">#&gt;         up         0.9761  0.009545 102.300 0.000e+00</span></span>
-<span><span class="co">#&gt;          k         5.4080  0.684200   7.904 2.696e-15</span></span>
-<span><span class="co">#&gt;      CTmax   all  36.0000  0.129300 278.500 0.000e+00</span></span>
-<span><span class="co">#&gt;          z   all   3.9010  0.236600  16.490 4.262e-61</span></span>
-<span><span class="co">#&gt;        phi        26.6800 10.640000   2.507 1.219e-02</span></span>
+<span><span class="co">#&gt; Coefficients (scale shown per row; Wald z-test):</span></span>
+<span><span class="co">#&gt;  parameter group   scale estimate std.error z value  Pr(&gt;|z|)</span></span>
+<span><span class="co">#&gt;        low       natural   0.0328  0.008901   3.685 2.284e-04</span></span>
+<span><span class="co">#&gt;         up       natural   0.9761  0.009545 102.300 0.000e+00</span></span>
+<span><span class="co">#&gt;          k       natural   5.4080  0.684200   7.904 2.696e-15</span></span>
+<span><span class="co">#&gt;      CTmax   all natural  36.0000  0.129300 278.500 0.000e+00</span></span>
+<span><span class="co">#&gt;          z   all natural   3.9010  0.236600  16.490 4.262e-61</span></span>
+<span><span class="co">#&gt;        phi       natural  26.6800 10.640000   2.507 1.219e-02</span></span>
 <span><span class="co">#&gt; Optimiser: nlminb | code 0 | pdHess TRUE | converged (pdHess)</span></span>
 <span><span class="co">#&gt; logLik -152.8 | df 6 | AIC 317.6</span></span></code></pre></div>
-<p>A tidy, broom-style table first shows all natural-scale 4PL
-parameters. Dedicated extractors are useful when a later analysis needs
-only the headline quantities:</p>
+</div>
+</div>
+<div class="section level2">
+<h2 id="continuous-proportions-with-a-detection-limit">Continuous proportions with a detection limit<a class="anchor" aria-label="anchor" href="#continuous-proportions-with-a-detection-limit"></a>
+</h2>
+<p>For continuous survival proportions, the <code>beta</code> family can
+account for an assay that records only that survival fell below a known
+lower detection limit. Supply an explicit logical censor flag and the
+limit; freqTLS uses the Beta probability below that limit for flagged
+rows. It never infers censoring from a zero. This example creates
+thresholded observations from a simulated Beta dataset and reports the
+censor count and limit range in the fitted-model printout.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">beta_raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
+<span>  family <span class="op">=</span> <span class="st">"beta"</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">5</span>,</span>
+<span>  CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, phi <span class="op">=</span> <span class="fl">35</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">22</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">detection_limit</span> <span class="op">&lt;-</span> <span class="fl">0.02</span></span>
+<span><span class="va">beta_raw</span><span class="op">$</span><span class="va">limit</span> <span class="op">&lt;-</span> <span class="va">detection_limit</span></span>
+<span><span class="va">beta_raw</span><span class="op">$</span><span class="va">below_limit</span> <span class="op">&lt;-</span> <span class="va">beta_raw</span><span class="op">$</span><span class="va">prop</span> <span class="op">&lt;=</span> <span class="va">detection_limit</span></span>
+<span><span class="va">beta_raw</span><span class="op">$</span><span class="va">recorded_prop</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">beta_raw</span><span class="op">$</span><span class="va">below_limit</span>, <span class="va">detection_limit</span>,</span>
+<span>                                 <span class="va">beta_raw</span><span class="op">$</span><span class="va">prop</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">beta_raw</span><span class="op">$</span><span class="va">below_limit</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">beta_std</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/standardize_data.html">standardize_data</a></span><span class="op">(</span></span>
+<span>  <span class="va">beta_raw</span>, temp <span class="op">=</span> <span class="st">"temp"</span>, duration <span class="op">=</span> <span class="st">"duration"</span>, proportion <span class="op">=</span> <span class="st">"recorded_prop"</span>,</span>
+<span>  left_censored <span class="op">=</span> <span class="st">"below_limit"</span>, censor_limit <span class="op">=</span> <span class="st">"limit"</span>,</span>
+<span>  duration_unit <span class="op">=</span> <span class="st">"minutes"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">beta_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_4pl.html">fit_4pl</a></span><span class="op">(</span><span class="va">beta_std</span>, family <span class="op">=</span> <span class="st">"beta"</span>, t_ref <span class="op">=</span> <span class="fl">60</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">beta_fit</span></span>
+<span><span class="co">#&gt; &lt;freq_tls&gt;</span></span>
+<span><span class="co">#&gt;   Data:    175 rows; 7 temperatures; 5 durations</span></span>
+<span><span class="co">#&gt;   T_bar:   36.00</span></span>
+<span><span class="co">#&gt;   Family:  beta (relative threshold, t_ref = 60 minutes)</span></span>
+<span><span class="co">#&gt;   Fit:     converged (pdHess = TRUE); default CI method = profile</span></span>
+<span><span class="co">#&gt;   Model:   low ~ 1; up ~ 1; k ~ 1</span></span>
+<span><span class="co">#&gt;   Left-censored Beta rows: 38; detection limits: 0.02 to 0.02</span></span></code></pre></div>
+<p>The likelihood uses exact Beta densities for uncensored proportions
+and the lower-tail probability for flagged rows. Use the fit diagnostics
+to check that the censoring pattern still identifies the thermal curve;
+if the profile does not close, inspect the assay limit and use a
+bootstrap interval as a sensitivity check.</p>
+<p>A tidy, broom-style table reports constant and cell-mean shapes on
+the natural scale, while general shape coefficients and their Wald
+limits remain on the fitted link scale. Its <code>scale</code> column
+describes the displayed estimate and confidence limits: it says
+<code>natural</code> for response-scale estimates and names the link for
+general shape coefficients. Covariate-model <code>z</code> rows are
+exponentiated multipliers on the natural scale. Dedicated extractors are
+useful when a later analysis needs only the headline quantities:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/tidy_parameters.html">tidy_parameters</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 8</span></span></span>
-<span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale   </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> low       <span style="color: #BB0000;">NA</span>      0.032<span style="text-decoration: underline;">8</span>   0.008<span style="text-decoration: underline;">90</span>   0.019<span style="text-decoration: underline;">1</span>    0.055<span style="text-decoration: underline;">7</span> wald          logit   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> up        <span style="color: #BB0000;">NA</span>      0.976    0.009<span style="text-decoration: underline;">54</span>   0.957     0.995  wald          identity</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> k         <span style="color: #BB0000;">NA</span>      5.41     0.684     4.21      6.95   wald          log     </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> CTmax     all    36.0      0.129    35.7      36.3    wald          identity</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> z         all     3.90     0.237     3.46      4.40   wald          log     </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> phi       <span style="color: #BB0000;">NA</span>     26.7     10.6      12.1      58.9    wald          log</span></span>
+<span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale  </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> low       <span style="color: #BB0000;">NA</span>      0.032<span style="text-decoration: underline;">8</span>   0.008<span style="text-decoration: underline;">90</span>   0.019<span style="text-decoration: underline;">1</span>    0.055<span style="text-decoration: underline;">7</span> wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> up        <span style="color: #BB0000;">NA</span>      0.976    0.009<span style="text-decoration: underline;">54</span>   0.957     0.995  wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> k         <span style="color: #BB0000;">NA</span>      5.41     0.684     4.21      6.95   wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> CTmax     all    36.0      0.129    35.7      36.3    wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> z         all     3.90     0.237     3.46      4.40   wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> phi       <span style="color: #BB0000;">NA</span>     26.7     10.6      12.1      58.9    wald          natural</span></span>
 <span><span class="fu"><a href="../reference/get_ctmax.html">get_ctmax</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 8</span></span></span>
-<span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale   </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax     all       36.0     0.129     35.7      36.3 wald          identity</span></span>
+<span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale  </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax     all       36.0     0.129     35.7      36.3 wald          natural</span></span>
 <span><span class="fu"><a href="../reference/get_z.html">get_z</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 8</span></span></span>
-<span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> z         all       3.90     0.237     3.46      4.40 wald          log</span></span></code></pre></div>
-</div>
+<span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale  </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> z         all       3.90     0.237     3.46      4.40 wald          natural</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="profile-likelihood-confidence-intervals">Profile-likelihood confidence intervals<a class="anchor" aria-label="anchor" href="#profile-likelihood-confidence-intervals"></a>
@@ -284,7 +337,7 @@ from the maximum stays below the profile-<span class="math inline">t</span> cuto
 freedom, not <span class="math inline">\chi^2_1</span>; see
 <code><a href="../articles/frequentist-and-bayesian.html">vignette("frequentist-and-bayesian")</a></code>), found by
 root-finding on each side of the MLE.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 8</span></span></span>
 <span><span class="co">#&gt;   parameter conf.low conf.high estimate level method  scale    conf.status</span></span>
@@ -296,14 +349,17 @@ root-finding on each side of the MLE.</p>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> z             3.43      4.38     3.90  0.95 profile log   ok</span></span></code></pre></div>
 <p>These are <strong>confidence</strong> intervals, not posteriors: they
-carry no prior, and they need not be symmetric about the estimate. The
-<code>conf.status</code> column reports <code>"ok"</code> when the
-profile closes on both sides; a weakly identified parameter is flagged
-rather than given a fabricated bound (see
+carry no prior, and they need not be symmetric about the estimate. Check
+both <code>method</code> and <code>conf.status</code>:
+<code>conf.status = "ok"</code> means the profile closed only when
+<code>method = "profile"</code>. With the default fallback, an open or
+weakly identified profile may instead return a Wald or bootstrap
+interval, which has a different <code>method</code>. Set
+<code>fallback = FALSE</code> to inspect the profile-only result (see
 <code><a href="../articles/profile-likelihood.html">vignette("profile-likelihood")</a></code>).</p>
 <p>For comparison, the first-order Wald interval is available with
 <code>method = "wald"</code>:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 8</span></span></span>
 <span><span class="co">#&gt;   parameter conf.low conf.high estimate level method scale    conf.status</span></span>
@@ -317,7 +373,7 @@ rather than given a fabricated bound (see
 <p><code><a href="../reference/plot_survival_curves.html">plot_survival_curves()</a></code> draws the fitted survival
 probability against exposure duration, one curve per temperature, with
 the observed proportions overlaid:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
 <p><img src="freqTLS_files/figure-html/survival-curves-1.png" class="r-plt" alt="Fitted 4PL survival curves: survival probability declining with exposure duration, one curve per assay temperature, with observed proportions as points." width="576"></p>
 <p>The default uncertainty display is the <strong>Confidence
@@ -327,11 +383,26 @@ iconography, because these are likelihood intervals. Read the lens
 <strong>width</strong> as the confidence interval and the <strong>hollow
 circle</strong> as the maximum-likelihood estimate. Do not use overlap
 as a hypothesis test; inspect the reported contrast or confidence
-interval for that question. A hollow point with <em>no</em> lens flags a
-profile that did not close (a weakly identified parameter).</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+interval for that question. With fallback enabled, the lens may show a
+Wald or bootstrap interval when a profile does not close, so check the
+<code>method</code> and <code>conf.status</code> in
+<code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>. The plot call returns a <code>ggplot</code>, not
+the interval table:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="freqTLS_files/figure-html/confidence-eye-1.png" class="r-plt" alt="Confidence Eye plot: independently scaled pale outlined lenses spanning profile-likelihood intervals, with dark centre marks and hollow point estimates, for CTmax and z." width="576"></p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">profile_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span>
+<span><span class="va">profile_ci</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"method"</span>, <span class="st">"conf.status"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 3</span></span></span>
+<span><span class="co">#&gt;   parameter method  conf.status</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax     profile ok         </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> z         profile ok</span></span></code></pre></div>
+<p>To inspect an open profile directly without an automatic fallback,
+set <code>fallback = FALSE</code>. An unavailable interval may reflect
+an open profile, an invalid profile center, or an unusable Hessian; read
+<code>conf.status</code> before interpreting missing limits.</p>
 </div>
 <div class="section level2">
 <h2 id="going-further-groups-shape-predictors-and-random-effects">Going further: groups, shape predictors, and random effects<a class="anchor" aria-label="anchor" href="#going-further-groups-shape-predictors-and-random-effects"></a>
@@ -353,11 +424,11 @@ so the grouped term is written <code>log_z ~ group</code>. Intervals are
 still requested by the natural-scale name (<code>z:cool</code>, not
 <code>log_z:cool</code>) — <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code> converts
 internally:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dat_grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
-<span>  temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">3</span>, n <span class="op">=</span> <span class="fl">20</span>,</span>
+<span>  temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">3</span>, n <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cool"</span>, <span class="st">"warm"</span><span class="op">)</span>, CTmax <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">34</span>, <span class="fl">38</span><span class="op">)</span>, z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>,</span>
-<span>  phi <span class="op">=</span> <span class="fl">50</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span>, seed <span class="op">=</span> <span class="fl">2</span></span>
+<span>  phi <span class="op">=</span> <span class="fl">50</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">fit_grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span></span>
@@ -369,23 +440,23 @@ internally:</p>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/tidy_parameters.html">tidy_parameters</a></span><span class="op">(</span><span class="va">fit_grp</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 8 × 8</span></span></span>
-<span><span class="co">#&gt;   parameter  group estimate std.error conf.low conf.high interval_type scale   </span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> low        <span style="color: #BB0000;">NA</span>      0.019<span style="text-decoration: underline;">9</span>   0.004<span style="text-decoration: underline;">59</span>   0.012<span style="text-decoration: underline;">7</span>    0.031<span style="text-decoration: underline;">3</span> wald          logit   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> up         <span style="color: #BB0000;">NA</span>      0.979    0.007<span style="text-decoration: underline;">94</span>   0.964     0.995  wald          identity</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> k          <span style="color: #BB0000;">NA</span>      4.79     0.404     4.06      5.66   wald          log     </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> CTmax:cool cool   28.9      0.288    28.3      29.5    wald          identity</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> CTmax:warm warm   29.0      0.390    28.2      29.8    wald          identity</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> z:cool     cool    2.82     0.180     2.49      3.20   wald          log     </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> z:warm     warm    4.98     0.254     4.50      5.51   wald          log     </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> phi        <span style="color: #BB0000;">NA</span>     27.5      8.26     15.3      49.8    wald          log</span></span>
+<span><span class="co">#&gt;   parameter  group estimate std.error conf.low conf.high interval_type scale  </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> low        <span style="color: #BB0000;">NA</span>      0.019<span style="text-decoration: underline;">9</span>   0.004<span style="text-decoration: underline;">59</span>   0.012<span style="text-decoration: underline;">7</span>    0.031<span style="text-decoration: underline;">3</span> wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> up         <span style="color: #BB0000;">NA</span>      0.979    0.007<span style="text-decoration: underline;">94</span>   0.964     0.995  wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> k          <span style="color: #BB0000;">NA</span>      4.79     0.404     4.06      5.66   wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> CTmax:cool cool   33.9      0.103    33.7      34.1    wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> CTmax:warm warm   37.9      0.148    37.6      38.2    wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> z:cool     cool    2.82     0.180     2.49      3.20   wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">7</span> z:warm     warm    4.98     0.254     4.50      5.51   wald          natural</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">8</span> phi        <span style="color: #BB0000;">NA</span>     27.5      8.26     15.3      49.8    wald          natural</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit_grp</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax:cool"</span>, <span class="st">"CTmax:warm"</span>, <span class="st">"z:cool"</span>, <span class="st">"z:warm"</span><span class="op">)</span>,</span>
 <span>        method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 4 × 8</span></span></span>
 <span><span class="co">#&gt;   parameter  conf.low conf.high estimate level method  scale    conf.status</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax:cool    28.3      29.5     28.9   0.95 profile identity ok         </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> CTmax:warm    28.2      29.8     29.0   0.95 profile identity ok         </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax:cool    33.7      34.1     33.9   0.95 profile identity ok         </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> CTmax:warm    37.6      38.2     37.9   0.95 profile identity ok         </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> z:cool         2.47      3.18     2.82  0.95 profile log      ok         </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> z:warm         4.48      5.49     4.98  0.95 profile log      ok</span></span></code></pre></div>
 <p><strong>Shape predictors.</strong> The shape parameters are no longer
@@ -397,11 +468,11 @@ covariate (for example <code>low ~ group</code> or
 <code>(1 | group)</code> term to let a sub-parameter vary across groups
 drawn from a population — here <code>CTmax</code> varies by
 <code>colony</code>:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dat_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
-<span>  temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">2</span>, n <span class="op">=</span> <span class="fl">20</span>,</span>
+<span>  temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">2</span>, n <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, phi <span class="op">=</span> <span class="fl">50</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span>,</span>
-<span>  re_sd <span class="op">=</span> <span class="fl">1.2</span>, n_re_groups <span class="op">=</span> <span class="fl">10</span>, seed <span class="op">=</span> <span class="fl">3</span></span>
+<span>  re_sd <span class="op">=</span> <span class="fl">1.2</span>, n_re_groups <span class="op">=</span> <span class="fl">10</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">3</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">fit_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span></span>
@@ -411,13 +482,13 @@ drawn from a population — here <code>CTmax</code> varies by
 <span>  data <span class="op">=</span> <span class="va">dat_re</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">fit_re</span></span>
-<span><span class="co">#&gt; &lt;freqTLS beta_binomial 4PL fit&gt;</span></span>
+<span><span class="co">#&gt; &lt;freqTLS beta_binomial loglogistic fit&gt;</span></span>
 <span><span class="co">#&gt; Call: fit_tls(x = tls_bf(survived | trials(total) ~ time(duration) +</span></span>
 <span><span class="co">#&gt; temp(temp), CTmax ~ (1 | colony)), family = "beta_binomial", tref = 60, data =</span></span>
 <span><span class="co">#&gt; dat_re)</span></span>
 <span><span class="co">#&gt; Reference time (tref): 60 | CTmax defined at this time</span></span>
 <span><span class="co">#&gt; Data: 700 observations, ungrouped; 7 temperatures in [30, 42], 5 durations in</span></span>
-<span><span class="co">#&gt; [0.5, 8]</span></span>
+<span><span class="co">#&gt; [30, 480]</span></span>
 <span><span class="co">#&gt; 5798 survivors of 14000 trials</span></span>
 <span><span class="co">#&gt; Random intercept on CTmax: (1 | colony), 10 groups</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -425,13 +496,12 @@ drawn from a population — here <code>CTmax</code> varies by
 <span><span class="co">#&gt;          low        0.02283  0.002510</span></span>
 <span><span class="co">#&gt;           up        0.98090  0.003458</span></span>
 <span><span class="co">#&gt;            k        5.29100  0.215600</span></span>
-<span><span class="co">#&gt;        CTmax   all 28.76000  0.337500</span></span>
+<span><span class="co">#&gt;        CTmax   all 35.92000  0.315400</span></span>
 <span><span class="co">#&gt;            z   all  4.03100  0.083040</span></span>
 <span><span class="co">#&gt;          phi       49.98000 11.580000</span></span>
 <span><span class="co">#&gt;  sigma_CTmax        0.98690  0.223500</span></span>
-<span><span class="co">#&gt; Optimiser: nloptr_TNEWTON | code 0 | pdHess TRUE | converged (pdHess)</span></span>
-<span><span class="co">#&gt; Message: Refined stationary point accepted by the freqTLS objective/gradient</span></span>
-<span><span class="co">#&gt; contract (NLopt status 1); max|gradient| = 1.505e-05</span></span>
+<span><span class="co">#&gt; Optimiser: nlminb | code 0 | pdHess TRUE | converged (pdHess)</span></span>
+<span><span class="co">#&gt; Message: relative convergence (4)</span></span>
 <span><span class="co">#&gt; logLik -967.4 | df 7 | AIC 1949</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/ranef.html">ranef</a></span><span class="op">(</span><span class="va">fit_re</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 4</span></span></span>
@@ -447,14 +517,15 @@ drawn from a population — here <code>CTmax</code> varies by
 <code>sigma_CTmax</code> is its standard deviation and
 <code><a href="../reference/ranef.html">ranef()</a></code> returns the per-colony BLUPs. The population
 <code>CTmax</code> interval is profiled under the random effect
-(<code>confint(fit_re, "CTmax")</code>, the default), which propagates
-the variance-component uncertainty that a Wald interval would
-understate. Single random intercepts are supported on
-<code>CTmax</code>, <code>log_z</code>, <code>low</code>, and
-<code>log_k</code>; see <code><a href="../articles/random-effects.html">vignette("random-effects")</a></code> for the
-full hierarchical workflow and the few-groups caveats (the variance
-components are biased low when fewer than about eight groups are
-sampled).</p>
+(<code>confint(fit_re, "CTmax")</code>, the default), so uncertainty in
+the variance component is included. Independent random intercepts are
+supported on <code>CTmax</code>, <code>log_z</code>, <code>low</code>,
+and <code>log_k</code>, with multiple additive grouping terms on
+<code>CTmax</code>; see <code><a href="../articles/random-effects.html">vignette("random-effects")</a></code> for the
+hierarchical workflow. Interpret variance components and intervals
+cautiously with few groups. In a binomial random-intercept simulation,
+coverage could fall below the nominal level even when the fit
+converged.</p>
 </div>
 <div class="section level2">
 <h2 id="the-core-workflow-at-a-glance">The core workflow at a glance<a class="anchor" aria-label="anchor" href="#the-core-workflow-at-a-glance"></a>
@@ -467,9 +538,11 @@ of current <code>bayesTLS</code> functions. <code><a href="../reference/extract_
 remains an optional compatibility-oriented bootstrap bundle;
 <code><a href="../reference/tls.html">tls()</a></code> is the primary quantity extractor in this package.
 The <strong>“freqTLS extras”</strong> box (gold, upper right) is the
-frequentist-only addition — Wald / profile / bootstrap intervals and the
-Confidence Eye — and the dashed <strong>“trace &amp; repair helpers —
-planned”</strong> box is the one piece not yet ported.</p>
+frequentist-only addition: Wald, profile, and bootstrap intervals plus
+the Confidence Eye. The diagram’s dashed panel marks user-supplied
+temperature traces and repair scenarios.
+<code><a href="../reference/predict_heat_injury.html">predict_heat_injury()</a></code> evaluates those scenarios, but
+freqTLS does not fit a heat-injury or repair sub-model.</p>
 <svg xmlns="http://www.w3.org/2000/svg" viewbox="0 0 1500 880" font-family="Helvetica, Arial, sans-serif" width="100%" role="img" aria-labelledby="ftls-map-title ftls-map-desc"><title id="ftls-map-title">freqTLS function map</title>
 <desc id="ftls-map-desc">Maximum-likelihood workflow informed by bayesTLS, not a one-to-one API map. Columns: DATA (standardize_data); FIT (fit_4pl, with make_4pl_formula, tidy_parameters and tdt_parameter_table, and diagnose_tdt_fit and check_tls); DERIVE (tls as the primary quantity extractor, with tls_z, tls_ctmax and tls_tcrit; extract_tdt is an optional compatibility-oriented bootstrap bundle); REPORT and ACCESS (get_ctmax, get_z and get_shape, and the get_*_summary and get_*_draws accessors); PREDICT (predict_survival_curves and predict_heat_injury; temperature traces and any repair scenario are user supplied, not helper APIs or fitted sub-models); and PLOT (the plot_* family, including plot_confidence_eye). A separate two-stage comparison path runs ts_stage1 to ts_stage2 to ts_ci and ts_curve. A highlighted box lists freqTLS interval and diagnostic features.</desc><defs><marker id="arr" markerwidth="9" markerheight="9" refx="7" refy="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#555"></path></marker></defs><rect x="0" y="0" width="1500" height="880" fill="#ffffff"></rect><!-- Title --><text x="40" y="46" font-size="26" font-weight="bold" fill="#333">freqTLS function map</text><text x="42" y="72" font-size="13" fill="#777">Maximum-likelihood workflow informed by bayesTLS; not a one-to-one API map. Report/access and prediction are parallel downstream uses.</text><!-- Column header chips --><g font-size="12" font-weight="bold" text-anchor="middle"><rect x="150" y="98" width="110" height="26" rx="5" fill="#b6d7a8"></rect><text x="205" y="115" fill="#274e13">DATA</text><rect x="330" y="98" width="110" height="26" rx="5" fill="#9fc5e8"></rect><text x="385" y="115" fill="#1c4587">FIT</text><rect x="545" y="98" width="180" height="26" rx="5" fill="#b6d7a8"></rect><text x="635" y="115" fill="#274e13">DERIVE</text><rect x="800" y="98" width="250" height="26" rx="5" fill="#b4a7d6"></rect><text x="925" y="115" fill="#20124d">REPORT / ACCESS</text><rect x="1180" y="98" width="240" height="26" rx="5" fill="#d5a6bd"></rect><text x="1300" y="115" fill="#4c1130">PLOT</text><rect x="800" y="458" width="120" height="26" rx="5" fill="#f9cb9c"></rect><text x="860" y="475" fill="#783f04">PREDICT</text></g><!-- ============ ARROWS (drawn first, under boxes) ============ --><g fill="none" stroke="#888" stroke-width="1.6" stroke-dasharray="5,4"><path d="M128 335 L148 335" marker-end="url(#arr)"></path><!-- raw -> standardize --><path d="M415 246 L415 286" marker-end="url(#arr)"></path><!-- model spec -> fit --><path d="M635 172 L635 210" marker-end="url(#arr)"></path><!-- manual fit -> tls --><path d="M635 408 L635 472" marker-end="url(#arr)"></path><!-- extract -> advanced --><path d="M917 688 L917 668" marker-end="url(#arr)"></path><!-- helpers -> heat injury --><path d="M410 809 L468 809" marker-end="url(#arr)"></path><!-- ts1 -> ts2 --><path d="M630 809 L688 809" marker-end="url(#arr)"></path><!-- ts2 -> ts_ci --></g><g fill="none" stroke="#555" stroke-width="1.8"><path d="M310 336 L328 336" marker-end="url(#arr)"></path><!-- standardize -> fit --><path d="M415 384 L415 438" marker-end="url(#arr)"></path><!-- fit -> tidy_parameters --><path d="M500 322 L543 252" marker-end="url(#arr)"></path><!-- fit -> tls --><path d="M500 352 L543 360" marker-end="url(#arr)"></path><!-- fit -> extract --><path d="M725 250 L798 251" marker-end="url(#arr)"></path><!-- tls -> get_ctmax --><path d="M725 360 L798 360" marker-end="url(#arr)"></path><!-- extract -> accessors --><path d="M1050 251 L1178 384" marker-end="url(#arr)"></path><!-- get_ctmax -> plot --><path d="M1050 360 L1178 396" marker-end="url(#arr)"></path><!-- accessors -> plot --><path d="M1035 528 L1178 424" marker-end="url(#arr)"></path><!-- pred surv -> plot --><path d="M1035 626 L1178 444" marker-end="url(#arr)"></path><!-- pred heat -> plot --><path d="M500 366 L515 366 L515 528 L798 528" marker-end="url(#arr)"></path><!-- fit -> pred surv --><path d="M500 376 L515 376 L515 626 L798 626" marker-end="url(#arr)"></path><!-- fit -> pred heat --></g><!-- ============ BOXES ============ --><!-- raw data --><g text-anchor="middle"><rect x="24" y="300" width="104" height="70" rx="7" fill="#ffffff" stroke="#bbbbbb"></rect><text x="76" y="332" font-size="13" font-weight="bold" fill="#444">raw data</text><text x="76" y="350" font-size="9.5" fill="#777">counts or</text><text x="76" y="362" font-size="9.5" fill="#777">proportions</text></g><!-- standardize_data --><g text-anchor="middle"><rect x="150" y="288" width="160" height="96" rx="7" fill="#d9ead3" stroke="#93c47d"></rect><text x="230" y="334" font-size="15" font-weight="bold" fill="#274e13">standardize_data()</text><text x="230" y="356" font-size="10.5" fill="#666">schema + metadata</text></g><!-- model spec helpers --><g text-anchor="middle"><rect x="330" y="182" width="170" height="64" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="415" y="203" font-size="11.5" font-weight="bold" fill="#555">model spec helpers</text><text x="415" y="221" font-size="9.5" fill="#777">make_4pl_formula(); tls_bf()</text><text x="415" y="234" font-size="9.5" fill="#777">grammar — no priors (ML)</text></g><!-- fit_4pl --><g text-anchor="middle"><rect x="330" y="288" width="170" height="96" rx="7" fill="#cfe2f3" stroke="#6fa8dc"></rect><text x="415" y="332" font-size="16" font-weight="bold" fill="#1c4587">fit_4pl()</text><text x="415" y="354" font-size="10.5" fill="#666">joint ML 4PL workflow</text></g><!-- tidy_parameters (= get_4pl_est) --><g text-anchor="middle"><rect x="330" y="440" width="170" height="74" rx="7" fill="#d9d2e9" stroke="#8e7cc3"></rect><text x="415" y="468" font-size="13.5" font-weight="bold" fill="#20124d">tidy_parameters()</text><text x="415" y="486" font-size="9.5" fill="#666">+ tdt_parameter_table()</text><text x="415" y="499" font-size="9.5" fill="#666">4PL params, bootstrap draws</text></g><!-- diagnostics --><g text-anchor="middle"><rect x="330" y="536" width="170" height="66" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="415" y="557" font-size="11.5" font-weight="bold" fill="#555">diagnostics</text><text x="415" y="575" font-size="9.5" fill="#777">diagnose_tdt_fit(); check_tls()</text><text x="415" y="588" font-size="9.5" fill="#777">convergence, pdHess, 12 warnings</text></g><!-- manual TMB fit --><g text-anchor="middle"><rect x="545" y="120" width="180" height="52" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="635" y="140" font-size="11.5" font-weight="bold" fill="#555">manual TMB fit</text><text x="635" y="157" font-size="9.5" fill="#777">fit_tls() — optional input to tls()</text></g><!-- tls() --><g text-anchor="middle"><rect x="545" y="212" width="180" height="86" rx="7" fill="#d9ead3" stroke="#93c47d"></rect><text x="635" y="248" font-size="16" font-weight="bold" fill="#274e13">tls()</text><text x="635" y="268" font-size="9.5" fill="#666">headline extractor</text><text x="635" y="281" font-size="9.5" fill="#666">+ tls_z / tls_ctmax / tls_tcrit</text></g><!-- extract_tdt() --><g text-anchor="middle"><rect x="545" y="322" width="180" height="86" rx="7" fill="#d9ead3" stroke="#93c47d"></rect><text x="635" y="356" font-size="15" font-weight="bold" fill="#274e13">extract_tdt()</text><text x="635" y="377" font-size="9.5" fill="#666">optional compatibility</text><text x="635" y="390" font-size="9.5" fill="#666">bootstrap bundle</text></g><!-- advanced primitives --><g text-anchor="middle"><rect x="535" y="474" width="200" height="72" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="635" y="496" font-size="11.5" font-weight="bold" fill="#555">advanced primitives</text><text x="635" y="514" font-size="9.5" fill="#777">derive_lt(); derive_ctmax();</text><text x="635" y="527" font-size="9.5" fill="#777">derive_tcrit()</text></g><!-- get_ctmax / get_z / get_shape (= get_tls_est) --><g text-anchor="middle"><rect x="800" y="212" width="250" height="82" rx="7" fill="#d9d2e9" stroke="#8e7cc3"></rect><text x="925" y="245" font-size="14" font-weight="bold" fill="#20124d">get_ctmax() · get_z()</text><text x="925" y="263" font-size="14" font-weight="bold" fill="#20124d">get_shape()</text><text x="925" y="282" font-size="9.5" fill="#666">fit → parameter summaries</text></g><!-- accessors --><g text-anchor="middle"><rect x="800" y="322" width="250" height="82" rx="7" fill="#d9d2e9" stroke="#8e7cc3"></rect><text x="925" y="352" font-size="13.5" font-weight="bold" fill="#20124d">get_*_summary() · get_*_draws()</text><text x="925" y="372" font-size="9.5" fill="#666">per-quantity summaries</text><text x="925" y="385" font-size="9.5" fill="#666">+ bootstrap draws</text></g><!-- predict_survival_curves --><g text-anchor="middle"><rect x="800" y="492" width="235" height="74" rx="7" fill="#fce5cd" stroke="#f6b26b"></rect><text x="917" y="522" font-size="14.5" font-weight="bold" fill="#783f04">predict_survival_curves()</text><text x="917" y="542" font-size="9.5" fill="#666">temp × duration grid</text><text x="917" y="555" font-size="9.5" fill="#666">(+ predict_survival_surface)</text></g><!-- predict_heat_injury --><g text-anchor="middle"><rect x="800" y="586" width="235" height="80" rx="7" fill="#fce5cd" stroke="#f6b26b"></rect><text x="917" y="618" font-size="14.5" font-weight="bold" fill="#783f04">predict_heat_injury()</text><text x="917" y="638" font-size="9.5" fill="#666">dynamic traces</text><text x="917" y="651" font-size="9.5" fill="#666">(+ heat_injury_envelope)</text></g><!-- user-supplied trace and repair scenario; not a public helper API --><g text-anchor="middle"><rect x="800" y="688" width="235" height="56" rx="7" fill="#f4f4f4" stroke="#cc8888" stroke-dasharray="5,4"></rect><text x="917" y="708" font-size="11" font-weight="bold" fill="#a04545">user-supplied trace &amp; repair scenario</text><text x="917" y="725" font-size="9.5" fill="#999">no public helper API</text><text x="917" y="737" font-size="9.5" fill="#999">repair is not fitted from data</text></g><!-- plot_*() family --><g text-anchor="middle"><rect x="1180" y="330" width="240" height="140" rx="7" fill="#ead1dc" stroke="#c27ba0"></rect><text x="1300" y="378" font-size="17" font-weight="bold" fill="#4c1130">plot_*() family</text><text x="1300" y="404" font-size="10.5" fill="#666">plot_confidence_eye() (default)</text><text x="1300" y="424" font-size="10.5" fill="#666">survival curves · surface ·</text><text x="1300" y="438" font-size="10.5" fill="#666">TDT curve · heat injury</text></g><!-- freqTLS extras (no direct bayesTLS analogue) --><g text-anchor="middle"><rect x="1180" y="150" width="240" height="120" rx="7" fill="#fff2cc" stroke="#e0b94e" stroke-dasharray="5,4"></rect><text x="1300" y="176" font-size="12.5" font-weight="bold" fill="#7f6000">freqTLS extras</text><text x="1300" y="190" font-size="9.5" fill="#998200">(freqTLS interval / diagnostic tools)</text><text x="1300" y="212" font-size="10" fill="#666">Wald · profile · bootstrap CIs</text><text x="1300" y="226" font-size="10" fill="#666">(profile-t calibrated)</text><text x="1300" y="244" font-size="10" fill="#666">the Confidence Eye;</text><text x="1300" y="258" font-size="10" fill="#666">12 identifiability warnings</text></g><!-- Comparison path --><text x="40" y="800" font-size="11" fill="#777">Comparison path</text><text x="40" y="814" font-size="11" fill="#777">not the core ML workflow</text><g text-anchor="middle"><rect x="250" y="782" width="160" height="54" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="330" y="806" font-size="12.5" font-weight="bold" fill="#555">ts_stage1()</text><text x="330" y="823" font-size="9.5" fill="#777">classical LT50 by temp</text><rect x="470" y="782" width="160" height="54" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="550" y="806" font-size="12.5" font-weight="bold" fill="#555">ts_stage2()</text><text x="550" y="823" font-size="9.5" fill="#777">OLS TDT line</text><rect x="690" y="782" width="175" height="54" rx="7" fill="#efefef" stroke="#b7b7b7" stroke-dasharray="5,4"></rect><text x="777" y="806" font-size="12.5" font-weight="bold" fill="#555">ts_ci() / ts_curve()</text><text x="777" y="823" font-size="9.5" fill="#777">uncertainty + line</text></g><!-- Legend --><text x="1180" y="858" font-size="10" fill="#888">Solid = main workflow    Dashed = optional / planned</text></svg>
 </div>
@@ -478,9 +551,9 @@ planned”</strong> box is the one piece not yet ported.</p>
 </h2>
 <ul>
 <li>
-<code><a href="../articles/model-math.html">vignette("model-math")</a></code> — the 4PL, the direct
-<code>CTmax</code>/<code>z</code> parameterisation, and the exact bridge
-to <code>bayesTLS</code>.</li>
+<code><a href="../articles/model-math.html">vignette("model-math")</a></code> — the mean-curve options, the
+direct <code>CTmax</code>/<code>z</code> parameterisation, and the exact
+bridge to <code>bayesTLS</code>.</li>
 <li>
 <code><a href="../articles/profile-likelihood.html">vignette("profile-likelihood")</a></code> — what the profile is
 doing, why intervals can be asymmetric, profile versus Wald, and the
@@ -498,9 +571,9 @@ credit for the framework.</li>
 <p>Before interpreting any fitted model, run
 <code>check_tls(fit)</code>. The recovery guide in
 <code><a href="../reference/check_tls.html">?check_tls</a></code> maps each warning to the next design or analysis
-action; the profile article shows both the default bootstrap recovery
-attempt and the strict <code>fallback = FALSE</code> open-profile
-diagnostic.</p>
+action; the profile article explains bootstrap fallback for
+fixed-effects fits, Wald fallback for random-effects fits, and the
+strict <code>fallback = FALSE</code> open-profile diagnostic.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

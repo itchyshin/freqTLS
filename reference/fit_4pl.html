@@ -17,7 +17,7 @@ is computed on demand by the quantity analogues (tls(), confint())."><meta prope
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,8 +49,6 @@ is computed on demand by the quantity analogues (tls(), confint())."><meta prope
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -95,7 +93,13 @@ is computed on demand by the quantity analogues (<code><a href="tls.html">tls()<
 <span>  start <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  control <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  trace <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  quiet <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  fixed_low <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fixed_up <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  fix_asymptotes <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  lower <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  upper <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -104,7 +108,10 @@ is computed on demand by the quantity analogues (<code><a href="tls.html">tls()<
 
 
 <dl><dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>Output of <code><a href="standardize_data.html">standardize_data()</a></code>.</p></dd>
+<dd><p>Output of <code><a href="standardize_data.html">standardize_data()</a></code>. The current function records
+input units there; for data created by an older release with a non-minute
+standardized-unit marker, <code>fit_4pl()</code> converts durations to minutes and
+reports the conversion.</p></dd>
 
 
 <dt id="arg-ctmax-z-up-low-k-by">ctmax, z, up, low, k, by<a class="anchor" aria-label="anchor" href="#arg-ctmax-z-up-low-k-by"></a></dt>
@@ -134,9 +141,10 @@ numeric value such as <code>240</code> for a non-hour reference.</p></dd>
 
 
 <dt id="arg-bounds">bounds<a class="anchor" aria-label="anchor" href="#arg-bounds"></a></dt>
-<dd><p>Asymptote range. Only <code>c(0, 1)</code> is currently accepted. Supply
-survival as a probability in <code>[0, 1]</code> and let the model estimate <code>low</code> and
-<code>up</code> within that range; non-default bounds stop with an error.</p></dd>
+<dd><p>Finite ordered range for estimated asymptotes, contained in
+<code>[0, 1]</code>. Defaults to <code>c(0, 1)</code>. The bayesTLS aliases <code>lower</code> and <code>upper</code>
+can set either endpoint separately; they cannot be combined with a custom
+<code>bounds</code> value.</p></dd>
 
 
 <dt id="arg-family">family<a class="anchor" aria-label="anchor" href="#arg-family"></a></dt>
@@ -149,8 +157,61 @@ survival as a probability in <code>[0, 1]</code> and let the model estimate <cod
 (<code>"profile"</code>, <code>"wald"</code>, or <code>"bootstrap"</code>); stored in the object.</p></dd>
 
 
-<dt id="arg-start-control-trace-quiet">start, control, trace, quiet<a class="anchor" aria-label="anchor" href="#arg-start-control-trace-quiet"></a></dt>
-<dd><p>Passed to the engine <code><a href="fit_tls.html">fit_tls()</a></code>.</p></dd>
+<dt id="arg-start">start<a class="anchor" aria-label="anchor" href="#arg-start"></a></dt>
+<dd><p>Initial values passed to the engine <code><a href="fit_tls.html">fit_tls()</a></code>.</p></dd>
+
+
+<dt id="arg-control">control<a class="anchor" aria-label="anchor" href="#arg-control"></a></dt>
+<dd><p>A list containing optional <code>optimizer</code> controls for
+<code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">stats::nlminb()</a></code> and an optional logical <code>trace</code> flag. Optimizer settings
+must be finite numeric values in their valid ranges; <code>scale</code> may be a
+positive numeric vector passed to <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code>, while <code>scale.init</code> is a
+scalar. <code>abs.tol = 0</code> disables the absolute convergence check. Integer
+controls must fit R's integer range. Bayesian HMC controls such as
+<code>adapt_delta</code> and
+<code>max_treedepth</code> are rejected because freqTLS does not run a sampler.</p></dd>
+
+
+<dt id="arg-trace">trace<a class="anchor" aria-label="anchor" href="#arg-trace"></a></dt>
+<dd><p>Logical scalar; print optimiser progress. <code>NA</code> and non-logical
+values are rejected.</p></dd>
+
+
+<dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
+<dd><p>Logical; suppress diagnostic messages and warnings from the
+underlying fit when <code>TRUE</code>.</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Recognized bayesTLS-only fitting arguments are rejected with
+guidance because freqTLS does not run Bayesian sampling. Use formulas for
+random-intercept structure and <code>start</code>, <code>control</code>, and <code>quiet</code> for the
+maximum-likelihood optimizer.</p></dd>
+
+
+<dt id="arg-fixed-low">fixed_low<a class="anchor" aria-label="anchor" href="#arg-fixed-low"></a></dt>
+<dd><p>Optional exact value for the constant lower asymptote. It
+must lie in <code>bounds</code> and remain below the estimated upper band. This and
+the other asymptote controls are trailing named arguments, preserving the
+existing positional interface.</p></dd>
+
+
+<dt id="arg-fixed-up">fixed_up<a class="anchor" aria-label="anchor" href="#arg-fixed-up"></a></dt>
+<dd><p>Optional exact value for the constant upper asymptote. It
+must lie in <code>bounds</code> and remain above the estimated lower band. Fix both to
+fit a two-parameter logistic curve.</p></dd>
+
+
+<dt id="arg-fix-asymptotes">fix_asymptotes<a class="anchor" aria-label="anchor" href="#arg-fix-asymptotes"></a></dt>
+<dd><p>Bayesian-style asymptote pinning. <code>TRUE</code> fixes both
+to the padded edges of the disjoint bands; <code>"low"</code> or <code>"up"</code> fixes one,
+and a named numeric vector fixes selected values within their bands.</p></dd>
+
+
+<dt id="arg-lower-upper">lower, upper<a class="anchor" aria-label="anchor" href="#arg-lower-upper"></a></dt>
+<dd><p>Optional bayesTLS-compatible aliases for the lower and
+upper endpoints of <code>bounds</code>; omitted endpoints retain 0 and 1. These
+aliases cannot be combined with a non-default <code>bounds</code> value.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -178,7 +239,7 @@ make both packages agree.</p>
 
 <p>Run <code><a href="check_tls.html">check_tls()</a></code> before interpreting the fit. It gives a concrete recovery
 action for each data-adequacy warning; <code><a href="../articles/profile-likelihood.html">vignette("profile-likelihood")</a></code>
-explains open profiles and the bootstrap fallback.</p>
+explains open profiles and the fit-specific bootstrap / Wald fallback.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -187,17 +248,22 @@ explains open profiles and the bootstrap fallback.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                    CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="standardize_data.html">standardize_data</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">raw</span>, temp <span class="op">=</span> <span class="st">"temp"</span>, duration <span class="op">=</span> <span class="st">"duration"</span>,</span></span>
-<span class="r-in"><span>  n_total <span class="op">=</span> <span class="st">"total"</span>, n_surv <span class="op">=</span> <span class="st">"survived"</span></span></span>
+<span class="r-in"><span>  n_total <span class="op">=</span> <span class="st">"total"</span>, n_surv <span class="op">=</span> <span class="st">"survived"</span>, duration_unit <span class="op">=</span> <span class="st">"minutes"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">fit_4pl</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">dat</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, t_ref <span class="op">=</span> <span class="fl">60</span>, method <span class="op">=</span> <span class="st">"wald"</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         low          up           k       CTmax           z </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  0.01990612  0.97732869  4.89171231 28.81675603  3.99803137 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  0.01990609  0.97732873  4.89170992 35.92586046  3.99803066 </span>
+<span class="r-in"><span><span class="va">fit_2pl</span> <span class="op">&lt;-</span> <span class="fu">fit_4pl</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">dat</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, t_ref <span class="op">=</span> <span class="fl">60</span>, fixed_low <span class="op">=</span> <span class="fl">0</span>, fixed_up <span class="op">=</span> <span class="fl">1</span>,</span></span>
+<span class="r-in"><span>  quiet <span class="op">=</span> <span class="cn">TRUE</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

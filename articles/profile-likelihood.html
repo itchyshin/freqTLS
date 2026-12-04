@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,8 +62,6 @@
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -106,7 +104,7 @@ an interval, run <code>check_tls(fit)</code>; its help page maps each
 data-adequacy warning to a concrete design or analysis response.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
-<span><span class="co">#&gt; freqTLS 0.1.0</span></span>
+<span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
 <span><span class="co">#&gt;   bioRxiv. doi:10.64898/2026.07.16.738378</span></span>
@@ -140,7 +138,10 @@ optimistic at small <span class="math inline">n</span> and converges to
 interval:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"beta_binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, phi <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
+<span>  family <span class="op">=</span> <span class="st">"beta_binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, phi <span class="op">=</span> <span class="fl">50</span>,</span>
+<span>  times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">1</span></span>
+<span><span class="op">)</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span><span class="va">dat</span>, y <span class="op">=</span> <span class="va">survived</span>, n <span class="op">=</span> <span class="va">total</span>, time <span class="op">=</span> <span class="va">duration</span>, temp <span class="op">=</span> <span class="va">temp</span>,</span>
 <span>               family <span class="op">=</span> <span class="st">"beta_binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
 <span></span>
@@ -148,7 +149,7 @@ interval:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>estimate <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">estimate</span>, conf.low <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">conf.low</span>, conf.high <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">conf.high</span>,</span>
 <span>  cutoff <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">cutoff</span>, min_deviance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">pc</span><span class="op">$</span><span class="va">deviance</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     estimate     conf.low    conf.high       cutoff min_deviance </span></span>
-<span><span class="co">#&gt;    29.067705    28.326499    29.802223     3.937117     0.000000</span></span></code></pre></div>
+<span><span class="co">#&gt;    36.004832    35.747797    36.268991     3.937117     0.000000</span></span></code></pre></div>
 <p>The deviance minimum sits essentially at zero, at the estimate.
 Plotting the profile shows the deviance curve, the profile-<span class="math inline">t</span> cutoff line, and the interval where the
 curve dips below it:</p>
@@ -183,7 +184,7 @@ interval.</p>
 <span><span class="co"># the interval is asymmetric about the estimate (in general)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">ci_z</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>lower_gap <span class="op">=</span> <span class="va">estimate</span> <span class="op">-</span> <span class="va">conf.low</span>, upper_gap <span class="op">=</span> <span class="va">conf.high</span> <span class="op">-</span> <span class="va">estimate</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; lower_gap upper_gap </span></span>
-<span><span class="co">#&gt; 0.4730212 0.4802362</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.4730210 0.4802363</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="profile-versus-wald">Profile versus Wald<a class="anchor" aria-label="anchor" href="#profile-versus-wald"></a>
@@ -201,8 +202,8 @@ or the estimate approaches a boundary.</p>
 <span>  wald    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"conf.low"</span>, <span class="st">"conf.high"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;         conf.low conf.high</span></span>
-<span><span class="co">#&gt; profile 28.32650  29.80222</span></span>
-<span><span class="co">#&gt; wald    28.34112  29.79429</span></span></code></pre></div>
+<span><span class="co">#&gt; profile  35.7478  36.26899</span></span>
+<span><span class="co">#&gt; wald     35.7483  36.26136</span></span></code></pre></div>
 <p><code><a href="../reference/tidy_parameters.html">tidy_parameters()</a></code> switches between the two for the whole
 parameter table:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -213,12 +214,12 @@ parameter table:</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 5</span></span></span>
 <span><span class="co">#&gt;   parameter estimate conf.low conf.high interval_type</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> low         0.032<span style="text-decoration: underline;">8</span>   0.032<span style="text-decoration: underline;">9</span>     0.104 profile      </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> up          0.976    0.957      0.995 wald         </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> k           5.41     4.21       7.05  profile      </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> CTmax      29.1     28.3       29.8   profile      </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> z           3.90     3.43       4.38  profile      </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> phi        26.7     13.0       71.0   profile</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> low         0.032<span style="text-decoration: underline;">8</span>   0.017<span style="text-decoration: underline;">4</span>    0.052<span style="text-decoration: underline;">8</span> profile      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> up          0.976    0.957     0.995  wald         </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> k           5.41     4.21      7.05   profile      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> CTmax      36.0     35.7      36.3    profile      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> z           3.90     3.43      4.38   profile      </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> phi        26.7     13.0      71.0    profile</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="the-upper-asymptote-up">The upper asymptote <code>up</code><a class="anchor" aria-label="anchor" href="#the-upper-asymptote-up"></a>
 </h3>
@@ -238,18 +239,23 @@ the bootstrap:
 <div class="section level2">
 <h2 id="recovery-when-a-profile-does-not-close">Recovery when a profile does not close<a class="anchor" aria-label="anchor" href="#recovery-when-a-profile-does-not-close"></a>
 </h2>
-<p>The headline value-add over the Bayesian path is that
-<code>freqTLS</code> tells you when the data do not identify a
-parameter, instead of letting a prior quietly fill the gap. When a
-profile does not rise above the cutoff on one side — because the data
-are too sparse to pin the parameter down — the default
-<code>fallback = TRUE</code> first attempts a parametric bootstrap. A
-successful bootstrap returns a prior-free percentile interval and labels
-its <code>method</code> as <code>"bootstrap"</code>; too few stable or
-non-degenerate refits still leave an unavailable interval. Set
-<code>fallback = FALSE</code> when you specifically need to inspect the
-unmodified profile geometry. In that strict mode
-<code>freqTLS</code>:</p>
+<p><code>freqTLS</code> reports when the likelihood does not identify a
+parameter. Bayesian estimates and intervals are conditional on the
+specified prior and model. With the default
+<code>fallback = TRUE</code>, a non-closing fixed-effects profile or a
+non-positive-definite Hessian routes the affected interval to a
+parametric bootstrap. A weakly identified beta-binomial dispersion can
+route <code>CTmax</code> and <code>z</code> to Wald intervals. For
+random-effects fits, non-closing profiles use Wald intervals;
+<code>method = "bootstrap"</code> explicitly redraws random effects and
+refits. General continuous shape coefficients use Wald intervals because
+they are not profile coordinates. Check both the returned
+<code>method</code> and <code>conf.status</code> to see which route
+supplied each interval. An <code>invalid_center</code> status means the
+profile refit failed to reproduce the fitted likelihood, so fallback
+does not supply an interval. Set <code>fallback = FALSE</code> when you
+specifically need to inspect the unmodified profile geometry. In that
+strict mode <code>freqTLS</code>:</p>
 <ul>
 <li>emits a warning that the parameter is <strong>weakly
 identified</strong> (“consider <code>bayesTLS</code> or a
@@ -260,19 +266,19 @@ and</li>
 <code>open_upper</code>, or <code>open_both</code>).</li>
 </ul>
 <p>Here is a deliberately sparse design — few temperatures and little
-mortality contrast — that does not identify <code>CTmax</code>. We fit
-it live, then show the user-facing bootstrap recovery recipe separately.
-A 1,000-refit bootstrap is intentionally not executed during package
+mortality contrast — that does not identify <code>CTmax</code>. This
+fixed-effects example uses the bootstrap recovery recipe below. A
+1,000-refit bootstrap is intentionally not executed during package
 checks; run that displayed chunk interactively when you need the
 fallback interval.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">7</span><span class="op">)</span></span>
 <span><span class="va">sparse</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
 <span>  temps  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">35</span>, <span class="fl">36</span><span class="op">)</span>,     <span class="co"># only two temperatures</span></span>
-<span>  times  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>,       <span class="co"># only two durations</span></span>
+<span>  times  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span><span class="op">)</span>,     <span class="co"># only two durations</span></span>
 <span>  reps   <span class="op">=</span> <span class="fl">2</span>, n <span class="op">=</span> <span class="fl">8</span>,</span>
 <span>  CTmax  <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>,</span>
-<span>  family <span class="op">=</span> <span class="st">"binomial"</span>, seed <span class="op">=</span> <span class="fl">7</span></span>
+<span>  family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">7</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">sparse_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span><span class="va">sparse</span>, y <span class="op">=</span> <span class="va">survived</span>, n <span class="op">=</span> <span class="va">total</span>, time <span class="op">=</span> <span class="va">duration</span>, temp <span class="op">=</span> <span class="va">temp</span>,</span>
@@ -307,9 +313,14 @@ becoming a confident but unsupported bound.</p>
 <span>  error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; caught warning: NaNs produced</span></span>
-<span><span class="co">#&gt; caught warning: Inner re-optimisation did not converge at 1 grid point while profiling <span style="color: #0000BB;">"CTmax"</span>.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Those points are reported as <span style="color: #0000BB;">"NA"</span>; the interval is taken from the points that</span></span>
-<span><span class="co">#&gt;   did converge.</span></span>
+<span><span class="co">#&gt; caught warning: The profile deviance for <span style="color: #0000BB;">"CTmax"</span> is non-monotone (multiple local minima).</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> The interval may not be a single connected region; inspect `plot(profile(fit,</span></span>
+<span><span class="co">#&gt;   "CTmax"))`.</span></span>
+<span><span class="co">#&gt; caught warning: NA/NaN replaced by maximum positive value</span></span>
+<span><span class="co">#&gt; caught warning: NA/NaN replaced by maximum positive value</span></span>
+<span><span class="co">#&gt; caught warning: NA/NaN replaced by maximum positive value</span></span>
+<span><span class="co">#&gt; caught warning: NA/NaN replaced by maximum positive value</span></span>
+<span><span class="co">#&gt; caught warning: NA/NaN replaced by maximum positive value</span></span>
 <span><span class="co">#&gt; caught warning: The profile likelihood for <span style="color: #0000BB;">"CTmax"</span> did not close on the lower and upper sides:</span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB;">"CTmax"</span> is weakly identified.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Returning <span style="color: #0000BB;">"NA"</span> on the open side rather than a fabricated bound.</span></span>
@@ -319,7 +330,7 @@ becoming a confident but unsupported bound.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 6</span></span></span>
 <span><span class="co">#&gt;   parameter conf.low conf.high estimate method  conf.status</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax           <span style="color: #BB0000;">NA</span>        <span style="color: #BB0000;">NA</span>     9.16 profile open_both</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax           <span style="color: #BB0000;">NA</span>        <span style="color: #BB0000;">NA</span>     36.0 profile open_both</span></span></code></pre></div>
 <p>The Confidence Eye follows the same contract. With its default
 <code>fallback = TRUE</code>, a successful bootstrap recovery draws a
 bootstrap lens. For the strict diagnostic below,
@@ -336,74 +347,83 @@ bootstrap lens. For the strict diagnostic below,
 <h2 id="calibration-how-well-do-the-intervals-cover">Calibration: how well do the intervals cover?<a class="anchor" aria-label="anchor" href="#calibration-how-well-do-the-intervals-cover"></a>
 </h2>
 <p>A confidence interval is only as good as its coverage. The
-repository-only coverage study simulates 200 datasets at a known
-<code>CTmax</code>/<code>z</code> under each family, fits every one by
-ML, builds 95% profile intervals, and records the empirical
-(frequentist) coverage. Its summary is shipped with the package:</p>
+repository-only coverage study simulated 200 datasets at a known
+<code>CTmax</code>/<code>z</code> under each family and requested 95%
+intervals with <code>method = "profile"</code>. Its June 2026 summary is
+shipped with the package:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cov_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"coverage_results.rds"</span>, package <span class="op">=</span> <span class="st">"freqTLS"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="va">cov_path</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="va">cov_path</span><span class="op">)</span></span>
+<span>  <span class="va">coverage_table</span> <span class="op">&lt;-</span> <span class="va">cov</span><span class="op">$</span><span class="va">coverage</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>    <span class="st">"family"</span>, <span class="st">"n_converged"</span>, <span class="st">"CTmax_coverage"</span>, <span class="st">"z_coverage"</span>, <span class="st">"open_profiles"</span></span>
+<span>  <span class="op">)</span><span class="op">]</span></span>
+<span>  <span class="va">status_label</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">cov</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">summary_schema</span>, <span class="fl">2L</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="st">"Open-profile fraction"</span></span>
+<span>  <span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
+<span>    <span class="st">"Non-ok status fraction"</span></span>
+<span>  <span class="op">}</span></span>
 <span>  <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span></span>
-<span>    <span class="va">cov</span><span class="op">$</span><span class="va">coverage</span>, digits <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>    caption <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"Empirical coverage of 95%% profile CIs (nsim = %d; nominal 0.95)."</span>,</span>
+<span>    <span class="va">coverage_table</span>, digits <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>    col.names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Family"</span>, <span class="st">"Converged"</span>, <span class="st">"CTmax coverage"</span>, <span class="st">"z coverage"</span>,</span>
+<span>                  <span class="va">status_label</span><span class="op">)</span>,</span>
+<span>    caption <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"Historical routed-interval coverage (nsim = %d; nominal 0.95)."</span>,</span>
 <span>                      <span class="va">cov</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">nsim</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
-<table class="table">
-<caption>Empirical coverage of 95% profile CIs (nsim = 200; nominal
+<table style="width:100%;" class="table">
+<caption>Historical routed-interval coverage (nsim = 200; nominal
 0.95).</caption>
 <colgroup>
-<col width="14%">
-<col width="12%">
-<col width="15%">
 <col width="19%">
-<col width="11%">
+<col width="13%">
+<col width="20%">
 <col width="15%">
-<col width="14%">
+<col width="31%">
 </colgroup>
 <thead><tr class="header">
-<th align="left">family</th>
-<th align="right">n_converged</th>
-<th align="right">CTmax_coverage</th>
-<th align="right">CTmax_median_width</th>
-<th align="right">z_coverage</th>
-<th align="right">z_median_width</th>
-<th align="right">open_profiles</th>
+<th align="left">Family</th>
+<th align="right">Converged</th>
+<th align="right">CTmax coverage</th>
+<th align="right">z coverage</th>
+<th align="right">Non-ok status fraction</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left">binomial</td>
 <td align="right">200</td>
 <td align="right">0.945</td>
-<td align="right">0.406</td>
 <td align="right">0.970</td>
-<td align="right">0.736</td>
 <td align="right">0.000</td>
 </tr>
 <tr class="even">
 <td align="left">beta_binomial</td>
 <td align="right">200</td>
 <td align="right">0.840</td>
-<td align="right">0.473</td>
 <td align="right">0.865</td>
-<td align="right">0.854</td>
 <td align="right">0.065</td>
 </tr>
 </tbody>
 </table>
-<p>For the <strong>binomial</strong> model the profile intervals are
-well calibrated — <code>CTmax</code> coverage sits at the nominal 0.95
-and every profile closed. For the <strong>beta-binomial</strong> model
-the intervals <strong>under-cover</strong> (<code>CTmax</code> ≈ 0.84,
-<code>z</code> ≈ 0.87) at this sample size: estimating the extra
-overdispersion parameter makes the likelihood-ratio interval optimistic,
-and a small fraction of profiles do not close. The honest reading is to
-treat beta-binomial profile intervals as approximate and, when coverage
-matters, calibrate them with a parametric bootstrap or use
-<code>bayesTLS</code>. This is exactly the regime the ship stance below
-warns about. Repository maintainers can reproduce the study from a
-source checkout with the repository-only
+<p>The cached summary reports <code>CTmax</code> and <code>z</code>
+coverage of 0.945 and 0.970 for the binomial family, and 0.840 and 0.865
+for the beta-binomial family. These are historical estimates for the
+requested profile route with its default fallback enabled. The cache
+does not store the realized interval method for each dataset, and its
+metadata does not pin a package-source SHA, so these values cannot be
+interpreted as pure profile-interval coverage or as calibration evidence
+for the current candidate. The result is a useful warning that interval
+behavior can vary by family and design, not a method-specific
+calibration claim. Reproduce and review any current coverage claim
+against a source-pinned run that records the returned method and status
+for each interval. In the June cache, <code>open_profiles</code> was
+computed as any <code>conf.status != "ok"</code>, so the displayed 0.065
+is a non-ok status fraction that can include fallback intervals, not
+necessarily a fraction of profiles with open endpoints. The updated
+generator counts only the explicit <code>open_lower</code>,
+<code>open_upper</code>, and <code>open_both</code> statuses and marks
+that definition with summary schema 2. Repository maintainers can
+reproduce the study from a source checkout with the repository-only
 <code>data-raw/coverage-study.R</code> script; that script is not
 installed with the package.</p>
 </div>

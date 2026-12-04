@@ -53,14 +53,25 @@ The warning code returned by `check_tls()` identifies the next action:
 - `all_mortality`: add cooler or shorter exposures that retain
   survivors.
 
-- `threshold`: extend the design until observed survival straddles 0.5.
+- `all_left_censored`: lower the detection limit or improve assay
+  sensitivity until at least some responses are observed exactly.
+
+- `all_left_censored_group`: lower the detection limit or improve assay
+  sensitivity in each listed fitted group until some responses are
+  observed exactly.
+
+- `threshold`: if absolute LT50 is the target, extend the design so that
+  observed survival straddles 0.5 within each listed group. The relative
+  4PL midpoint lies halfway between the fitted lower and upper
+  asymptotes.
 
 - `up_not_approached` / `low_not_approached`: add milder / harsher
   conditions approaching survival 1 / 0, or do not interpret that
   asymptote.
 
 - `ctmax_extrapolated`: expand the assayed temperature range to bracket
-  CTmax; otherwise report it explicitly as extrapolated.
+  CTmax within each listed group, or report the affected estimates as
+  temperature extrapolations.
 
 - `phi_binomial_limit`: consider the simpler binomial family.
 
@@ -68,20 +79,18 @@ After changing the design or family, refit and rerun `check_tls()`. For
 an existing data set that cannot be augmented, use the warning to limit
 the scientific claim;
 [`vignette("profile-likelihood")`](https://itchyshin.github.io/freqTLS/articles/profile-likelihood.md)
-explains the strict `fallback = FALSE` diagnostic and the default
-bootstrap recovery attempt.
+explains the strict `fallback = FALSE` diagnostic. Fixed-effects fits
+can use a bootstrap fallback; random-effects fits use Wald intervals
+when a profile does not close.
 
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 codes <- check_tls(fit)
-#> Warning: A fitted CTmax (28.82) lies outside the assayed temperature range [30, 42].
-#> ℹ Expand the assay range to bracket CTmax and refit; if that is impossible,
-#>   report CTmax explicitly as an extrapolation and do not treat its interval as
-#>   design-supported.
 codes # character(0) means no data-adequacy diagnostic fired
-#> [1] "ctmax_extrapolated"
+#> character(0)
 ```

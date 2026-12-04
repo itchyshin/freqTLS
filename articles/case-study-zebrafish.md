@@ -9,7 +9,7 @@ uncertainty language differ.
 ``` r
 
 library(freqTLS)
-#> freqTLS 0.1.0
+#> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -90,7 +90,7 @@ names(zf_table)[names(zf_table) == "median"] <- "estimate"
 zf_table
 #> # A tibble: 4 × 5
 #>   oxygen    quantity estimate lower upper
-#>   <chr>     <chr>       <dbl> <dbl> <dbl>
+#>   <fct>     <chr>       <dbl> <dbl> <dbl>
 #> 1 normoxia  CTmax       38.7  38.4  39.0 
 #> 2 hyperoxia CTmax       39.3  39.1  39.5 
 #> 3 normoxia  z            6.01  4.37  8.25

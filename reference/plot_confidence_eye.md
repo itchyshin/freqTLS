@@ -75,10 +75,10 @@ plot_confidence_eye(
 
   Forwarded to
   [`confint.profile_tls()`](https://itchyshin.github.io/freqTLS/reference/confint.profile_tls.md):
-  control the parametric-bootstrap fallback for non-closing profiles (so
-  the eye draws an honest bootstrap lens instead of only a hollow
-  point), make it reproducible, and parallelise the refits. Defaults
-  `TRUE`, `1000`, `NULL`, and `1`.
+  control the fit-specific fallback for non-closing profiles (bootstrap
+  for fixed-effects fits, Wald for random-effects fits), make bootstrap
+  runs reproducible, and parallelise their refits. Defaults `TRUE`,
+  `1000`, `NULL`, and `1`.
 
 - ...:
 
@@ -97,7 +97,9 @@ When a profile does not close (`conf.status` is `"open_lower"`,
 that row: a hollow point marks the estimate and the subtitle flags the
 open interval. The eye is never fabricated from an open profile. A
 `"wald_fallback"` interval (e.g. `up`) still gets a lens, with the
-source noted in the caption.
+source noted in the caption. Rows from non-monotone, failed, or
+optimizer-mismatched profiles are shown in orange with a status note;
+inspect `conf.status` and the profile curve before interpreting them.
 
 ### Raw data
 
@@ -113,7 +115,8 @@ multiplier for `z`) are stacked in separate panels with a free x-axis.
 ## Examples
 
 ``` r
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 plot_confidence_eye(fit, parm = c("CTmax", "z"))

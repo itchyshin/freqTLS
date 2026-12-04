@@ -6,14 +6,34 @@ replicate, and returns the same nested $z / $CTmax / $T_crit structure
 derived estimate from one parametric-bootstrap refit: it is a resampled
 frequentist estimate, not a posterior draw. *_median is the
 maximum-likelihood point estimate and *_lower / *_upper are bootstrap
-percentiles."><meta property="og:description" content="The frequentist analogue of bayesTLS::extract_tdt(). Runs a parametric bootstrap
+percentiles.
+Absolute-target bootstrap values are calculated or inverted for each refit.
+A draw whose target lies outside its refit's asymptotes, or has no unique
+crossing for a temperature-varying shape, is retained as NA with
+.valid = FALSE; counts by quantity and fitted group are returned in
+meta$inversion_counts. Absolute-target percentile limits are conditional on
+converged refits whose asymptotes bracket the target. For temperature-varying
+shapes, a usable draw must also have one detected crossing over the pooled
+fitted temperature range. Limits are withheld when fewer than 20 usable
+refits remain for a target and group. If no refit converges, extraction
+errors because there are no draws to return."><meta property="og:description" content="The frequentist analogue of bayesTLS::extract_tdt(). Runs a parametric bootstrap
 (via the freqTLS engine), derives the thermal-death-time quantities on each
 replicate, and returns the same nested $z / $CTmax / $T_crit structure
 (each a list of draws + summary). Each row of a per-replicate table is a
 derived estimate from one parametric-bootstrap refit: it is a resampled
 frequentist estimate, not a posterior draw. *_median is the
 maximum-likelihood point estimate and *_lower / *_upper are bootstrap
-percentiles."><meta property="og:image" content="https://itchyshin.github.io/freqTLS/logo.png"></head><body>
+percentiles.
+Absolute-target bootstrap values are calculated or inverted for each refit.
+A draw whose target lies outside its refit's asymptotes, or has no unique
+crossing for a temperature-varying shape, is retained as NA with
+.valid = FALSE; counts by quantity and fitted group are returned in
+meta$inversion_counts. Absolute-target percentile limits are conditional on
+converged refits whose asymptotes bracket the target. For temperature-varying
+shapes, a usable draw must also have one detected crossing over the pooled
+fitted temperature range. Limits are withheld when fewer than 20 usable
+refits remain for a target and group. If no refit converges, extraction
+errors because there are no draws to return."><meta property="og:image" content="https://itchyshin.github.io/freqTLS/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
     <aside id="freqtls-experimental-warning" class="freqtls-experimental-warning" role="alert" aria-labelledby="freqtls-experimental-warning-title"><div class="container">
     <strong id="freqtls-experimental-warning-title">Experimental software—use at your own risk.</strong>
@@ -23,7 +43,7 @@ percentiles."><meta property="og:image" content="https://itchyshin.github.io/fre
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,8 +75,6 @@ percentiles."><meta property="og:image" content="https://itchyshin.github.io/fre
     <li><a class="dropdown-item" href="../articles/heat-injury.html">Experimental extension: deterministic heat-injury prediction</a></li>
     <li><a class="dropdown-item" href="../articles/profile-likelihood.html">Profile-likelihood intervals</a></li>
     <li><a class="dropdown-item" href="../articles/random-effects.html">Random effects: hierarchical thermal tolerance</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -82,7 +100,17 @@ replicate, and returns the same nested <code>$z</code> / <code>$CTmax</code> / <
 derived estimate from one parametric-bootstrap refit: it is a resampled
 frequentist estimate, not a posterior draw. <code>*_median</code> is the
 maximum-likelihood point estimate and <code>*_lower</code> / <code>*_upper</code> are bootstrap
-percentiles.</p>
+percentiles.
+Absolute-target bootstrap values are calculated or inverted for each refit.
+A draw whose target lies outside its refit's asymptotes, or has no unique
+crossing for a temperature-varying shape, is retained as <code>NA</code> with
+<code>.valid = FALSE</code>; counts by quantity and fitted group are returned in
+<code>meta$inversion_counts</code>. Absolute-target percentile limits are conditional on
+converged refits whose asymptotes bracket the target. For temperature-varying
+shapes, a usable draw must also have one detected crossing over the pooled
+fitted temperature range. Limits are withheld when fewer than 20 usable
+refits remain for a target and group. If no refit converges, extraction
+errors because there are no draws to return.</p>
     </div>
 
     <div class="section level2">
@@ -110,27 +138,39 @@ percentiles.</p>
 <dt id="arg-target-surv">target_surv<a class="anchor" aria-label="anchor" href="#arg-target-surv"></a></dt>
 <dd><p><code>"relative"</code> (curve midpoint, default), <code>"absolute"</code>
 (50% survival), or a numeric survival level in <code>(0, 1)</code> for an LTx CTmax.
-An absolute target must lie strictly between the fitted asymptotes for every
-reported group; otherwise no finite crossing exists.</p></dd>
+An absolute target must lie strictly between the fitted <code>low</code> and <code>up</code>
+asymptotes. Temperature-varying shapes also require one crossing inside the
+observed temperature range for each fitted group. Constant or cell-mean
+shapes use the closed form; temperature-varying shapes use a bounded inverse. This target changes
+<code>CTmax</code> (and <code>T_crit</code> when requested); returned <code>z</code> remains the model's
+thermal-sensitivity coordinate at the relative curve midpoint.</p></dd>
 
 
 <dt id="arg-lethal">lethal<a class="anchor" aria-label="anchor" href="#arg-lethal"></a></dt>
 <dd><p>If <code>TRUE</code>, also derive <code>T_crit</code> (the damage-rate-floor critical
-temperature, <code>CTmax + z * log10(rate / 100)</code>, <code>rate</code> log-uniform over
-<code>TC_rate_range</code>), anchored at the fit's reference time.</p></dd>
+temperature, using a one-hour anchor for constant shapes and a bounded
+inverse at the equivalent duration for temperature-varying shapes. <code>rate</code>
+is log-uniform over <code>TC_rate_range</code>.</p></dd>
 
 
 <dt id="arg-tc-rate-range">TC_rate_range<a class="anchor" aria-label="anchor" href="#arg-tc-rate-range"></a></dt>
-<dd><p>Damage-rate floor range (percent of lethal dose per hour)
-for <code>T_crit</code>. Default <code>c(0.1, 1)</code>.</p></dd>
+<dd><p>Two finite positive damage-rate floor endpoints (percent
+of lethal dose per hour) for <code>T_crit</code>, in non-decreasing order. Equal
+endpoints specify a fixed rate. Used only when <code>lethal = TRUE</code>; default
+<code>c(0.1, 1)</code>.</p></dd>
 
 
 <dt id="arg-nboot">nboot<a class="anchor" aria-label="anchor" href="#arg-nboot"></a></dt>
-<dd><p>Number of bootstrap replicates (default 1000; smaller is faster).</p></dd>
+<dd><p>Number of bootstrap replicates (default 1000; smaller is faster).
+Percentile limits require at least 20 usable refits per quantity and group.
+With fewer usable refits, limits are <code>NA</code>; converged draws and the
+requested/converged/failed counts remain available. The examples request
+50 refits to allow some failures while still demonstrating finite limits.</p></dd>
 
 
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
-<dd><p>Confidence level (default 0.95).</p></dd>
+<dd><p>Confidence level, one number strictly between zero and one
+(default 0.95).</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
@@ -138,7 +178,8 @@ for <code>T_crit</code>. Default <code>c(0.1, 1)</code>.</p></dd>
 
 
 <dt id="arg-by">by<a class="anchor" aria-label="anchor" href="#arg-by"></a></dt>
-<dd><p>Optional name for the grouping column; defaults to the fit moderator.</p></dd>
+<dd><p>Optional name or names of source-data grouping columns; defaults to
+the fit moderator. Crossed cell-means fits can report multiple columns.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -147,7 +188,10 @@ for <code>T_crit</code>. Default <code>c(0.1, 1)</code>.</p></dd>
 Each quantity is <code>list(draws = &lt;tibble&gt;, summary = &lt;tibble&gt;)</code>. Column names
 follow bayesTLS: <code>z_median/z_lower/z_upper</code> for z; <code>temp_median/temp_lower/ temp_upper</code> for CTmax and T_crit; per-draw value columns are <code>z</code> / <code>temp</code>.
 <code>$meta$tref</code> records the reference time; <code>$meta$duration_unit</code> is retained
-when the input is a <code><a href="fit_4pl.html">fit_4pl()</a></code> workflow.</p>
+when the input is a <code><a href="fit_4pl.html">fit_4pl()</a></code> workflow. <code>$meta$z_definition</code> clarifies
+that <code>z</code> remains the relative-midpoint model coordinate even when an
+absolute target was used. <code>$meta$interval_counts</code> records usable refits and
+the status of each percentile interval.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -157,18 +201,19 @@ when the input is a <code><a href="fit_4pl.html">fit_4pl()</a></code> workflow.<
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># \donttest{</span></span></span>
-<span class="r-in"><span><span class="va">raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                    CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="standardize_data.html">standardize_data</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">raw</span>, temp <span class="op">=</span> <span class="st">"temp"</span>, duration <span class="op">=</span> <span class="st">"duration"</span>,</span></span>
-<span class="r-in"><span>  n_total <span class="op">=</span> <span class="st">"total"</span>, n_surv <span class="op">=</span> <span class="st">"survived"</span></span></span>
+<span class="r-in"><span>  n_total <span class="op">=</span> <span class="st">"total"</span>, n_surv <span class="op">=</span> <span class="st">"survived"</span>, duration_unit <span class="op">=</span> <span class="st">"minutes"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="fit_4pl.html">fit_4pl</a></span><span class="op">(</span><span class="va">dat</span>, family <span class="op">=</span> <span class="st">"binomial"</span>, t_ref <span class="op">=</span> <span class="fl">60</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">tdt</span> <span class="op">&lt;-</span> <span class="fu">extract_tdt</span><span class="op">(</span><span class="va">fit</span>, nboot <span class="op">=</span> <span class="fl">10</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">tdt</span> <span class="op">&lt;-</span> <span class="fu">extract_tdt</span><span class="op">(</span><span class="va">fit</span>, nboot <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 3</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   temp_median temp_lower temp_upper</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>        28.8       28.5       29.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>        35.9       35.7       36.1</span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>
     </div>
