@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Case 3: Snow-gum PSII under Dark and Light recovery">
+<script src="../extra.js"></script><meta property="og:title" content="Case 3: Snow-gum PSII under Dark and Light recovery">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -108,12 +108,12 @@ proportion of photosystem-II function retained after heat exposure.</p>
 <div class="section level2">
 <h2 id="data-and-boundary-handling">Data and boundary handling<a class="anchor" aria-label="anchor" href="#data-and-boundary-handling"></a>
 </h2>
-<p><code>fvfm_prop</code> is post-exposure Fv/Fm divided by its
-pre-exposure value. The 394-row object is byte-identical to the pinned
-bayesTLS object. Exact zeros are clamped inward by
-<code><a href="../reference/standardize_data.html">standardize_data()</a></code> because a Beta density is defined on the
-open interval <code>(0, 1)</code>; the warning makes this adjustment
-visible.</p>
+<p>Fv/Fm estimates the maximum efficiency of photosystem II. Here
+<code>fvfm_prop</code> is the ratio of the post-exposure measurement to
+its pre-exposure value. The 394-row object is byte-identical to the
+pinned bayesTLS object. A Beta density accepts values strictly between
+zero and one, so <code><a href="../reference/standardize_data.html">standardize_data()</a></code> clamps observed zeros
+to a small positive value and reports the adjustment in a warning.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">leaf_std</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/standardize_data.html">standardize_data</a></span><span class="op">(</span></span>
 <span>  <span class="va">snowgum_psii</span>,</span>
@@ -170,6 +170,10 @@ recovery-by-temperature shape terms.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Light    CTmax       44.1  43.6  44.6 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Dark     z            4.71  4.29  5.16</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> Light    z            3.64  3.20  4.14</span></span></code></pre></div>
+<p>The population-level fit places the one-hour relative
+<code>CTmax</code> at 45.7 °C after dark recovery and 44.1 °C after
+light recovery. These temperatures locate the midpoint of the fitted
+retained-efficiency response for each recovery condition.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">leaf_fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="case-study-snowgum_files/figure-html/eye-1.png" class="r-plt" alt="Independently scaled Wald Confidence Eyes for Snow-gum CTmax and z after Dark and Light recovery, shown as outlined lenses with hollow estimates." width="672"></p>

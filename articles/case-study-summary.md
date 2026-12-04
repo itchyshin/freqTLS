@@ -1,17 +1,19 @@
 # Canonical empirical examples: what can and cannot be compared
 
 The active freqTLS case-study sequence mirrors the pinned [`bayesTLS`
-supplement](https://daniel1noble.github.io/bayesTLS/). The table keeps
-endpoint, response family, threshold, and reference time visible because
-`CTmax` values defined for different endpoints, thresholds, or durations
-are not automatically comparable.
+supplement](https://daniel1noble.github.io/bayesTLS/). The table links
+to each walkthrough and shows the endpoint, response family, threshold,
+and reference time needed to interpret each `CTmax`.
 
 ``` r
 
 cases <- data.frame(
   Case = c(
-    "Zebrafish oxygen", "Cereal aphids", "Snow-gum PSII",
-    "D. suzukii mortality", "D. suzukii awake/coma"
+    '<a href="case-study-zebrafish.html">Zebrafish oxygen</a>',
+    '<a href="case-study-li-aphids.html">Cereal aphids</a>',
+    '<a href="case-study-snowgum.html">Snow-gum PSII</a>',
+    '<a href="case-study-suzukii.html">D. suzukii mortality</a>',
+    '<a href="case-study-suzukii-coma.html">D. suzukii awake/coma</a>'
   ),
   Dataset = c("zebrafish_o2", "aphid_tdt", "snowgum_psii",
               "dsuzukii", "dsuzukii"),
@@ -20,21 +22,24 @@ cases <- data.frame(
   Family = c("beta-binomial", "beta-binomial", "Beta",
              "beta-binomial", "beta-binomial"),
   Threshold = c("relative midpoint", "relative midpoint", "relative midpoint",
-                "relative CTmax/z; absolute LT50 point check", "relative midpoint"),
+                "relative midpoint and 50% absolute survival",
+                "relative midpoint"),
   `t_ref (min)` = c(60, 60, 60, 240, 60),
-  Report = rep("CTmax and z (not Tcrit)", 5),
+  Report = c(rep("CTmax and z", 3),
+             "CTmax, z, and the four-hour 50% survival temperature",
+             "CTmax and z"),
   check.names = FALSE
 )
-knitr::kable(cases)
+knitr::kable(cases, format = "html", escape = FALSE)
 ```
 
 | Case | Dataset | Endpoint | Family | Threshold | t_ref (min) | Report |
 |:---|:---|:---|:---|:---|---:|:---|
-| Zebrafish oxygen | zebrafish_o2 | survival | beta-binomial | relative midpoint | 60 | CTmax and z (not Tcrit) |
-| Cereal aphids | aphid_tdt | survival | beta-binomial | relative midpoint | 60 | CTmax and z (not Tcrit) |
-| Snow-gum PSII | snowgum_psii | retained PSII | Beta | relative midpoint | 60 | CTmax and z (not Tcrit) |
-| D. suzukii mortality | dsuzukii | mortality/survival | beta-binomial | relative CTmax/z; absolute LT50 point check | 240 | CTmax and z (not Tcrit) |
-| D. suzukii awake/coma | dsuzukii | awake/coma | beta-binomial | relative midpoint | 60 | CTmax and z (not Tcrit) |
+| [Zebrafish oxygen](https://itchyshin.github.io/freqTLS/articles/case-study-zebrafish.md) | zebrafish_o2 | survival | beta-binomial | relative midpoint | 60 | CTmax and z |
+| [Cereal aphids](https://itchyshin.github.io/freqTLS/articles/case-study-li-aphids.md) | aphid_tdt | survival | beta-binomial | relative midpoint | 60 | CTmax and z |
+| [Snow-gum PSII](https://itchyshin.github.io/freqTLS/articles/case-study-snowgum.md) | snowgum_psii | retained PSII | Beta | relative midpoint | 60 | CTmax and z |
+| [D. suzukii mortality](https://itchyshin.github.io/freqTLS/articles/case-study-suzukii.md) | dsuzukii | mortality/survival | beta-binomial | relative midpoint and 50% absolute survival | 240 | CTmax, z, and the four-hour 50% survival temperature |
+| [D. suzukii awake/coma](https://itchyshin.github.io/freqTLS/articles/case-study-suzukii-coma.md) | dsuzukii | awake/coma | beta-binomial | relative midpoint | 60 | CTmax and z |
 
 ## Scientific questions
 
@@ -45,9 +50,8 @@ knitr::kable(cases)
 - Snow-gum PSII compares Dark and Light recovery with a plant random
   intercept on `CTmax`.
 - *D. suzukii* mortality reports the direct model’s relative `CTmax` and
-  `z`, then cross-checks the four-hour absolute LT50 as an ML point.
-  This vignette does not calculate a frequentist interval for that
-  absolute LT50.
+  `z` and estimates the temperature at 50% absolute survival after four
+  hours.
 - *D. suzukii* awake/coma uses the first cell duration and excludes
   duration zero because `log10(duration)` cannot represent it; those
   controls are not evidence against `up`. Censored time-to-coma and
@@ -55,12 +59,14 @@ knitr::kable(cases)
 
 ## Reading estimates across cases
 
-`z` is expressed in degrees per order-of-magnitude change in tolerated
-duration, but endpoint and model differences still matter. `CTmax` is
-explicitly tied to `t_ref` and the threshold. In particular, the
-four-hour mortality value must not be ranked against one-hour
-relative-midpoint values as if all rows measured one common trait.
-Cross-case displays must retain the columns above.
+Before comparing `CTmax`, match the endpoint, threshold and reference
+duration. For example, the zebrafish oxygen groups share the survival
+endpoint, relative midpoint and one-hour reference. In the two *D.
+suzukii* tutorials, the survival temperature at four hours and the
+awake/coma midpoint temperature at one hour answer different questions.
+`z` gives the change in temperature for a tenfold change in tolerated
+duration. Keep the endpoint and model visible when comparing `z` across
+cases.
 
 freqTLS adds Confidence Eyes, profile/Wald/bootstrap confidence
 intervals, likelihood contrasts, and explicit identifiability

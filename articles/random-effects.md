@@ -48,10 +48,12 @@ question may be whether thermal tolerance varies among plants and
 whether some days shift all observations. This simulated design includes
 both crossed grouping columns and fits additive independent random
 intercepts. `CTmax` is the critical thermal maximum at reference time
-`tref`; `z` is thermal sensitivity, in degrees per decade of exposure
-duration. The model idea comes from the bayesTLS framework introduced by
-Noble, Arnold, Nakagawa and Pottier; this example shows the crossed
-random-intercept extension in freqTLS.
+`tref`. Here, exposure duration is in minutes and `tref = 60` gives a
+one-hour `CTmax`. Thermal sensitivity `z` is the change in temperature
+in degrees Celsius per tenfold change in exposure duration. The model
+idea comes from the bayesTLS framework introduced by Noble, Arnold,
+Nakagawa and Pottier; this example shows the crossed random-intercept
+extension in freqTLS.
 
 ``` r
 
@@ -99,17 +101,23 @@ new_crossed <- data.frame(
   plant = as.character(crossed$plant[1]),
   meas_day = as.character(crossed$meas_day[1])
 )
-data.frame(
+crossed_predictions <- data.frame(
   prediction = c("population", "plant and day conditional"),
   survival = c(
     predict(crossed_fit, new_crossed, type = "survival", re.form = "population"),
     predict(crossed_fit, new_crossed, type = "survival", re.form = "conditional")
   )
 )
+crossed_predictions
 #>                  prediction   survival
 #> 1                population 0.45679673
 #> 2 plant and day conditional 0.09577034
 ```
+
+At 36 °C for 60 minutes, the population curve predicts 46% survival with
+both deviations set to zero. For plant P01 on day D01, the two fitted
+deviations give a prediction of 10% at the same temperature and
+duration.
 
 These terms assume independent plant and day deviations; they do not
 estimate a plant-by-day interaction or correlation between grouping
@@ -118,8 +126,9 @@ estimate both variance components.
 
 ## A random intercept on CTmax
 
-We simulate 14 colonies whose CTmax varies with a between-colony SD of
-1.5 °C, then fit a single random intercept.
+We simulate 14 colonies whose `CTmax` varies with a between-colony SD of
+1.5 °C, then fit a single random intercept. The simulated exposures span
+0.5 to 8 minutes and `tref = 1` gives `CTmax` at one minute.
 
 ``` r
 
@@ -244,14 +253,16 @@ posterior.
 
 ``` r
 
-suppressMessages(plot_confidence_eye(fit, parm = "CTmax"))
+suppressMessages(plot_confidence_eye(fit, parm = "CTmax")) +
+  ggplot2::labs(subtitle = "Population CTmax, Wald interval", caption = NULL)
 ```
 
-![Confidence Eye for the population CTmax of a random-intercept fit: a
-pale outlined confidence lens with a dark centre mark and hollow
-estimate near 36 degrees Celsius, drawn with a Wald interval; a freqTLS
-uncertainty display, not a posterior
-density.](random-effects_files/figure-html/eye-1.png)
+![A pale lens spans the population CTmax Wald confidence interval around
+a hollow estimate near 36 degrees
+Celsius.](random-effects_files/figure-html/eye-1.png)
+
+The lens spans the 95% Wald confidence interval for population CTmax at
+one minute. The hollow circle marks the estimate in degrees Celsius.
 
 ## Random effects on sensitivity and curve shape
 

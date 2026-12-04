@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Frequentist and Bayesian thermal-load sensitivity: strengths, weaknesses, and the blurry line">
+<script src="../extra.js"></script><meta property="og:title" content="Frequentist and Bayesian thermal-load sensitivity: strengths, weaknesses, and the blurry line">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -299,46 +299,38 @@ shares that caution.</p>
 <div class="section level2">
 <h2 id="does-the-interval-actually-cover-small-sample-calibration">Does the interval actually cover? Small-sample calibration<a class="anchor" aria-label="anchor" href="#does-the-interval-actually-cover-small-sample-calibration"></a>
 </h2>
-<p>A confidence interval is only worth the name if it contains the truth
-at the advertised rate. That is a <em>checkable</em> claim — and, unlike
-the Bayesian path whose calibration is entangled with the prior, the
-frequentist path lets us check it cleanly: simulate data from a known
-<code>CTmax</code> and <code>z</code>, refit, and count how often the
-nominal 95% interval covers the generating value.</p>
-<p>The asymptotic theory behind a likelihood interval is exact only as
-the sample grows. In small samples the curvature-based standard error is
-a little too small and the normal / chi-squared reference a little too
-generous, so the naive interval comes out <strong>too narrow and
-under-covers</strong>. <code>freqTLS</code> corrects this with the
-<strong>Bates–Watts profile-t</strong> calibration: it refers the
-signed-root likelihood statistic to a <em>t</em> distribution with the
-residual degrees of freedom of the fit
-(<code>df = n_obs − n_parameters</code>) rather than to a standard
-normal. This widens the Wald and profile intervals precisely when the
-sample is small, and not at all when it is large (Bates &amp; Watts,
-1988).</p>
-<p>The pay-off, measured over ~500 simulated datasets per cell (cached
-in <code>calibration_results.rds</code>):</p>
+<p>The table estimates how often a nominal 95% <strong>Wald confidence
+interval for <code>CTmax</code></strong> contained the generating value
+in three simulated binomial designs. Within each design, the study
+compared Wald intervals computed from the same estimates and standard
+errors. One used a standard normal critical value and the other used a
+Student’s <em>t</em> critical value with the fit’s residual degrees of
+freedom. Of the 500 simulated datasets per design, the table includes
+converged fits with positive-definite Hessians and finite standard
+errors.</p>
 <table class="table">
-<caption>95% confidence-interval coverage for CTmax (nominal 0.95), over
-~500 simulated datasets per cell. Monte-Carlo SE ≈ 0.01.</caption>
+<caption>Wald confidence-interval coverage for CTmax (nominal 0.95)
+among usable fits. Monte Carlo SE ≈ 0.01.</caption>
 <colgroup>
+<col width="10%">
+<col width="17%">
 <col width="14%">
-<col width="14%">
-<col width="28%">
-<col width="28%">
-<col width="14%">
+<col width="23%">
+<col width="16%">
+<col width="17%">
 </colgroup>
 <thead><tr class="header">
-<th align="left">Sample size</th>
-<th align="right">Residual df</th>
-<th align="left">Coverage (Wald, z-ref)</th>
-<th align="left">Coverage (Wald, t-ref)</th>
+<th align="left">Design</th>
+<th align="right">Usable fits</th>
+<th align="right">Median df</th>
+<th align="left">Normal coverage</th>
+<th align="left">t coverage</th>
 <th align="left">Extra width</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left">small</td>
+<td align="right">494</td>
 <td align="right">10</td>
 <td align="left">0.927</td>
 <td align="left">0.964</td>
@@ -346,6 +338,7 @@ in <code>calibration_results.rds</code>):</p>
 </tr>
 <tr class="even">
 <td align="left">medium</td>
+<td align="right">499</td>
 <td align="right">35</td>
 <td align="left">0.946</td>
 <td align="left">0.964</td>
@@ -353,6 +346,7 @@ in <code>calibration_results.rds</code>):</p>
 </tr>
 <tr class="odd">
 <td align="left">large</td>
+<td align="right">500</td>
 <td align="right">100</td>
 <td align="left">0.970</td>
 <td align="left">0.970</td>
@@ -360,28 +354,17 @@ in <code>calibration_results.rds</code>):</p>
 </tr>
 </tbody>
 </table>
-<p>At <code>df ≈ 10</code> the asymptotic 95% interval covers only about
-93% of the time; the t-calibration restores it to ~96%, at the cost of
-~14% extra width. By <code>df ≈ 100</code> the two references coincide
-(<code>t ≈ z</code>) and the correction costs essentially nothing. The
-widening is therefore self-cancelling: it pays for the small-sample
-optimism of the asymptotics, then steps out of the way as data
-accumulate.</p>
-<p>The coverages above are for the <strong>Wald</strong> interval, where
-the <em>z</em>-versus-<em>t</em> reference is a clean one-line change.
-The default <strong>profile</strong> interval inherits the <em>same</em>
-small-sample correction — its cutoff is the squared <em>t</em> quantile
-<code>qt(df)^2</code> rather than <code>qchisq(level, 1)</code> — so it
-tracks the Wald <em>t</em>-reference column, not the
-asymptotic-<em>z</em> one.</p>
-<p>This bears on the Bayesian comparison in two ways. First, it is the
-honest basis for the “confidence” label of the previous section — here
-the coverage is <em>measured</em>, not assumed. Second, it is itself a
-mild small-sample adjustment, a frequentist cousin of the regularisation
-discussed next: a correction that leans on the <em>t</em> distribution
-much as a weakly informative prior leans on its scale. The difference is
-that this one is explicit, validated by simulation, and disappears as
-the sample grows.</p>
+<p>In the small design (median residual degrees of freedom of 10), the
+normal-reference Wald interval covered the generating <code>CTmax</code>
+in 92.7% of 494 usable fits. The <em>t</em>-reference interval covered
+it in 96.4% and was about 14% wider on average. In the largest design,
+both covered 97.0% of fits and the <em>t</em>-reference interval
+averaged about 1% more width.</p>
+<p>The profile calculation uses a squared <em>t</em> critical value to
+find the endpoints on a reoptimised likelihood curve (Bates &amp; Watts,
+1988). Profile coverage requires its own simulation. <a href="profile-likelihood.html#calibration-how-well-do-the-intervals-cover">Profile
+likelihood coverage</a> describes the separate simulation and the limits
+of its historical results.</p>
 </div>
 <div class="section level2">
 <h2 id="the-blurry-line-clamping-shrinkage-and-penalties-as-implicit-priors">The blurry line: clamping, shrinkage, and penalties as implicit

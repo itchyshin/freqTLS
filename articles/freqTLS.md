@@ -5,11 +5,10 @@ death-time models by maximum likelihood, parameterised **directly in
 `CTmax`** (the critical thermal maximum at the reference time `tref`)
 **and `z`** (thermal sensitivity, degrees Celsius per order-of-magnitude
 change in exposure duration). It returns prior-free **frequentist**
-confidence intervals — Wald, profile-likelihood (asymmetry-respecting,
-the default), and bootstrap. It is the likelihood complement to the
-Bayesian [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package.
-The default is the log-logistic 4PL used for the matched bayesTLS
-benchmark;
+confidence intervals. The default is profile likelihood. Wald and
+bootstrap intervals are also available. freqTLS complements the Bayesian
+[`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package. The
+default is the log-logistic 4PL used for the matched bayesTLS benchmark;
 [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
 also supports log-normal and two midpoint-centred Weibull curves (see
 [`vignette("model-math")`](https://itchyshin.github.io/freqTLS/articles/model-math.md)).
@@ -18,12 +17,24 @@ Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier; see
 [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md)
 for the comparison boundary.
 
-This vignette walks through the core loop: simulate → fit → confidence
-intervals → plot. It runs end to end with a small simulation and needs
-no Stan, no MCMC, and no internet.
+This tutorial simulates a survival assay, fits the thermal curve, and
+shows how to read the estimates and confidence intervals. After
+installation, the example runs offline.
+
+## Install freqTLS
+
+Install from CRAN in your R console. The examples use version 0.2.0 or
+later.
 
 ``` r
 
+install.packages("freqTLS")
+```
+
+``` r
+
+packageVersion("freqTLS")
+#> [1] '0.2.0'
 library(freqTLS)
 #> freqTLS 0.2.0
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
@@ -40,9 +51,9 @@ library(freqTLS)
 draws survival counts from the locked data-generating process: a
 factorial grid of assay temperatures and exposure durations, with the
 4PL evaluated at the supplied true `CTmax`, `z`, and shape parameters.
-We use the overdispersed beta-binomial family here; `phi` is its
-precision parameter — larger `phi` means *less* overdispersion,
-approaching the ordinary binomial as `phi` grows.
+We use the overdispersed beta-binomial family here. As the precision
+parameter `phi` increases, overdispersion falls and the model approaches
+the ordinary binomial.
 
 ``` r
 
@@ -124,15 +135,30 @@ fit
 #>   Family:  beta_binomial (relative threshold, t_ref = 60 minutes)
 #>   Fit:     converged (pdHess = TRUE); default CI method = profile
 #>   Model:   low ~ 1; up ~ 1; k ~ 1
+diagnostic_codes <- check_tls(fit)
+diagnostic_codes
+#> character(0)
 ```
+
+`character(0)` means that the data-adequacy check found no issues. If
+your fit reports a warning, see
+[`?check_tls`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)
+for the actions associated with its code.
+
+The fitted `CTmax` is about 36.0 °C. After 60 minutes at that
+temperature, the fitted survival probability is halfway between the
+short- and long-exposure asymptotes. This halfway point defines the
+relative survival threshold. The fitted `z` is about 3.9 °C per tenfold
+change in duration. In this model, increasing duration tenfold lowers
+the temperature at the same relative threshold by that amount.
 
 ### Formula interface
 
-For the supported moderators,
-[`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
-takes a **similar direct interface** to `bayesTLS` — `ctmax =`, `z =`,
-or the `by =` shorthand (for example, `by = "population"`). The engine
-also exposes the explicit 4PL formula grammar through
+Use `ctmax` and `z` to model supported moderators in
+[`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
+Use the `by` shorthand, such as `by = "population"`, to apply the same
+grouping to both. The engine also exposes the explicit 4PL formula
+grammar through
 [`tls_bf()`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md):
 the response is survival counts,
 [`time()`](https://rdrr.io/r/stats/time.html) identifies duration, and
@@ -314,18 +340,33 @@ confint(fit, parm = c("CTmax", "z"), method = "wald")
 
 ## Plot the fit
 
+Use
 [`plot_survival_curves()`](https://itchyshin.github.io/freqTLS/reference/plot_survival_curves.md)
-draws the fitted survival probability against exposure duration, one
-curve per temperature, with the observed proportions overlaid:
+to see how fitted survival changes with duration. Here, separate panels
+make it easier to compare the fitted line with the observed proportions
+at each temperature.
 
 ``` r
 
-plot_survival_curves(fit)
+plot_survival_curves(fit) +
+  ggplot2::facet_wrap(
+    ggplot2::vars(temp_f), ncol = 3,
+    labeller = ggplot2::as_labeller(function(labels) paste0(labels, " °C"))
+  ) +
+  ggplot2::scale_colour_manual(
+    values = rep("#005E61", length(unique(dat$temp))), guide = "none"
+  ) +
+  ggplot2::labs(x = "Exposure duration (minutes, log scale)", caption = NULL)
 ```
 
-![Fitted 4PL survival curves: survival probability declining with
-exposure duration, one curve per assay temperature, with observed
-proportions as points.](freqTLS_files/figure-html/survival-curves-1.png)
+![Seven panels labelled 30 to 42 degrees Celsius show fitted survival
+lines and observed proportions. Survival drops at shorter exposure
+durations in the warmer
+panels.](freqTLS_files/figure-html/survival-curves-1.png)
+
+Lines show fitted survival and points show observed proportions. Panels
+are labelled by assay temperature. Exposure duration is in minutes on a
+log scale.
 
 The default uncertainty display is the **Confidence Eye**: a pale
 confidence lens with a hollow point estimate. It is freqTLS’s visual
@@ -335,19 +376,22 @@ confidence interval and the **hollow circle** as the maximum-likelihood
 estimate. Do not use overlap as a hypothesis test; inspect the reported
 contrast or confidence interval for that question. With fallback
 enabled, the lens may show a Wald or bootstrap interval when a profile
-does not close, so check the `method` and `conf.status` in
-[`confint()`](https://rdrr.io/r/stats/confint.html). The plot call
-returns a `ggplot`, not the interval table:
+does not close, so check the `method` and `conf.status` columns returned
+by [`confint()`](https://rdrr.io/r/stats/confint.html).
 
 ``` r
 
-plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile")
+plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile") +
+  ggplot2::labs(caption = NULL)
 ```
 
-![Confidence Eye plot: independently scaled pale outlined lenses
-spanning profile-likelihood intervals, with dark centre marks and hollow
-point estimates, for CTmax and
-z.](freqTLS_files/figure-html/confidence-eye-1.png)
+![Confidence Eyes for CTmax and z. Each pale outlined lens spans the
+profile-likelihood interval around a hollow point
+estimate.](freqTLS_files/figure-html/confidence-eye-1.png)
+
+Hollow circles mark the estimates. Lenses span 95% profile-likelihood
+intervals for CTmax in degrees Celsius and z in degrees Celsius per
+tenfold change in duration.
 
 ``` r
 
@@ -531,11 +575,3 @@ repair sub-model.
 - [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md)
   — the three-way comparison (classical two-stage, Bayesian, profile
   likelihood) and the credit for the framework.
-
-Before interpreting any fitted model, run `check_tls(fit)`. The recovery
-guide in
-[`?check_tls`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)
-maps each warning to the next design or analysis action; the profile
-article explains bootstrap fallback for fixed-effects fits, Wald
-fallback for random-effects fits, and the strict `fallback = FALSE`
-open-profile diagnostic.

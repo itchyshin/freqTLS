@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Random effects: hierarchical thermal tolerance">
+<script src="../extra.js"></script><meta property="og:title" content="Random effects: hierarchical thermal tolerance">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -140,9 +140,11 @@ question may be whether thermal tolerance varies among plants and
 whether some days shift all observations. This simulated design includes
 both crossed grouping columns and fits additive independent random
 intercepts. <code>CTmax</code> is the critical thermal maximum at
-reference time <code>tref</code>; <code>z</code> is thermal sensitivity,
-in degrees per decade of exposure duration. The model idea comes from
-the bayesTLS framework introduced by Noble, Arnold, Nakagawa and
+reference time <code>tref</code>. Here, exposure duration is in minutes
+and <code>tref = 60</code> gives a one-hour <code>CTmax</code>. Thermal
+sensitivity <code>z</code> is the change in temperature in degrees
+Celsius per tenfold change in exposure duration. The model idea comes
+from the bayesTLS framework introduced by Noble, Arnold, Nakagawa and
 Pottier; this example shows the crossed random-intercept extension in
 freqTLS.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
@@ -186,16 +188,21 @@ Conditional prediction adds the fitted plant and day deviations, so
 <span>  plant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">crossed</span><span class="op">$</span><span class="va">plant</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span>,</span>
 <span>  meas_day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">crossed</span><span class="op">$</span><span class="va">meas_day</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span><span class="va">crossed_predictions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  prediction <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"population"</span>, <span class="st">"plant and day conditional"</span><span class="op">)</span>,</span>
 <span>  survival <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">crossed_fit</span>, <span class="va">new_crossed</span>, type <span class="op">=</span> <span class="st">"survival"</span>, re.form <span class="op">=</span> <span class="st">"population"</span><span class="op">)</span>,</span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">crossed_fit</span>, <span class="va">new_crossed</span>, type <span class="op">=</span> <span class="st">"survival"</span>, re.form <span class="op">=</span> <span class="st">"conditional"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
+<span><span class="va">crossed_predictions</span></span>
 <span><span class="co">#&gt;                  prediction   survival</span></span>
 <span><span class="co">#&gt; 1                population 0.45679673</span></span>
 <span><span class="co">#&gt; 2 plant and day conditional 0.09577034</span></span></code></pre></div>
+<p>At 36 °C for 60 minutes, the population curve predicts 46% survival
+with both deviations set to zero. For plant P01 on day D01, the two
+fitted deviations give a prediction of 10% at the same temperature and
+duration.</p>
 <p>These terms assume independent plant and day deviations; they do not
 estimate a plant-by-day interaction or correlation between grouping
 factors. Real studies need enough independent plants and days to
@@ -204,8 +211,10 @@ estimate both variance components.</p>
 <div class="section level2">
 <h2 id="a-random-intercept-on-ctmax">A random intercept on CTmax<a class="anchor" aria-label="anchor" href="#a-random-intercept-on-ctmax"></a>
 </h2>
-<p>We simulate 14 colonies whose CTmax varies with a between-colony SD
-of 1.5 °C, then fit a single random intercept.</p>
+<p>We simulate 14 colonies whose <code>CTmax</code> varies with a
+between-colony SD of 1.5 °C, then fit a single random intercept. The
+simulated exposures span 0.5 to 8 minutes and <code>tref = 1</code>
+gives <code>CTmax</code> at one minute.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span>family <span class="op">=</span> <span class="st">"binomial"</span>, CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>,</span>
@@ -341,8 +350,14 @@ fixed-effect profiles or <code>confint(fit, method = "bootstrap")</code>
 for random-effects-aware bootstrap intervals. The eye remains a
 confidence-interval display, never a posterior.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">suppressMessages</a></span><span class="op">(</span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="random-effects_files/figure-html/eye-1.png" class="r-plt" alt="Confidence Eye for the population CTmax of a random-intercept fit: a pale outlined confidence lens with a dark centre mark and hollow estimate near 36 degrees Celsius, drawn with a Wald interval; a freqTLS uncertainty display, not a posterior density." width="576"></p>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">suppressMessages</a></span><span class="op">(</span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>subtitle <span class="op">=</span> <span class="st">"Population CTmax, Wald interval"</span>, caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="random-effects_files/figure-html/eye-1.png" class="r-plt" alt="A pale lens spans the population CTmax Wald confidence interval around a hollow estimate near 36 degrees Celsius." width="576"><p class="caption">
+The lens spans the 95% Wald confidence interval for population CTmax at
+one minute. The hollow circle marks the estimate in degrees Celsius.
+</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="random-effects-on-sensitivity-and-curve-shape">Random effects on sensitivity and curve shape<a class="anchor" aria-label="anchor" href="#random-effects-on-sensitivity-and-curve-shape"></a>

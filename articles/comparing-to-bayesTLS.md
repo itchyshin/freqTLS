@@ -1,10 +1,11 @@
 # Cross-checking freqTLS with bayesTLS
 
-The packages teach the same canonical empirical examples but answer them
-with different inference engines. `bayesTLS` uses posterior sampling;
-`freqTLS` uses maximum likelihood with profile, Wald, or bootstrap
-confidence intervals. Neither package’s uncertainty object is a drop-in
-replacement for the other.
+This article shows how closely the two packages estimate the same
+quantities from the same data. The code refits the six frequentist
+analyses with the installed `freqTLS` package and loads the `bayesTLS`
+posterior summaries from a pinned cache. Maximum-likelihood estimates
+have confidence intervals, while the Bayesian posterior summaries have
+credible intervals.
 
 **Experimental-software warning:** this comparison does not validate
 freqTLS. Users remain responsible for checking the data, design, model
@@ -257,11 +258,11 @@ freq_diagnostics
 
 ## Actual paired differences
 
-The primary table puts the maximum-likelihood estimate and its Wald
-confidence interval beside the Bayesian posterior median and credible
-interval. Interval widths are descriptive, method-specific quantities: a
-confidence-interval width and credible-interval width are not
-interchangeable measures of uncertainty.
+The primary table puts each maximum-likelihood estimate and Wald
+confidence interval beside the corresponding Bayesian posterior median
+and credible interval. Read the point differences and interval widths in
+the units of each quantity. Each interval answers its own inferential
+question.
 
 ``` r
 
@@ -423,15 +424,18 @@ shape model displayed in the pinned supplement.
 
 ### Drosophila mortality: match the reported estimand
 
-The pinned mortality summary uses the absolute 50% threshold. freqTLS
-fits the relative direct-coordinate backbone, then derives the absolute
-240-minute LT50 and bootstrap confidence interval with
-[`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md).
-`CTmax` is the critical thermal maximum at the reference time `tref`;
-`z` is thermal sensitivity, in degrees per tenfold change in duration.
-The framework originated in bayesTLS (Noble, Arnold, Nakagawa and
-Pottier). An absolute survival threshold changes the derived `CTmax`;
-the model’s direct `z` remains the relative-midpoint coordinate.
+The pinned mortality summary reports the temperature at which predicted
+survival is 50% after 240 minutes. This fixes the absolute survival
+probability and the exposure duration. LT50 would fix temperature and
+ask for the time to reach the survival threshold.
+[`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
+derives the four-hour temperature from the model fitted at the relative
+midpoint. The direct `z` remains thermal sensitivity at that midpoint,
+in degrees per tenfold change in duration.
+
+The next chunk takes longer than the point comparisons because it runs
+50 bootstrap refits. Skip it when you only need the direct relative
+coordinates in the earlier table.
 
 ``` r
 
@@ -487,6 +491,10 @@ mort_compare
 #> 2                  0.01005650
 ```
 
+For females, the estimated temperature at 50% survival after four hours
+is 35.156 °C from freqTLS and the cached bayesTLS median is 35.136 °C.
+The 0.020 °C difference describes these two fitted summaries.
+
 The inversion counts show how many requested and converged refits
 bracketed the absolute target and, for a temperature-varying shape, had
 one crossing in the observed temperature range. Percentile limits
@@ -503,7 +511,8 @@ temperature- varying-shape model, freqTLS does not return a
 temperature-specific local absolute `z`: its direct `z` is the
 relative-midpoint backbone sensitivity. The mortality case article
 reports that relative `z` explicitly and limits the absolute comparison
-to the four-hour LT50 point.
+to the point estimate of the temperature at 50% survival after four
+hours.
 
 ## What agreement means
 

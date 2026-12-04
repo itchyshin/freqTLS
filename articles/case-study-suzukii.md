@@ -3,7 +3,7 @@
 This article follows the mortality arm of Case 4 in the [`bayesTLS`
 supplement](https://daniel1noble.github.io/bayesTLS/), using the same
 individual records, cell aggregation, beta-binomial response, four-hour
-reference time, and absolute-LT50 comparison.
+reference time, and temperature at 50% absolute survival.
 
 ``` r
 
@@ -151,16 +151,18 @@ mort_relative
 #> 4 M     z            3.19  2.99  3.42
 ```
 
-The study-facing threshold is absolute LT50. The fitted backbone uses
-the relative coordinate. Because the shape also changes with assay
-temperature, the absolute 50% point is obtained by solving the fitted
-survival curve at 240 minutes for each sex.
+The study fixes survival at an absolute 50% and asks what temperature
+reaches that threshold after 240 minutes. LT50 is the duration to reach
+the survival threshold at a fixed temperature. The fitted `CTmax` is
+defined at the relative midpoint, and shape changes with assay
+temperature, so we find the temperature where fitted survival reaches
+0.5 at 240 minutes for each sex.
 
 ``` r
 
-mort_lt50 <- data.frame(
+mort_absolute <- data.frame(
   sex = mort_fit$fit$group_levels,
-  LT50_240_min = vapply(mort_fit$fit$group_levels, function(sex_level) {
+  temp_C_50pct_240min = vapply(mort_fit$fit$group_levels, function(sex_level) {
     objective <- function(temp) {
       predict(
         mort_fit,
@@ -172,16 +174,18 @@ mort_lt50 <- data.frame(
   }, numeric(1)),
   interval_method = "not computed in this vignette"
 )
-mort_lt50
-#>   sex LT50_240_min               interval_method
-#> F   F     35.15584 not computed in this vignette
-#> M   M     35.17396 not computed in this vignette
+mort_absolute
+#>   sex temp_C_50pct_240min               interval_method
+#> F   F            35.15584 not computed in this vignette
+#> M   M            35.17396 not computed in this vignette
 ```
 
-This is an ML point comparison, not a confidence interval. This vignette
-does not calculate a frequentist interval for the absolute LT50. The
-pinned bayesTLS Case 4 posterior fit reports a Bayesian interval under
-its independently regularized model.
+The fitted temperatures at 50% survival after four hours are 35.156 °C
+for females and 35.174 °C for males. The table gives maximum-likelihood
+point estimates. The [bayesTLS
+comparison](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.html#drosophila-mortality-match-the-reported-estimand)
+shows how to obtain a bootstrap confidence interval for the same
+quantity.
 
 ``` r
 

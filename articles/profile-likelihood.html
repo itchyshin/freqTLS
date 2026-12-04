@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Profile-likelihood intervals">
+<script src="../extra.js"></script><meta property="og:title" content="Profile-likelihood intervals">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -134,8 +134,57 @@ profile-<span class="math inline">t</span> calibration, which is less
 optimistic at small <span class="math inline">n</span> and converges to
 <span class="math inline">\chi^2_1</span> as <span class="math inline">\nu \to \infty</span> (see
 <code><a href="../articles/frequentist-and-bayesian.html">vignette("frequentist-and-bayesian")</a></code>).
-<code><a href="https://rdrr.io/r/stats/profile.html" class="external-link">profile()</a></code> returns the whole deviance curve plus the
-interval:</p>
+<code><a href="https://rdrr.io/r/stats/profile.html" class="external-link">profile()</a></code> returns the deviance curve plus the interval. In
+<code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>, read <code>method</code> for the interval
+calculation and <code>conf.status</code> for the result of its
+diagnostics.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">What you see</th>
+<th align="left">How to read it</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">
+<code>method = "profile"</code> and
+<code>conf.status = "ok"</code>
+</td>
+<td align="left">Both sides of the profile reached the cutoff. Read the
+two limits as the profile confidence interval.</td>
+</tr>
+<tr class="even">
+<td align="left">
+<code>method = "bootstrap"</code> or
+<code>method = "wald"</code>
+</td>
+<td align="left">Report the method shown. If you requested a profile,
+use <code>fallback = FALSE</code> to inspect it separately.</td>
+</tr>
+<tr class="odd">
+<td align="left">
+<code>open_lower</code>, <code>open_upper</code>, or
+<code>open_both</code>
+</td>
+<td align="left">Each open side has an <code>NA</code> limit. Check the
+design and inspect the profile curve before interpreting the
+estimate.</td>
+</tr>
+<tr class="even">
+<td align="left">
+<code>invalid_center</code>,
+<code>optimizer_mismatch</code>, <code>optimization_failed</code>, or
+<code>non_monotone</code>
+</td>
+<td align="left">Inspect the fit with <code><a href="../reference/check_tls.html">check_tls()</a></code> and
+review the deviance curve before using any limits. An
+<code>invalid_center</code> supplies no interval.</td>
+</tr>
+</tbody>
+</table>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
@@ -149,13 +198,23 @@ interval:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>estimate <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">estimate</span>, conf.low <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">conf.low</span>, conf.high <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">conf.high</span>,</span>
 <span>  cutoff <span class="op">=</span> <span class="va">pc</span><span class="op">$</span><span class="va">cutoff</span>, min_deviance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">pc</span><span class="op">$</span><span class="va">deviance</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     estimate     conf.low    conf.high       cutoff min_deviance </span></span>
-<span><span class="co">#&gt;    36.004832    35.747797    36.268991     3.937117     0.000000</span></span></code></pre></div>
+<span><span class="co">#&gt;    36.004832    35.747797    36.268991     3.937117     0.000000</span></span>
+<span><span class="va">pc</span><span class="op">$</span><span class="va">conf.status</span></span>
+<span><span class="co">#&gt; [1] "ok"</span></span></code></pre></div>
 <p>The deviance minimum sits essentially at zero, at the estimate.
 Plotting the profile shows the deviance curve, the profile-<span class="math inline">t</span> cutoff line, and the interval where the
 curve dips below it:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">pc</span><span class="op">)</span></span></code></pre></div>
-<p><img src="profile-likelihood_files/figure-html/profile-plot-1.png" class="r-plt" alt="Profile-likelihood deviance curve for CTmax: a U-shaped curve with a horizontal profile-t cutoff line; the confidence interval is where the curve lies below the cutoff." width="576"></p>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">pc</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"CTmax (°C)"</span>, y <span class="op">=</span> <span class="st">"Profile deviance"</span>, caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>plot.margin <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">margin</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">24</span>, <span class="fl">8</span>, <span class="fl">8</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="profile-likelihood_files/figure-html/profile-plot-1.png" class="r-plt" alt="The U-shaped deviance curve has its minimum at the CTmax estimate. Dashed lines mark the interval's two limits, where the curve crosses the dotted horizontal cutoff." width="672"><p class="caption">
+The dashed vertical lines mark the 95% profile-likelihood confidence
+limits for CTmax in degrees Celsius, where deviance crosses the
+profile-t cutoff.
+</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="asymmetry-and-equivariance">Asymmetry and equivariance<a class="anchor" aria-label="anchor" href="#asymmetry-and-equivariance"></a>
@@ -265,12 +324,10 @@ and</li>
 <li>sets a <code>conf.status</code> marker (<code>open_lower</code>,
 <code>open_upper</code>, or <code>open_both</code>).</li>
 </ul>
-<p>Here is a deliberately sparse design — few temperatures and little
-mortality contrast — that does not identify <code>CTmax</code>. This
-fixed-effects example uses the bootstrap recovery recipe below. A
-1,000-refit bootstrap is intentionally not executed during package
-checks; run that displayed chunk interactively when you need the
-fallback interval.</p>
+<p>The deliberately sparse design below uses few temperatures and has
+little mortality contrast, leaving <code>CTmax</code> weakly identified.
+The example below shows how to read the open profile and how to request
+a bootstrap fallback for this fixed-effects fit.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">7</span><span class="op">)</span></span>
 <span><span class="va">sparse</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
@@ -284,24 +341,10 @@ fallback interval.</p>
 <span>  <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span><span class="va">sparse</span>, y <span class="op">=</span> <span class="va">survived</span>, n <span class="op">=</span> <span class="va">total</span>, time <span class="op">=</span> <span class="va">duration</span>, temp <span class="op">=</span> <span class="va">temp</span>,</span>
 <span>          family <span class="op">=</span> <span class="st">"binomial"</span>, tref <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ci_default</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">sparse_fit</span>, <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>,</span>
-<span>            fallback <span class="op">=</span> <span class="cn">TRUE</span>, nboot <span class="op">=</span> <span class="fl">1000</span>, boot_seed <span class="op">=</span> <span class="fl">7</span><span class="op">)</span>,</span>
-<span>    warning <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="op">{</span></span>
-<span>      <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="st">"caught warning: "</span>, <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span><span class="op">)</span></span>
-<span>      <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">invokeRestart</a></span><span class="op">(</span><span class="st">"muffleWarning"</span><span class="op">)</span></span>
-<span>    <span class="op">}</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">ci_default</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"conf.low"</span>, <span class="st">"conf.high"</span>, <span class="st">"estimate"</span>, <span class="st">"method"</span>,</span>
-<span>               <span class="st">"conf.status"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <p>Now disable fallback to inspect the strict profile. The open side
 remains <code>NA</code>, with an <code>open_*</code> status, rather than
 becoming a confident but unsupported bound.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ci_strict</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">sparse_fit</span>, <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>, fallback <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
@@ -336,12 +379,31 @@ becoming a confident but unsupported bound.</p>
 bootstrap lens. For the strict diagnostic below,
 <code>fallback = FALSE</code> preserves the open profile and draws a
 <strong>hollow point with no lens</strong>.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">sparse_fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>,</span>
+<span>                                     fallback <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>subtitle <span class="op">=</span> <span class="st">"Open profile on both sides"</span>, caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="profile-likelihood_files/figure-html/non-closing-eye-1.png" class="r-plt" alt="A hollow circle marks the CTmax estimate. Both limits are open, so the figure contains no confidence lens." width="672"><p class="caption">
+The profile remains open on both sides. The hollow circle marks the
+fitted CTmax in degrees Celsius.
+</p>
+</div>
+<div class="section level3">
+<h3 id="optional-interactive-bootstrap">Optional interactive bootstrap<a class="anchor" aria-label="anchor" href="#optional-interactive-bootstrap"></a>
+</h3>
+<p>Run this slower example in your R session to request 1,000 bootstrap
+refits if the profile remains open. Read the warnings and the returned
+<code>method</code> and <code>conf.status</code> before using the
+interval.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># fallback = FALSE so the eye refuses to draw a lens when the profile does not</span></span>
-<span><span class="co"># close (a hollow point only), matching the honest non-closing contract above.</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">sparse_fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>,</span>
-<span>                                     fallback <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="profile-likelihood_files/figure-html/non-closing-eye-1.png" class="r-plt" alt="Confidence Eye for a weakly identified fit: an enlarged hollow point estimate with no confidence lens and a direct open-profile annotation, signalling that no finite confidence interval is available." width="576"></p>
+<code class="sourceCode R"><span><span class="va">ci_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span></span>
+<span>  <span class="va">sparse_fit</span>, <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>,</span>
+<span>  fallback <span class="op">=</span> <span class="cn">TRUE</span>, nboot <span class="op">=</span> <span class="fl">1000</span>, boot_seed <span class="op">=</span> <span class="fl">7</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">ci_default</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"conf.low"</span>, <span class="st">"conf.high"</span>, <span class="st">"estimate"</span>, <span class="st">"method"</span>,</span>
+<span>               <span class="st">"conf.status"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="calibration-how-well-do-the-intervals-cover">Calibration: how well do the intervals cover?<a class="anchor" aria-label="anchor" href="#calibration-how-well-do-the-intervals-cover"></a>

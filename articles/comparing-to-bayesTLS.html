@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Cross-checking freqTLS with bayesTLS">
+<script src="../extra.js"></script><meta property="og:title" content="Cross-checking freqTLS with bayesTLS">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,11 +92,12 @@
 
     
     
-<p>The packages teach the same canonical empirical examples but answer
-them with different inference engines. <code>bayesTLS</code> uses
-posterior sampling; <code>freqTLS</code> uses maximum likelihood with
-profile, Wald, or bootstrap confidence intervals. Neither package’s
-uncertainty object is a drop-in replacement for the other.</p>
+<p>This article shows how closely the two packages estimate the same
+quantities from the same data. The code refits the six frequentist
+analyses with the installed <code>freqTLS</code> package and loads the
+<code>bayesTLS</code> posterior summaries from a pinned cache.
+Maximum-likelihood estimates have confidence intervals, while the
+Bayesian posterior summaries have credible intervals.</p>
 <p><strong>Experimental-software warning:</strong> this comparison does
 not validate freqTLS. Users remain responsible for checking the data,
 design, model specification, convergence, identifiability, diagnostics,
@@ -336,11 +337,11 @@ effect.</p>
 <div class="section level2">
 <h2 id="actual-paired-differences">Actual paired differences<a class="anchor" aria-label="anchor" href="#actual-paired-differences"></a>
 </h2>
-<p>The primary table puts the maximum-likelihood estimate and its Wald
-confidence interval beside the Bayesian posterior median and credible
-interval. Interval widths are descriptive, method-specific quantities: a
-confidence-interval width and credible-interval width are not
-interchangeable measures of uncertainty.</p>
+<p>The primary table puts each maximum-likelihood estimate and Wald
+confidence interval beside the corresponding Bayesian posterior median
+and credible interval. Read the point differences and interval widths in
+the units of each quantity. Each interval answers its own inferential
+question.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">as_freq_rows</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">fit</span>, <span class="va">case_id</span>, <span class="va">by</span>, <span class="va">endpoint</span>, <span class="va">t_ref</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/tls.html">tls</a></span><span class="op">(</span><span class="va">fit</span>, by <span class="op">=</span> <span class="va">by</span>, lethal <span class="op">=</span> <span class="cn">FALSE</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span><span class="op">$</span><span class="va">summary</span></span>
@@ -816,16 +817,17 @@ shape model displayed in the pinned supplement.</p>
 <div class="section level3">
 <h3 id="drosophila-mortality-match-the-reported-estimand">Drosophila mortality: match the reported estimand<a class="anchor" aria-label="anchor" href="#drosophila-mortality-match-the-reported-estimand"></a>
 </h3>
-<p>The pinned mortality summary uses the absolute 50% threshold. freqTLS
-fits the relative direct-coordinate backbone, then derives the absolute
-240-minute LT50 and bootstrap confidence interval with
-<code><a href="../reference/extract_tdt.html">extract_tdt()</a></code>. <code>CTmax</code> is the critical thermal
-maximum at the reference time <code>tref</code>; <code>z</code> is
-thermal sensitivity, in degrees per tenfold change in duration. The
-framework originated in bayesTLS (Noble, Arnold, Nakagawa and Pottier).
-An absolute survival threshold changes the derived <code>CTmax</code>;
-the model’s direct <code>z</code> remains the relative-midpoint
-coordinate.</p>
+<p>The pinned mortality summary reports the temperature at which
+predicted survival is 50% after 240 minutes. This fixes the absolute
+survival probability and the exposure duration. LT50 would fix
+temperature and ask for the time to reach the survival threshold.
+<code><a href="../reference/extract_tdt.html">extract_tdt()</a></code> derives the four-hour temperature from the
+model fitted at the relative midpoint. The direct <code>z</code> remains
+thermal sensitivity at that midpoint, in degrees per tenfold change in
+duration.</p>
+<p>The next chunk takes longer than the point comparisons because it
+runs 50 bootstrap refits. Skip it when you only need the direct relative
+coordinates in the earlier table.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mort_tdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/extract_tdt.html">extract_tdt</a></span><span class="op">(</span></span>
 <span>  <span class="va">mort_fit</span>, target_surv <span class="op">=</span> <span class="st">"absolute"</span>, nboot <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="fl">6203</span></span>
@@ -877,6 +879,9 @@ coordinate.</p>
 <span><span class="co">#&gt;   difference_freq_minus_bayes</span></span>
 <span><span class="co">#&gt; 1                  0.02031098</span></span>
 <span><span class="co">#&gt; 2                  0.01005650</span></span></code></pre></div>
+<p>For females, the estimated temperature at 50% survival after four
+hours is 35.156 °C from freqTLS and the cached bayesTLS median is 35.136
+°C. The 0.020 °C difference describes these two fitted summaries.</p>
 <p>The inversion counts show how many requested and converged refits
 bracketed the absolute target and, for a temperature-varying shape, had
 one crossing in the observed temperature range. Percentile limits
@@ -893,7 +898,8 @@ In this temperature- varying-shape model, freqTLS does not return a
 temperature-specific local absolute <code>z</code>: its direct
 <code>z</code> is the relative-midpoint backbone sensitivity. The
 mortality case article reports that relative <code>z</code> explicitly
-and limits the absolute comparison to the four-hour LT50 point.</p>
+and limits the absolute comparison to the point estimate of the
+temperature at 50% survival after four hours.</p>
 </div>
 </div>
 <div class="section level2">

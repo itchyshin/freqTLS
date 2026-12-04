@@ -1,10 +1,11 @@
 # Case 1: zebrafish heat tolerance under normoxia and hyperoxia
 
-This is the frequentist analogue of Case 1 in the [`bayesTLS`
-supplement](https://daniel1noble.github.io/bayesTLS/). It uses the same
-organism, data, filter, response, formulas, one-hour reference time,
-relative threshold, and estimands. Only the inference engine and
-uncertainty language differ.
+We compare the heat tolerance of diploid zebrafish larvae under the
+experiment’s usual oxygen level (normoxia) and under elevated oxygen
+(hyperoxia). This frequentist analogue of Case 1 in the [`bayesTLS`
+supplement](https://daniel1noble.github.io/bayesTLS/) uses the same data
+filter, survival response, formulas, one-hour reference time, and
+relative threshold.
 
 ``` r
 
@@ -21,8 +22,9 @@ library(freqTLS)
 ## Exact data subset
 
 We retain diploid larvae under normoxia and hyperoxia, including the 26
-°C normoxia controls. Hypoxia is deliberately excluded: its duration
-design does not identify `z` well enough for the canonical comparison.
+°C normoxia controls. The reduced-oxygen treatment (hypoxia) has too
+limited a range of assay durations to estimate `z` reliably for this
+comparison.
 
 ``` r
 
@@ -112,9 +114,9 @@ estimates.](case-study-zebrafish_files/figure-html/eye-1.png)
 
 ## Interpretation and boundary
 
-`CTmax` asks whether hyperoxia shifts the one-hour thermal limit. `z`
-asks whether oxygen changes the rate at which tolerated duration falls
-with warming. Agreement with bayesTLS is a useful cross-check, not proof
-of correctness: shared data, filter, or model errors can make both
-packages agree. Triploid and hypoxia analyses are not silently
-substituted here.
+The fitted one-hour relative `CTmax` is 38.7 °C under normoxia and 39.3
+°C under hyperoxia. The fitted curves therefore reach their respective
+survival midpoints at temperatures about 0.6 °C apart. A formal
+comparison would estimate the difference directly and account for
+uncertainty in that difference. `z` describes the change in midpoint
+temperature for a tenfold change in exposure duration.

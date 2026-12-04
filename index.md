@@ -153,13 +153,18 @@ not competitors.
 
 ## Installation
 
-To install or check the current CRAN version, run the following.
+Install from CRAN, then check the version in your R library.
 
 ``` r
 
 install.packages("freqTLS")
 packageVersion("freqTLS")
 ```
+
+The examples use freqTLS 0.2.0 or later. If CRAN still offers an older
+binary for your platform, use
+`install.packages("freqTLS", type = "source")` with an R package build
+toolchain.
 
 To reproduce an analysis with version 0.2.0, download its source tarball
 or install the pinned GitHub tag with
@@ -171,32 +176,11 @@ root.
 
 ## Quick start
 
-The workflow follows the same **standardize → fit → quantities → plot**
-sequence as `bayesTLS`, but the packages are not drop-in replacements.
-`freqTLS` implements the tested fixed/grouped designs and limited
-random-intercept structures described below; more general Bayesian
-models remain in `bayesTLS`. The engine is maximum likelihood (no Stan,
-no MCMC, no internet); uncertainty is a frequentist trio (Wald, profile,
-bootstrap) instead of a posterior. The deliberate differences are
-documented in
-[`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md):
-fitting always targets the relative midpoint;
-[`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
-can then derive an absolute (p-survival) threshold, including
-temperature-varying shapes via a bounded scan for one crossing over the
-observed temperature range. Absolute-target bootstrap intervals use only
-converged refits whose fitted asymptotes bracket the target;
-temperature-varying shapes also need one detected crossing. These
-intervals are conditional on those usable refits, which are counted by
-fitted group, and require at least 20 usable refits. A fit-time
-absolute-threshold mode remains unsupported. The fit also accepts custom
-asymptote `bounds` and exact `fixed_low` / `fixed_up` values.
-Uncertainty comes as bootstrap replicates rather than posterior draws;
-and the temperature effect defaults to the constant-shape configuration.
-For a paper-matched empirical comparison, use the case-specific formulas
-listed in
-[`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md);
-some cases allow temperature-varying shapes.
+This example estimates the one-hour `CTmax` and the thermal sensitivity
+`z` from simulated survival counts. Standardize the observations, fit
+the model, check the fit, then read the estimates and intervals. For
+matched formulas and absolute survival targets, see
+[`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md).
 
 ``` r
 
@@ -215,6 +199,7 @@ std <- standardize_data(dat, temp = "temp", duration = "duration",
 # `standardize_data()` converts durations to minutes. The omitted t_ref is 60
 # minutes (one hour); `t_ref = 1` means one minute.
 fit <- fit_4pl(std)
+diagnostics <- check_tls(fit)
 
 # 3. Headline thermal-death-time quantities with profile-likelihood intervals
 knitr::kable(tls(fit)$summary, digits = 2)
@@ -224,6 +209,11 @@ knitr::kable(tls(fit)$summary, digits = 2)
 |:---------|-------:|------:|------:|
 | CTmax    |   36.0 | 35.75 | 36.27 |
 | z        |    3.9 |  3.43 |  4.38 |
+
+Inspect `diagnostics` before interpreting the table. In this simulation,
+the fit estimates about 36 °C for the one-hour midpoint. A tenfold
+increase in exposure duration lowers the fitted midpoint temperature by
+about 3.9 °C.
 
 [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
 prints its effective `low`, `up`, and `k` formulas. The defaults are
@@ -311,14 +301,27 @@ requires the explicit lethal-endpoint setting.
 
 ``` r
 
-# 4. Plot the fitted survival surface (the Confidence Eye is shown above)
-plot_survival_curves(fit)
+# 4. Plot observed and fitted survival by temperature.
+plot_survival_curves(fit) +
+  ggplot2::facet_wrap(
+    ggplot2::vars(temp_f),
+    ncol = 3,
+    labeller = ggplot2::as_labeller(function(x) paste0(x, " °C"))
+  ) +
+  ggplot2::scale_colour_manual(
+    values = rep("#005E61", length(unique(dat$temp))), guide = "none"
+  ) +
+  ggplot2::labs(caption = NULL)
 ```
 
-![Fitted 4PL survival curves: survival probability declining with
-exposure duration, one curve per assay temperature, with observed
-proportions overlaid as
-points.](reference/figures/README-readme-survival-1.png)
+![Temperature-labelled panels show observed survival proportions as
+points and fitted survival as dark lines. Survival falls with exposure
+duration, with earlier declines at warmer
+temperatures.](reference/figures/README-readme-survival-1.png)
+
+Observed survival proportions and fitted curves at each labelled
+temperature. The duration axis is logarithmic and the reference duration
+is one hour.
 
 ## Formula interface
 
@@ -486,15 +489,19 @@ metadata.
 ## The model
 
 For exposure duration `d` (with `logd = log10(d)`) and assay temperature
-`T`, survival follows the descending four-parameter logistic
+`T`, survival follows the descending four-parameter logistic.
 
 p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 +
-\exp\\\big(k\\(\log\_{10} d - \mathrm{mid})\big)}, \qquad \mathrm{mid} =
-\log\_{10}(t\_\mathrm{ref}) - \frac{T - \mathrm{CTmax}}{z}.
+\exp(k(\log\_{10} d - \mathrm{mid}))}.
+
+The assay temperature sets the midpoint on the log-duration scale.
+
+\mathrm{mid} = \log\_{10}(t\_\mathrm{ref}) - \frac{T -
+\mathrm{CTmax}}{z}.
 
 `CTmax` is the critical thermal maximum at the reference time `tref`,
 and `z` is the thermal sensitivity (degrees Celsius per
-order-of-magnitude change in exposure duration). The In the default
+order-of-magnitude change in exposure duration). In the default
 constant-shape configuration, the temperature effect runs through the
 midpoint only (shared `low`, `up`, `k`). Explicit formula terms can
 instead model `low`, `up`, or `log_k`; these extensions change the
@@ -521,10 +528,11 @@ theirs. `freqTLS` is a likelihood implementation of that framework.
 Please cite the paper: Noble et al. (2026, *bioRxiv*,
 [doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378));
 when you use `freqTLS`; run `citation("freqTLS")` for all entries.
-`freqTLS` contributes a TMB maximum-likelihood likelihood, the direct
-`CTmax`/`z` reparameterisation that makes both quantities directly
-profile-able, and profile-likelihood confidence intervals, a likelihood
-complement to the Bayesian path (no priors, no MCMC, no Stan).
+`freqTLS` contributes a TMB implementation for maximum-likelihood
+fitting, the direct `CTmax`/`z` reparameterisation that makes both
+quantities directly profile-able, and profile-likelihood confidence
+intervals, a likelihood complement to the Bayesian path (no priors, no
+MCMC, no Stan).
 
 ## Data credits
 

@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="The model and its parameterisation">
+<script src="../extra.js"></script><meta property="og:title" content="The model and its parameterisation">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,11 +92,14 @@
 
     
     
-<p>This vignette is the mathematical reference for <code>freqTLS</code>:
-its thermal-survival mean curves, the direct
-<code>CTmax</code>/<code>z</code> parameterisation, the disjoint-bounds
-asymptote transform, the relative-versus-absolute survival threshold,
-and the algebraic bridge to <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>.
+<p>With a one-hour reference duration, the relative <code>CTmax</code>
+is the temperature where fitted survival falls halfway between its lower
+and upper limits. <code>z</code> is the drop in temperature, in degrees
+Celsius, that gives the same relative threshold when exposure lasts ten
+times as long. For a first fit and an example of how to read these
+estimates, see <a href="freqTLS.html">Getting Started</a>.</p>
+<p>This vignette explains the mean curves, parameterisation, survival
+thresholds, and algebraic bridge to <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>.
 The thermal-load-sensitivity framework was introduced by Daniel W. A.
 Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
 <code>bayesTLS</code>. The package’s implementation contract is tested
@@ -260,6 +263,10 @@ the two properties on a fitted model:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>slope <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="va">mids</span><span class="op">)</span>, minus_one_over_z <span class="op">=</span> <span class="op">-</span><span class="fl">1</span> <span class="op">/</span> <span class="va">zz</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            slope minus_one_over_z </span></span>
 <span><span class="co">#&gt;       -0.2501231       -0.2501231</span></span></code></pre></div>
+<p>The first result, 1.778 on the log10 scale, is 60 minutes on the
+original scale. The second result shows that raising the temperature by
+1 °C reduces the midpoint log10 duration by about 0.25, as the fitted
+<code>z</code> predicts.</p>
 </div>
 <div class="section level2">
 <h2 id="disjoint-bounds-asymptotes">Disjoint-bounds asymptotes<a class="anchor" aria-label="anchor" href="#disjoint-bounds-asymptotes"></a>

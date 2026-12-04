@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Canonical empirical examples: what can and cannot be compared">
+<script src="../extra.js"></script><meta property="og:title" content="Canonical empirical examples: what can and cannot be compared">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,15 +93,17 @@
     
     
 <p>The active freqTLS case-study sequence mirrors the pinned <a href="https://daniel1noble.github.io/bayesTLS/" class="external-link"><code>bayesTLS</code>
-supplement</a>. The table keeps endpoint, response family, threshold,
-and reference time visible because <code>CTmax</code> values defined for
-different endpoints, thresholds, or durations are not automatically
-comparable.</p>
+supplement</a>. The table links to each walkthrough and shows the
+endpoint, response family, threshold, and reference time needed to
+interpret each <code>CTmax</code>.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cases</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  Case <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>    <span class="st">"Zebrafish oxygen"</span>, <span class="st">"Cereal aphids"</span>, <span class="st">"Snow-gum PSII"</span>,</span>
-<span>    <span class="st">"D. suzukii mortality"</span>, <span class="st">"D. suzukii awake/coma"</span></span>
+<span>    <span class="st">'&lt;a href="case-study-zebrafish.html"&gt;Zebrafish oxygen&lt;/a&gt;'</span>,</span>
+<span>    <span class="st">'&lt;a href="case-study-li-aphids.html"&gt;Cereal aphids&lt;/a&gt;'</span>,</span>
+<span>    <span class="st">'&lt;a href="case-study-snowgum.html"&gt;Snow-gum PSII&lt;/a&gt;'</span>,</span>
+<span>    <span class="st">'&lt;a href="case-study-suzukii.html"&gt;D. suzukii mortality&lt;/a&gt;'</span>,</span>
+<span>    <span class="st">'&lt;a href="case-study-suzukii-coma.html"&gt;D. suzukii awake/coma&lt;/a&gt;'</span></span>
 <span>  <span class="op">)</span>,</span>
 <span>  Dataset <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"zebrafish_o2"</span>, <span class="st">"aphid_tdt"</span>, <span class="st">"snowgum_psii"</span>,</span>
 <span>              <span class="st">"dsuzukii"</span>, <span class="st">"dsuzukii"</span><span class="op">)</span>,</span>
@@ -110,76 +112,154 @@ comparable.</p>
 <span>  Family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"beta-binomial"</span>, <span class="st">"beta-binomial"</span>, <span class="st">"Beta"</span>,</span>
 <span>             <span class="st">"beta-binomial"</span>, <span class="st">"beta-binomial"</span><span class="op">)</span>,</span>
 <span>  Threshold <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"relative midpoint"</span>, <span class="st">"relative midpoint"</span>, <span class="st">"relative midpoint"</span>,</span>
-<span>                <span class="st">"relative CTmax/z; absolute LT50 point check"</span>, <span class="st">"relative midpoint"</span><span class="op">)</span>,</span>
+<span>                <span class="st">"relative midpoint and 50% absolute survival"</span>,</span>
+<span>                <span class="st">"relative midpoint"</span><span class="op">)</span>,</span>
 <span>  `t_ref (min)` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">60</span>, <span class="fl">60</span>, <span class="fl">60</span>, <span class="fl">240</span>, <span class="fl">60</span><span class="op">)</span>,</span>
-<span>  Report <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"CTmax and z (not Tcrit)"</span>, <span class="fl">5</span><span class="op">)</span>,</span>
+<span>  Report <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"CTmax and z"</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>             <span class="st">"CTmax, z, and the four-hour 50% survival temperature"</span>,</span>
+<span>             <span class="st">"CTmax and z"</span><span class="op">)</span>,</span>
 <span>  check.names <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">cases</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="va">cases</span>, format <span class="op">=</span> <span class="st">"html"</span>, escape <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
-<colgroup>
-<col width="14%">
-<col width="8%">
-<col width="12%">
-<col width="9%">
-<col width="29%">
-<col width="8%">
-<col width="16%">
-</colgroup>
-<thead><tr class="header">
-<th align="left">Case</th>
-<th align="left">Dataset</th>
-<th align="left">Endpoint</th>
-<th align="left">Family</th>
-<th align="left">Threshold</th>
-<th align="right">t_ref (min)</th>
-<th align="left">Report</th>
+<thead><tr>
+<th style="text-align:left;">
+Case
+</th>
+<th style="text-align:left;">
+Dataset
+</th>
+<th style="text-align:left;">
+Endpoint
+</th>
+<th style="text-align:left;">
+Family
+</th>
+<th style="text-align:left;">
+Threshold
+</th>
+<th style="text-align:right;">
+t_ref (min)
+</th>
+<th style="text-align:left;">
+Report
+</th>
 </tr></thead>
 <tbody>
-<tr class="odd">
-<td align="left">Zebrafish oxygen</td>
-<td align="left">zebrafish_o2</td>
-<td align="left">survival</td>
-<td align="left">beta-binomial</td>
-<td align="left">relative midpoint</td>
-<td align="right">60</td>
-<td align="left">CTmax and z (not Tcrit)</td>
+<tr>
+<td style="text-align:left;">
+<a href="case-study-zebrafish.html">Zebrafish oxygen</a>
+</td>
+<td style="text-align:left;">
+zebrafish_o2
+</td>
+<td style="text-align:left;">
+survival
+</td>
+<td style="text-align:left;">
+beta-binomial
+</td>
+<td style="text-align:left;">
+relative midpoint
+</td>
+<td style="text-align:right;">
+60
+</td>
+<td style="text-align:left;">
+CTmax and z
+</td>
 </tr>
-<tr class="even">
-<td align="left">Cereal aphids</td>
-<td align="left">aphid_tdt</td>
-<td align="left">survival</td>
-<td align="left">beta-binomial</td>
-<td align="left">relative midpoint</td>
-<td align="right">60</td>
-<td align="left">CTmax and z (not Tcrit)</td>
+<tr>
+<td style="text-align:left;">
+<a href="case-study-li-aphids.html">Cereal aphids</a>
+</td>
+<td style="text-align:left;">
+aphid_tdt
+</td>
+<td style="text-align:left;">
+survival
+</td>
+<td style="text-align:left;">
+beta-binomial
+</td>
+<td style="text-align:left;">
+relative midpoint
+</td>
+<td style="text-align:right;">
+60
+</td>
+<td style="text-align:left;">
+CTmax and z
+</td>
 </tr>
-<tr class="odd">
-<td align="left">Snow-gum PSII</td>
-<td align="left">snowgum_psii</td>
-<td align="left">retained PSII</td>
-<td align="left">Beta</td>
-<td align="left">relative midpoint</td>
-<td align="right">60</td>
-<td align="left">CTmax and z (not Tcrit)</td>
+<tr>
+<td style="text-align:left;">
+<a href="case-study-snowgum.html">Snow-gum PSII</a>
+</td>
+<td style="text-align:left;">
+snowgum_psii
+</td>
+<td style="text-align:left;">
+retained PSII
+</td>
+<td style="text-align:left;">
+Beta
+</td>
+<td style="text-align:left;">
+relative midpoint
+</td>
+<td style="text-align:right;">
+60
+</td>
+<td style="text-align:left;">
+CTmax and z
+</td>
 </tr>
-<tr class="even">
-<td align="left">D. suzukii mortality</td>
-<td align="left">dsuzukii</td>
-<td align="left">mortality/survival</td>
-<td align="left">beta-binomial</td>
-<td align="left">relative CTmax/z; absolute LT50 point check</td>
-<td align="right">240</td>
-<td align="left">CTmax and z (not Tcrit)</td>
+<tr>
+<td style="text-align:left;">
+<a href="case-study-suzukii.html">D. suzukii mortality</a>
+</td>
+<td style="text-align:left;">
+dsuzukii
+</td>
+<td style="text-align:left;">
+mortality/survival
+</td>
+<td style="text-align:left;">
+beta-binomial
+</td>
+<td style="text-align:left;">
+relative midpoint and 50% absolute survival
+</td>
+<td style="text-align:right;">
+240
+</td>
+<td style="text-align:left;">
+CTmax, z, and the four-hour 50% survival temperature
+</td>
 </tr>
-<tr class="odd">
-<td align="left">D. suzukii awake/coma</td>
-<td align="left">dsuzukii</td>
-<td align="left">awake/coma</td>
-<td align="left">beta-binomial</td>
-<td align="left">relative midpoint</td>
-<td align="right">60</td>
-<td align="left">CTmax and z (not Tcrit)</td>
+<tr>
+<td style="text-align:left;">
+<a href="case-study-suzukii-coma.html">D. suzukii awake/coma</a>
+</td>
+<td style="text-align:left;">
+dsuzukii
+</td>
+<td style="text-align:left;">
+awake/coma
+</td>
+<td style="text-align:left;">
+beta-binomial
+</td>
+<td style="text-align:left;">
+relative midpoint
+</td>
+<td style="text-align:right;">
+60
+</td>
+<td style="text-align:left;">
+CTmax and z
+</td>
 </tr>
 </tbody>
 </table>
@@ -195,9 +275,8 @@ heat-branch ages.</li>
 intercept on <code>CTmax</code>.</li>
 <li>
 <em>D. suzukii</em> mortality reports the direct model’s relative
-<code>CTmax</code> and <code>z</code>, then cross-checks the four-hour
-absolute LT50 as an ML point. This vignette does not calculate a
-frequentist interval for that absolute LT50.</li>
+<code>CTmax</code> and <code>z</code> and estimates the temperature at
+50% absolute survival after four hours.</li>
 <li>
 <em>D. suzukii</em> awake/coma uses the first cell duration and
 excludes duration zero because <code>log10(duration)</code> cannot
@@ -208,12 +287,14 @@ Censored time-to-coma and hurdle productivity remain bayesTLS-only.</li>
 <div class="section level2">
 <h2 id="reading-estimates-across-cases">Reading estimates across cases<a class="anchor" aria-label="anchor" href="#reading-estimates-across-cases"></a>
 </h2>
-<p><code>z</code> is expressed in degrees per order-of-magnitude change
-in tolerated duration, but endpoint and model differences still matter.
-<code>CTmax</code> is explicitly tied to <code>t_ref</code> and the
-threshold. In particular, the four-hour mortality value must not be
-ranked against one-hour relative-midpoint values as if all rows measured
-one common trait. Cross-case displays must retain the columns above.</p>
+<p>Before comparing <code>CTmax</code>, match the endpoint, threshold
+and reference duration. For example, the zebrafish oxygen groups share
+the survival endpoint, relative midpoint and one-hour reference. In the
+two <em>D. suzukii</em> tutorials, the survival temperature at four
+hours and the awake/coma midpoint temperature at one hour answer
+different questions. <code>z</code> gives the change in temperature for
+a tenfold change in tolerated duration. Keep the endpoint and model
+visible when comparing <code>z</code> across cases.</p>
 <p>freqTLS adds Confidence Eyes, profile/Wald/bootstrap confidence
 intervals, likelihood contrasts, and explicit identifiability
 diagnostics. Those are frequentist extensions to the shared scientific

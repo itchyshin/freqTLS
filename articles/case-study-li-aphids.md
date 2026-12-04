@@ -1,8 +1,10 @@
 # Case 2: cereal-aphid thermal tolerance
 
-This article follows the cereal-aphid case in the [`bayesTLS`
-supplement](https://daniel1noble.github.io/bayesTLS/): the heat branch,
-6-day-old aphids for the main analysis, then the all-age heat extension.
+Start with the six-day-old cereal aphids to compare the heat tolerance
+of three species at the same age. The optional all-age extension lets
+both `CTmax` and `z` vary with age as well as species. Both fits follow
+the heat branch of the [`bayesTLS`
+supplement](https://daniel1noble.github.io/bayesTLS/).
 
 ``` r
 
@@ -78,6 +80,11 @@ aphid6_table
 #> 6 Sitobion avenae        z            3.61  3.46  3.77
 ```
 
+In the six-day fit, the one-hour relative `CTmax` estimate for
+*Rhopalosiphum padi* is 37.2 °C, about 2.0 °C above the estimate for
+*Metopolophium dirhodum*. The table shows each species’ estimate and its
+Wald confidence interval.
+
 This experimental freqTLS page reports `CTmax` and `z` only. The pinned
 bayesTLS case additionally extracts `Tcrit`; users needing that Bayesian
 derived quantity should use the supplement rather than interpret its
@@ -91,16 +98,15 @@ plot_tdt_curve(aphid6_fit)
 ![Thermal death-time curves for three cereal aphid species in the heat
 branch at age six.](case-study-li-aphids_files/figure-html/tdt-1.png)
 
-The table reports Wald confidence intervals. The TDT figure shows fitted
-point curves, not uncertainty intervals. Check convergence, Hessian
-status, gradient, and data-adequacy warnings before ranking species.
+The thermal death-time figure shows the fitted midpoint at each
+temperature. Check convergence, Hessian status, gradient, and
+data-adequacy warnings before ranking species.
 
-## All-age heat extension
+## Optional extension across ages
 
-The supplement next uses all heat-branch ages and the direct fixed
-structure `species * age` on both headline coordinates. This is an
-experimental larger fixed-effect model in freqTLS; it is not a
-substitute empirical case.
+The extension uses all heat-branch ages and puts `species * age` on both
+headline coordinates. The resulting table gives point predictions of
+`CTmax` and `z` for each species and age combination.
 
 ``` r
 

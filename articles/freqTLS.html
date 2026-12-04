@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Getting started with freqTLS">
+<script src="../extra.js"></script><meta property="og:title" content="Getting started with freqTLS">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -98,9 +98,9 @@
 maximum at the reference time <code>tref</code>) <strong>and
 <code>z</code></strong> (thermal sensitivity, degrees Celsius per
 order-of-magnitude change in exposure duration). It returns prior-free
-<strong>frequentist</strong> confidence intervals — Wald,
-profile-likelihood (asymmetry-respecting, the default), and bootstrap.
-It is the likelihood complement to the Bayesian <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>
+<strong>frequentist</strong> confidence intervals. The default is
+profile likelihood. Wald and bootstrap intervals are also available.
+freqTLS complements the Bayesian <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a>
 package. The default is the log-logistic 4PL used for the matched
 bayesTLS benchmark; <code><a href="../reference/fit_tls.html">fit_tls()</a></code> also supports log-normal and
 two midpoint-centred Weibull curves (see
@@ -109,11 +109,20 @@ modelling framework was introduced by Daniel W. A. Noble, Pieter A.
 Arnold, and Patrice Pottier; see
 <code><a href="../articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code> for the comparison
 boundary.</p>
-<p>This vignette walks through the core loop: simulate → fit →
-confidence intervals → plot. It runs end to end with a small simulation
-and needs no Stan, no MCMC, and no internet.</p>
+<p>This tutorial simulates a survival assay, fits the thermal curve, and
+shows how to read the estimates and confidence intervals. After
+installation, the example runs offline.</p>
+<div class="section level2">
+<h2 id="install-freqtls">Install freqTLS<a class="anchor" aria-label="anchor" href="#install-freqtls"></a>
+</h2>
+<p>Install from CRAN in your R console. The examples use version 0.2.0
+or later.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"freqTLS"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"freqTLS"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] '0.2.0'</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; freqTLS 0.2.0</span></span>
 <span><span class="co">#&gt; Please cite: Noble DWA, Arnold PA, Nakagawa S &amp; Pottier P (2026) A flexible</span></span>
 <span><span class="co">#&gt;   modelling framework for estimating thermal tolerance and sensitivity.</span></span>
@@ -121,6 +130,7 @@ and needs no Stan, no MCMC, and no internet.</p>
 <span><span class="co">#&gt; Run  citation("freqTLS")  for all entries.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Tutorial &amp; online vignette: https://itchyshin.github.io/freqTLS/</span></span></code></pre></div>
+</div>
 <div class="section level2">
 <h2 id="simulate-a-dataset">Simulate a dataset<a class="anchor" aria-label="anchor" href="#simulate-a-dataset"></a>
 </h2>
@@ -128,11 +138,10 @@ and needs no Stan, no MCMC, and no internet.</p>
 data-generating process: a factorial grid of assay temperatures and
 exposure durations, with the 4PL evaluated at the supplied true
 <code>CTmax</code>, <code>z</code>, and shape parameters. We use the
-overdispersed beta-binomial family here; <code>phi</code> is its
-precision parameter — larger <code>phi</code> means <em>less</em>
-overdispersion, approaching the ordinary binomial as <code>phi</code>
-grows.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+overdispersed beta-binomial family here. As the precision parameter
+<code>phi</code> increases, overdispersion falls and the model
+approaches the ordinary binomial.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">dat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
 <span>  temps  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
@@ -158,7 +167,7 @@ grows.</p>
 out of <code>total</code> individuals survived the exposure. The true
 parameters used to generate the data are kept as an attribute, which is
 handy for checking recovery:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">dat</span>, <span class="st">"truth"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span>, <span class="st">"phi"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; $CTmax</span></span>
 <span><span class="co">#&gt; [1] 36</span></span>
@@ -183,7 +192,7 @@ to minutes, so the omitted default is one hour
 (<code>t_ref = 60</code>). A supplied numeric reference is never
 converted: <code>t_ref = 1</code> deliberately means CTmax at one
 minute. Bare formula/column data must already use minutes.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">std</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/standardize_data.html">standardize_data</a></span><span class="op">(</span></span>
 <span>  <span class="va">dat</span>,</span>
 <span>  temp     <span class="op">=</span> <span class="st">"temp"</span>,</span>
@@ -192,7 +201,7 @@ minute. Bare formula/column data must already use minutes.</p>
 <span>  n_surv   <span class="op">=</span> <span class="st">"survived"</span>,</span>
 <span>  duration_unit <span class="op">=</span> <span class="st">"minutes"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_4pl.html">fit_4pl</a></span><span class="op">(</span><span class="va">std</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span><span class="op">)</span></span>
 <span><span class="va">fit</span></span>
 <span><span class="co">#&gt; &lt;freq_tls&gt;</span></span>
@@ -200,20 +209,33 @@ minute. Bare formula/column data must already use minutes.</p>
 <span><span class="co">#&gt;   T_bar:   36.00</span></span>
 <span><span class="co">#&gt;   Family:  beta_binomial (relative threshold, t_ref = 60 minutes)</span></span>
 <span><span class="co">#&gt;   Fit:     converged (pdHess = TRUE); default CI method = profile</span></span>
-<span><span class="co">#&gt;   Model:   low ~ 1; up ~ 1; k ~ 1</span></span></code></pre></div>
+<span><span class="co">#&gt;   Model:   low ~ 1; up ~ 1; k ~ 1</span></span>
+<span><span class="va">diagnostic_codes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/check_tls.html">check_tls</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
+<span><span class="va">diagnostic_codes</span></span>
+<span><span class="co">#&gt; character(0)</span></span></code></pre></div>
+<p><code>character(0)</code> means that the data-adequacy check found no
+issues. If your fit reports a warning, see <code><a href="../reference/check_tls.html">?check_tls</a></code> for
+the actions associated with its code.</p>
+<p>The fitted <code>CTmax</code> is about 36.0 °C. After 60 minutes at
+that temperature, the fitted survival probability is halfway between the
+short- and long-exposure asymptotes. This halfway point defines the
+relative survival threshold. The fitted <code>z</code> is about 3.9 °C
+per tenfold change in duration. In this model, increasing duration
+tenfold lowers the temperature at the same relative threshold by that
+amount.</p>
 <div class="section level3">
 <h3 id="formula-interface">Formula interface<a class="anchor" aria-label="anchor" href="#formula-interface"></a>
 </h3>
-<p>For the supported moderators, <code><a href="../reference/fit_4pl.html">fit_4pl()</a></code> takes a
-<strong>similar direct interface</strong> to <code>bayesTLS</code> —
-<code>ctmax =</code>, <code>z =</code>, or the <code>by =</code>
-shorthand (for example, <code>by = "population"</code>). The engine also
-exposes the explicit 4PL formula grammar through <code><a href="../reference/tls_bf.html">tls_bf()</a></code>:
-the response is survival counts, <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code> identifies
-duration, and <code>temp()</code> identifies assay temperature. The
-following formula fits the default log-logistic 4PL rather than an
-ordinary linear model; it matches the preceding fit:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p>Use <code>ctmax</code> and <code>z</code> to model supported
+moderators in <code><a href="../reference/fit_4pl.html">fit_4pl()</a></code>. Use the <code>by</code> shorthand,
+such as <code>by = "population"</code>, to apply the same grouping to
+both. The engine also exposes the explicit 4PL formula grammar through
+<code><a href="../reference/tls_bf.html">tls_bf()</a></code>: the response is survival counts,
+<code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code> identifies duration, and <code>temp()</code>
+identifies assay temperature. The following formula fits the default
+log-logistic 4PL rather than an ordinary linear model; it matches the
+preceding fit:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_tls.html">fit_tls</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/tls_bf.html">tls_bf</a></span><span class="op">(</span><span class="va">survived</span> <span class="op">|</span> <span class="fu">trials</span><span class="op">(</span><span class="va">total</span><span class="op">)</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">duration</span><span class="op">)</span> <span class="op">+</span> <span class="fu">temp</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  data   <span class="op">=</span> <span class="va">dat</span>,</span>
@@ -231,7 +253,7 @@ Independent random intercepts are available for <code>CTmax</code>,
 fitted formulas, and convergence status. <code>summary(fit)</code>
 reports the parameter estimates and Wald tests; it marks continuous
 shape coefficients on their link scale and adds the log-likelihood:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;freqTLS beta_binomial loglogistic fit&gt; summary</span></span>
 <span><span class="co">#&gt; Call: fit_tls(x = ff, family = fam_name, tref = t_ref, start = start, control =</span></span>
@@ -264,7 +286,7 @@ limit; freqTLS uses the Beta probability below that limit for flagged
 rows. It never infers censoring from a zero. This example creates
 thresholded observations from a simulated Beta dataset and reports the
 censor count and limit range in the fitted-model printout.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">beta_raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
 <span>  family <span class="op">=</span> <span class="st">"beta"</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, phi <span class="op">=</span> <span class="fl">35</span>, tref <span class="op">=</span> <span class="fl">60</span>, seed <span class="op">=</span> <span class="fl">22</span></span>
@@ -303,7 +325,7 @@ describes the displayed estimate and confidence limits: it says
 general shape coefficients. Covariate-model <code>z</code> rows are
 exponentiated multipliers on the natural scale. Dedicated extractors are
 useful when a later analysis needs only the headline quantities:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/tidy_parameters.html">tidy_parameters</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 8</span></span></span>
 <span><span class="co">#&gt;   parameter group estimate std.error conf.low conf.high interval_type scale  </span></span>
@@ -337,7 +359,7 @@ from the maximum stays below the profile-<span class="math inline">t</span> cuto
 freedom, not <span class="math inline">\chi^2_1</span>; see
 <code><a href="../articles/frequentist-and-bayesian.html">vignette("frequentist-and-bayesian")</a></code>), found by
 root-finding on each side of the MLE.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 8</span></span></span>
 <span><span class="co">#&gt;   parameter conf.low conf.high estimate level method  scale    conf.status</span></span>
@@ -359,7 +381,7 @@ interval, which has a different <code>method</code>. Set
 <code><a href="../articles/profile-likelihood.html">vignette("profile-likelihood")</a></code>).</p>
 <p>For comparison, the first-order Wald interval is available with
 <code>method = "wald"</code>:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"wald"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 8</span></span></span>
 <span><span class="co">#&gt;   parameter conf.low conf.high estimate level method scale    conf.status</span></span>
@@ -370,12 +392,26 @@ interval, which has a different <code>method</code>. Set
 <div class="section level2">
 <h2 id="plot-the-fit">Plot the fit<a class="anchor" aria-label="anchor" href="#plot-the-fit"></a>
 </h2>
-<p><code><a href="../reference/plot_survival_curves.html">plot_survival_curves()</a></code> draws the fitted survival
-probability against exposure duration, one curve per temperature, with
-the observed proportions overlaid:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
-<p><img src="freqTLS_files/figure-html/survival-curves-1.png" class="r-plt" alt="Fitted 4PL survival curves: survival probability declining with exposure duration, one curve per assay temperature, with observed proportions as points." width="576"></p>
+<p>Use <code><a href="../reference/plot_survival_curves.html">plot_survival_curves()</a></code> to see how fitted survival
+changes with duration. Here, separate panels make it easier to compare
+the fitted line with the observed proportions at each temperature.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span></span>
+<span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">temp_f</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>    labeller <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/as_labeller.html" class="external-link">as_labeller</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">labels</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">labels</span>, <span class="st">" °C"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
+<span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"#005E61"</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">dat</span><span class="op">$</span><span class="va">temp</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, guide <span class="op">=</span> <span class="st">"none"</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Exposure duration (minutes, log scale)"</span>, caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="freqTLS_files/figure-html/survival-curves-1.png" class="r-plt" alt="Seven panels labelled 30 to 42 degrees Celsius show fitted survival lines and observed proportions. Survival drops at shorter exposure durations in the warmer panels." width="672"><p class="caption">
+Lines show fitted survival and points show observed proportions. Panels
+are labelled by assay temperature. Exposure duration is in minutes on a
+log scale.
+</p>
+</div>
 <p>The default uncertainty display is the <strong>Confidence
 Eye</strong>: a pale confidence lens with a hollow point estimate. It is
 freqTLS’s visual identity and deliberately avoids posterior-density
@@ -385,13 +421,19 @@ circle</strong> as the maximum-likelihood estimate. Do not use overlap
 as a hypothesis test; inspect the reported contrast or confidence
 interval for that question. With fallback enabled, the lens may show a
 Wald or bootstrap interval when a profile does not close, so check the
-<code>method</code> and <code>conf.status</code> in
-<code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>. The plot call returns a <code>ggplot</code>, not
-the interval table:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="freqTLS_files/figure-html/confidence-eye-1.png" class="r-plt" alt="Confidence Eye plot: independently scaled pale outlined lenses spanning profile-likelihood intervals, with dark centre marks and hollow point estimates, for CTmax and z." width="576"></p>
+<code>method</code> and <code>conf.status</code> columns returned by
+<code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code>.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="freqTLS_files/figure-html/confidence-eye-1.png" class="r-plt" alt="Confidence Eyes for CTmax and z. Each pale outlined lens spans the profile-likelihood interval around a hollow point estimate." width="576"><p class="caption">
+Hollow circles mark the estimates. Lenses span 95% profile-likelihood
+intervals for CTmax in degrees Celsius and z in degrees Celsius per
+tenfold change in duration.
+</p>
+</div>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">profile_ci</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span><span class="va">fit</span>, parm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CTmax"</span>, <span class="st">"z"</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"profile"</span><span class="op">)</span></span>
 <span><span class="va">profile_ci</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"parameter"</span>, <span class="st">"method"</span>, <span class="st">"conf.status"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 3</span></span></span>
@@ -424,7 +466,7 @@ so the grouped term is written <code>log_z ~ group</code>. Intervals are
 still requested by the natural-scale name (<code>z:cool</code>, not
 <code>log_z:cool</code>) — <code><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint()</a></code> converts
 internally:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dat_grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
 <span>  temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">3</span>, n <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"cool"</span>, <span class="st">"warm"</span><span class="op">)</span>, CTmax <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">34</span>, <span class="fl">38</span><span class="op">)</span>, z <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>,</span>
@@ -468,7 +510,7 @@ covariate (for example <code>low ~ group</code> or
 <code>(1 | group)</code> term to let a sub-parameter vary across groups
 drawn from a population — here <code>CTmax</code> varies by
 <code>colony</code>:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dat_re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_tls.html">simulate_tls</a></span><span class="op">(</span></span>
 <span>  temps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">42</span>, by <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">60</span>, <span class="fl">120</span>, <span class="fl">240</span>, <span class="fl">480</span><span class="op">)</span>, reps <span class="op">=</span> <span class="fl">2</span>, n <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  CTmax <span class="op">=</span> <span class="fl">36</span>, z <span class="op">=</span> <span class="fl">4</span>, phi <span class="op">=</span> <span class="fl">50</span>, family <span class="op">=</span> <span class="st">"beta_binomial"</span>,</span>
@@ -568,12 +610,6 @@ diagnostics.</li>
 comparison (classical two-stage, Bayesian, profile likelihood) and the
 credit for the framework.</li>
 </ul>
-<p>Before interpreting any fitted model, run
-<code>check_tls(fit)</code>. The recovery guide in
-<code><a href="../reference/check_tls.html">?check_tls</a></code> maps each warning to the next design or analysis
-action; the profile article explains bootstrap fallback for
-fixed-effects fits, Wald fallback for random-effects fits, and the
-strict <code>fallback = FALSE</code> open-profile diagnostic.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

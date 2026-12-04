@@ -1,9 +1,15 @@
 # The model and its parameterisation
 
-This vignette is the mathematical reference for `freqTLS`: its
-thermal-survival mean curves, the direct `CTmax`/`z` parameterisation,
-the disjoint-bounds asymptote transform, the relative-versus-absolute
-survival threshold, and the algebraic bridge to
+With a one-hour reference duration, the relative `CTmax` is the
+temperature where fitted survival falls halfway between its lower and
+upper limits. `z` is the drop in temperature, in degrees Celsius, that
+gives the same relative threshold when exposure lasts ten times as long.
+For a first fit and an example of how to read these estimates, see
+[Getting
+Started](https://itchyshin.github.io/freqTLS/articles/freqTLS.md).
+
+This vignette explains the mean curves, parameterisation, survival
+thresholds, and algebraic bridge to
 [`bayesTLS`](https://github.com/daniel1noble/bayesTLS). The
 thermal-load-sensitivity framework was introduced by Daniel W. A. Noble,
 Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in `bayesTLS`.
@@ -140,6 +146,11 @@ c(slope = diff(mids), minus_one_over_z = -1 / zz)
 #>            slope minus_one_over_z 
 #>       -0.2501231       -0.2501231
 ```
+
+The first result, 1.778 on the log10 scale, is 60 minutes on the
+original scale. The second result shows that raising the temperature by
+1 °C reduces the midpoint log10 duration by about 0.25, as the fitted
+`z` predicts.
 
 ## Disjoint-bounds asymptotes
 

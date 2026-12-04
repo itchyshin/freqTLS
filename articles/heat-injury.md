@@ -46,11 +46,11 @@ trace$temp <- ifelse(trace$time <= 60, 38,
                      ifelse(trace$time <= 120, 39, 40))
 ```
 
-The staged 38–40 °C heatwave is a user-defined scenario, not an
-environmental trace. Those temperatures and the 20.9–240 minute duration
-range occur in the static assay, but their fluctuating sequence was not
-observed. The trace time, fitted duration, and reference time are all
-minutes because heat-injury damage is accumulated per minute.
+The staged 38–40 °C trace represents a hypothetical heatwave. The static
+assays used those temperatures and lasted 20.9 to 240 minutes. Each
+assay held the temperature constant. The trace time, fitted duration,
+and reference time are all minutes because heat-injury damage is
+accumulated per minute.
 
 ``` r
 
@@ -65,21 +65,32 @@ head(injury)
 #> 6   25   38 0.31250761 31.250761 0.9989988
 ```
 
+At 25 minutes and 38 °C, the model has accumulated about 0.31 dose
+units. One dose unit corresponds to the fitted relative midpoint between
+`low` and `up`. The reported `injury` is 100 times the accumulated dose,
+an index that can exceed 100. The `survival` column gives the fitted
+probability of surviving to that time, about 99.9% in this row.
+
 ``` r
 
-plot_heat_injury(fit, trace, nboot = 50, seed = 42, xlab = "Time (minutes)")
+plot_heat_injury(fit, trace, nboot = 50, seed = 42, xlab = "Time (minutes)") +
+  ggplot2::labs(caption = NULL)
 ```
 
-![Predicted survival for a hypothetical staged heatwave applied to the
-fitted diploid-normoxia zebrafish survival
-curve.](heat-injury_files/figure-html/plot-1.png)
+![Predicted survival starts near 100 percent, falls steeply during the
+39 degrees Celsius stage and levels off near 37 percent. A shaded 95
+percent pointwise parametric-bootstrap confidence band surrounds the
+trajectory.](heat-injury_files/figure-html/plot-1.png)
 
-`nboot = 50` keeps this vignette quick to render; use substantially more
-bootstrap replicates before reporting a confidence band.
+The line shows predicted survival for the staged heat exposure. The
+shading gives a 95% pointwise parametric-bootstrap confidence band. This
+example requests 50 refits.
 
-The default one-dose survival target is the fitted relative midpoint,
-defined from `low` and `up`; it is not an absolute 50% survival
-threshold. To inspect a separate absolute-threshold scenario, use
+The band shows how uncertainty in the fitted curve affects predicted
+survival at each time with the temperature trace held fixed. Use more
+than the 50 demonstration refits if you plan to report the band.
+
+To inspect a separate absolute-threshold scenario, use
 `target_surv = 0.5` only when 0.5 is strictly between the fitted
 asymptotes. That sensitivity analysis is not CTmax.
 

@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Case 4.2: Drosophila suzukii awake/coma response">
+<script src="../extra.js"></script><meta property="og:title" content="Case 4.2: Drosophila suzukii awake/coma response">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,10 +92,10 @@
 
     
     
-<p>Case 4.2 in the <a href="https://daniel1noble.github.io/bayesTLS/" class="external-link"><code>bayesTLS</code>
-supplement</a> contains several analyses. freqTLS supports only the
-awake/coma count arm. It does not replace the censored time-to-coma or
-hurdle-productivity models with a different endpoint.</p>
+<p>This example models the number of flies with no recorded coma within
+their exposure window. For the censored time-to-coma and hurdle
+productivity analyses, use Case 4.2 in the <a href="https://daniel1noble.github.io/bayesTLS/" class="external-link"><code>bayesTLS</code>
+supplement</a>.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; freqTLS 0.2.0</span></span>
@@ -109,14 +109,15 @@ hurdle-productivity models with a different endpoint.</p>
 <div class="section level2">
 <h2 id="exact-awake-count-aggregation">Exact awake-count aggregation<a class="anchor" aria-label="anchor" href="#exact-awake-count-aggregation"></a>
 </h2>
-<p>Within each temperature x exposure-level x sex cell,
-<code>n_awake</code> counts individuals that never entered coma (that
-is, they have no recorded <code>t_coma</code>). Duration is the first
-recorded <code>time</code> in the cell. Duration-zero controls are
-excluded because the 4PL uses <code>log10(duration)</code> and cannot
-represent zero duration; they are not evidence against <code>up</code>.
-Short positive exposures or mild treatments are the appropriate data for
-informing that upper asymptote.</p>
+<p>Within each combination of temperature, exposure level, and sex,
+<code>n_awake</code> counts an individual as a success if no coma was
+recorded within the exposure window (<code>t_coma</code> is missing). We
+use the first recorded <code>time</code> as the cell duration.
+Duration-zero controls are excluded because the 4PL uses
+<code>log10(duration)</code> and cannot represent zero duration; they
+are not evidence against <code>up</code>. Short positive exposures or
+mild treatments are the appropriate data for informing that upper
+asymptote.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cell</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/interaction.html" class="external-link">interaction</a></span><span class="op">(</span><span class="va">dsuzukii</span><span class="op">$</span><span class="va">temp</span>, <span class="va">dsuzukii</span><span class="op">$</span><span class="va">lvl</span>, <span class="va">dsuzukii</span><span class="op">$</span><span class="va">sex</span>, drop <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">coma</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">dsuzukii</span>, <span class="va">cell</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
@@ -188,9 +189,12 @@ estimates and standard errors make that limitation visible.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> M     CTmax       36.3  36.2  36.4 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> F     z            2.43  2.29  2.59</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> M     z            2.39  2.26  2.53</span></span></code></pre></div>
-<p>Only <code>CTmax</code> and <code>z</code> are reported;
-<code>Tcrit</code> is not. The output returns large shape-coefficient
-standard errors and warnings for transparency.</p>
+<p>For females, the fitted one-hour relative <code>CTmax</code> is 36.5
+°C. At that temperature, the fitted proportion with no recorded coma
+after one hour is halfway between the model’s lower and upper limits.
+The shape table’s large standard errors flag limited information about
+how the curve shape changes with temperature. We report
+<code>CTmax</code> and <code>z</code> for this endpoint.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">coma_fit</span><span class="op">)</span></span></code></pre></div>
 <p><img src="case-study-suzukii-coma_files/figure-html/fitted-curves-1.png" class="r-plt" alt="Observed awake proportions and fitted Drosophila suzukii awake-coma curves, separated by sex and assay temperature." width="672"></p>

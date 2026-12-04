@@ -16,7 +16,7 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><link href="extra.css" rel="stylesheet">
-<meta property="og:title" content="freqTLS — frequentist inference for thermal death-time models">
+<script src="extra.js"></script><meta property="og:title" content="freqTLS — frequentist inference for thermal death-time models">
 <meta name="description" content="Fast, prior-free frequentist confidence intervals — Wald, profile-likelihood, and bootstrap — for the single-stage thermal-survival model, whose default mean curve is the 4PL, fitted by maximum likelihood via TMB. Optional log-normal and midpoint-centred Weibull curves retain direct CTmax/z midpoint coordinates. The likelihood complement to bayesTLS.
 ">
 <meta property="og:description" content="Fast, prior-free frequentist confidence intervals — Wald, profile-likelihood, and bootstrap — for the single-stage thermal-survival model, whose default mean curve is the 4PL, fitted by maximum likelihood via TMB. Optional log-normal and midpoint-centred Weibull curves retain direct CTmax/z midpoint coordinates. The likelihood complement to bayesTLS.
@@ -33,7 +33,7 @@
 
     <a class="navbar-brand me-2" href="index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -170,17 +170,18 @@
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>To install or check the current CRAN version, run the following.</p>
+<p>Install from CRAN, then check the version in your R library.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"freqTLS"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"freqTLS"</span><span class="op">)</span></span></code></pre></div>
+<p>The examples use freqTLS 0.2.0 or later. If CRAN still offers an older binary for your platform, use <code>install.packages("freqTLS", type = "source")</code> with an R package build toolchain.</p>
 <p>To reproduce an analysis with version 0.2.0, download its source tarball or install the pinned GitHub tag with <code>pak::pak("itchyshin/freqTLS@v0.2.0")</code>. <a href="https://github.com/itchyshin/freqTLS/releases/tag/v0.2.0" class="external-link">Source tarball and checksum</a></p>
 <p>To install from a local source checkout, run <code>R CMD INSTALL .</code> from its root.</p>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
-<p>The workflow follows the same <strong>standardize → fit → quantities → plot</strong> sequence as <code>bayesTLS</code>, but the packages are not drop-in replacements. <code>freqTLS</code> implements the tested fixed/grouped designs and limited random-intercept structures described below; more general Bayesian models remain in <code>bayesTLS</code>. The engine is maximum likelihood (no Stan, no MCMC, no internet); uncertainty is a frequentist trio (Wald, profile, bootstrap) instead of a posterior. The deliberate differences are documented in <code><a href="articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code>: fitting always targets the relative midpoint; <code><a href="reference/extract_tdt.html">extract_tdt()</a></code> can then derive an absolute (p-survival) threshold, including temperature-varying shapes via a bounded scan for one crossing over the observed temperature range. Absolute-target bootstrap intervals use only converged refits whose fitted asymptotes bracket the target; temperature-varying shapes also need one detected crossing. These intervals are conditional on those usable refits, which are counted by fitted group, and require at least 20 usable refits. A fit-time absolute-threshold mode remains unsupported. The fit also accepts custom asymptote <code>bounds</code> and exact <code>fixed_low</code> / <code>fixed_up</code> values. Uncertainty comes as bootstrap replicates rather than posterior draws; and the temperature effect defaults to the constant-shape configuration. For a paper-matched empirical comparison, use the case-specific formulas listed in <code><a href="articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code>; some cases allow temperature-varying shapes.</p>
+<p>This example estimates the one-hour <code>CTmax</code> and the thermal sensitivity <code>z</code> from simulated survival counts. Standardize the observations, fit the model, check the fit, then read the estimates and intervals. For matched formulas and absolute survival targets, see <code><a href="articles/comparing-to-bayesTLS.html">vignette("comparing-to-bayesTLS")</a></code>.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
 <span></span>
@@ -197,6 +198,7 @@
 <span><span class="co"># `standardize_data()` converts durations to minutes. The omitted t_ref is 60</span></span>
 <span><span class="co"># minutes (one hour); `t_ref = 1` means one minute.</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fit_4pl.html">fit_4pl</a></span><span class="op">(</span><span class="va">std</span><span class="op">)</span></span>
+<span><span class="va">diagnostics</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/check_tls.html">check_tls</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># 3. Headline thermal-death-time quantities with profile-likelihood intervals</span></span>
 <span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="reference/tls.html">tls</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">$</span><span class="va">summary</span>, digits <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
@@ -222,6 +224,7 @@
 </tr>
 </tbody>
 </table>
+<p>Inspect <code>diagnostics</code> before interpreting the table. In this simulation, the fit estimates about 36 °C for the one-hour midpoint. A tenfold increase in exposure duration lowers the fitted midpoint temperature by about 3.9 °C.</p>
 <p><code><a href="reference/fit_4pl.html">fit_4pl()</a></code> prints its effective <code>low</code>, <code>up</code>, and <code>k</code> formulas. The defaults are constant (<code>~ 1</code>) to match the benchmark configuration. For an explicit matched comparison, pass the same shape formulas to each package; for example, keep <code>low = ~ 1</code>, <code>up = ~ 1</code>, and <code>k = ~ 1</code> in freqTLS when the comparator uses constant asymptotes and steepness. See the comparison vignette for complete specifications.</p>
 <p>For follow-up 2PL comparisons, <code>fixed_low</code> and <code>fixed_up</code> hold constant asymptotes at exact values; supplying both fixes the curve at two parameters. <code>bounds</code> changes the feasible interval for asymptotes that remain estimated; the bayesTLS-compatible <code>lower</code> and <code>upper</code> arguments set its endpoints individually. Supply either <code>bounds</code> or those endpoint aliases in one call. These opt-in settings do not change the default 4PL fit.</p>
 <p>For example, simulate a curve with known asymptotes and fix them during fitting:</p>
@@ -265,9 +268,22 @@
 <span><span class="op">]</span></span></code></pre></div>
 <p><code><a href="reference/extract_tdt.html">extract_tdt()</a></code>, <code><a href="reference/get_tls_est.html">get_tls_est()</a></code>, <code><a href="reference/predict_survival_curves.html">predict_survival_curves()</a></code>, and <code><a href="reference/diagnose_tdt_fit.html">diagnose_tdt_fit()</a></code> complete the shared-name analogue surface; the column / formula engine interface (<code><a href="reference/fit_tls.html">fit_tls()</a></code>, <code><a href="reference/tls_bf.html">tls_bf()</a></code>) remains available underneath. <code><a href="reference/tls.html">tls()</a></code> accepts the legacy <code>mode</code> / <code>p</code> threshold aliases and gives explicit errors for recognized Bayesian-only settings that cannot affect a fitted ML model. Its <code>params</code> argument accepts quantity vectors; selecting <code>tcrit</code> requires the explicit lethal-endpoint setting.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># 4. Plot the fitted survival surface (the Confidence Eye is shown above)</span></span>
-<span><span class="fu"><a href="reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span></code></pre></div>
-<p><img src="reference/figures/README-readme-survival-1.png" alt="Fitted 4PL survival curves: survival probability declining with exposure duration, one curve per assay temperature, with observed proportions overlaid as points." width="100%"></p>
+<code class="sourceCode R"><span><span class="co"># 4. Plot observed and fitted survival by temperature.</span></span>
+<span><span class="fu"><a href="reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span></span>
+<span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">temp_f</span><span class="op">)</span>,</span>
+<span>    ncol <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>    labeller <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/as_labeller.html" class="external-link">as_labeller</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">x</span>, <span class="st">" °C"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
+<span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"#005E61"</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">dat</span><span class="op">$</span><span class="va">temp</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, guide <span class="op">=</span> <span class="st">"none"</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="reference/figures/README-readme-survival-1.png" alt="Temperature-labelled panels show observed survival proportions as points and fitted survival as dark lines. Survival falls with exposure duration, with earlier declines at warmer temperatures." width="100%"><p class="caption">
+Observed survival proportions and fitted curves at each labelled temperature. The duration axis is logarithmic and the reference duration is one hour.
+</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="formula-interface">Formula interface<a class="anchor" aria-label="anchor" href="#formula-interface"></a>
@@ -366,19 +382,21 @@
 <div class="section level2">
 <h2 id="the-model">The model<a class="anchor" aria-label="anchor" href="#the-model"></a>
 </h2>
-<p>For exposure duration <code>d</code> (with <code>logd = log10(d)</code>) and assay temperature <code>T</code>, survival follows the descending four-parameter logistic</p>
+<p>For exposure duration <code>d</code> (with <code>logd = log10(d)</code>) and assay temperature <code>T</code>, survival follows the descending four-parameter logistic.</p>
 <p><span class="math display">
-p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 + \exp\!\big(k\,(\log_{10} d - \mathrm{mid})\big)},
-\qquad
+p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 + \exp(k(\log_{10} d - \mathrm{mid}))}.
+</span></p>
+<p>The assay temperature sets the midpoint on the log-duration scale.</p>
+<p><span class="math display">
 \mathrm{mid} = \log_{10}(t_\mathrm{ref}) - \frac{T - \mathrm{CTmax}}{z}.
 </span></p>
-<p><code>CTmax</code> is the critical thermal maximum at the reference time <code>tref</code>, and <code>z</code> is the thermal sensitivity (degrees Celsius per order-of-magnitude change in exposure duration). The In the default constant-shape configuration, the temperature effect runs through the midpoint only (shared <code>low</code>, <code>up</code>, <code>k</code>). Explicit formula terms can instead model <code>low</code>, <code>up</code>, or <code>log_k</code>; these extensions change the interpretation of an absolute-threshold curve and do not create local <code>z</code> estimates. Because <code>CTmax</code> and <code>z</code> are direct model parameters, both can be profiled directly.</p>
+<p><code>CTmax</code> is the critical thermal maximum at the reference time <code>tref</code>, and <code>z</code> is the thermal sensitivity (degrees Celsius per order-of-magnitude change in exposure duration). In the default constant-shape configuration, the temperature effect runs through the midpoint only (shared <code>low</code>, <code>up</code>, <code>k</code>). Explicit formula terms can instead model <code>low</code>, <code>up</code>, or <code>log_k</code>; these extensions change the interpretation of an absolute-threshold curve and do not create local <code>z</code> estimates. Because <code>CTmax</code> and <code>z</code> are direct model parameters, both can be profiled directly.</p>
 <p>See <code><a href="articles/freqTLS.html">vignette("freqTLS")</a></code> for the full walkthrough, <code><a href="articles/model-math.html">vignette("model-math")</a></code> for the exact bridge to <code>bayesTLS</code>, and <code><a href="articles/profile-likelihood.html">vignette("profile-likelihood")</a></code> for what the profile is doing and the honest non-closing fallback.</p>
 </div>
 <div class="section level2">
 <h2 id="credit-and-origins">Credit and origins<a class="anchor" aria-label="anchor" href="#credit-and-origins"></a>
 </h2>
-<p>The thermal-load-sensitivity modelling framework implemented here was introduced by <strong>Daniel W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier</strong> in the <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a> package. The model and the mapping from the 4PL midpoint slope to <code>z</code> and <code>CTmax</code> are theirs. <code>freqTLS</code> is a likelihood implementation of that framework. Please cite the paper: Noble et al. (2026, <em>bioRxiv</em>, <a href="https://doi.org/10.64898/2026.07.16.738378" class="external-link">doi:10.64898/2026.07.16.738378</a>); when you use <code>freqTLS</code>; run <code>citation("freqTLS")</code> for all entries. <code>freqTLS</code> contributes a TMB maximum-likelihood likelihood, the direct <code>CTmax</code>/<code>z</code> reparameterisation that makes both quantities directly profile-able, and profile-likelihood confidence intervals, a likelihood complement to the Bayesian path (no priors, no MCMC, no Stan).</p>
+<p>The thermal-load-sensitivity modelling framework implemented here was introduced by <strong>Daniel W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier</strong> in the <a href="https://github.com/daniel1noble/bayesTLS" class="external-link"><code>bayesTLS</code></a> package. The model and the mapping from the 4PL midpoint slope to <code>z</code> and <code>CTmax</code> are theirs. <code>freqTLS</code> is a likelihood implementation of that framework. Please cite the paper: Noble et al. (2026, <em>bioRxiv</em>, <a href="https://doi.org/10.64898/2026.07.16.738378" class="external-link">doi:10.64898/2026.07.16.738378</a>); when you use <code>freqTLS</code>; run <code>citation("freqTLS")</code> for all entries. <code>freqTLS</code> contributes a TMB implementation for maximum-likelihood fitting, the direct <code>CTmax</code>/<code>z</code> reparameterisation that makes both quantities directly profile-able, and profile-likelihood confidence intervals, a likelihood complement to the Bayesian path (no priors, no MCMC, no Stan).</p>
 </div>
 <div class="section level2">
 <h2 id="data-credits">Data credits<a class="anchor" aria-label="anchor" href="#data-credits"></a>

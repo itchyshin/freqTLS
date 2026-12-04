@@ -1,10 +1,9 @@
 # Case 4.2: Drosophila suzukii awake/coma response
 
-Case 4.2 in the [`bayesTLS`
-supplement](https://daniel1noble.github.io/bayesTLS/) contains several
-analyses. freqTLS supports only the awake/coma count arm. It does not
-replace the censored time-to-coma or hurdle-productivity models with a
-different endpoint.
+This example models the number of flies with no recorded coma within
+their exposure window. For the censored time-to-coma and hurdle
+productivity analyses, use Case 4.2 in the [`bayesTLS`
+supplement](https://daniel1noble.github.io/bayesTLS/).
 
 ``` r
 
@@ -21,13 +20,14 @@ data(dsuzukii)
 
 ## Exact awake-count aggregation
 
-Within each temperature x exposure-level x sex cell, `n_awake` counts
-individuals that never entered coma (that is, they have no recorded
-`t_coma`). Duration is the first recorded `time` in the cell.
-Duration-zero controls are excluded because the 4PL uses
-`log10(duration)` and cannot represent zero duration; they are not
-evidence against `up`. Short positive exposures or mild treatments are
-the appropriate data for informing that upper asymptote.
+Within each combination of temperature, exposure level, and sex,
+`n_awake` counts an individual as a success if no coma was recorded
+within the exposure window (`t_coma` is missing). We use the first
+recorded `time` as the cell duration. Duration-zero controls are
+excluded because the 4PL uses `log10(duration)` and cannot represent
+zero duration; they are not evidence against `up`. Short positive
+exposures or mild treatments are the appropriate data for informing that
+upper asymptote.
 
 ``` r
 
@@ -111,8 +111,11 @@ coma_table
 #> 4 M     z            2.39  2.26  2.53
 ```
 
-Only `CTmax` and `z` are reported; `Tcrit` is not. The output returns
-large shape-coefficient standard errors and warnings for transparency.
+For females, the fitted one-hour relative `CTmax` is 36.5 °C. At that
+temperature, the fitted proportion with no recorded coma after one hour
+is halfway between the model’s lower and upper limits. The shape table’s
+large standard errors flag limited information about how the curve shape
+changes with temperature. We report `CTmax` and `z` for this endpoint.
 
 ``` r
 

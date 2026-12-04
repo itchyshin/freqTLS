@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Case 4: Drosophila suzukii mortality">
+<script src="../extra.js"></script><meta property="og:title" content="Case 4: Drosophila suzukii mortality">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -94,8 +94,8 @@
     
 <p>This article follows the mortality arm of Case 4 in the <a href="https://daniel1noble.github.io/bayesTLS/" class="external-link"><code>bayesTLS</code>
 supplement</a>, using the same individual records, cell aggregation,
-beta-binomial response, four-hour reference time, and absolute-LT50
-comparison.</p>
+beta-binomial response, four-hour reference time, and temperature at 50%
+absolute survival.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/itchyshin/freqTLS" class="external-link">freqTLS</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; freqTLS 0.2.0</span></span>
@@ -227,14 +227,16 @@ shown rather than hidden behind the successful convergence summary.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> M     CTmax       35.2  35.1  35.3 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> F     z            3.05  2.88  3.22</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> M     z            3.19  2.99  3.42</span></span></code></pre></div>
-<p>The study-facing threshold is absolute LT50. The fitted backbone uses
-the relative coordinate. Because the shape also changes with assay
-temperature, the absolute 50% point is obtained by solving the fitted
-survival curve at 240 minutes for each sex.</p>
+<p>The study fixes survival at an absolute 50% and asks what temperature
+reaches that threshold after 240 minutes. LT50 is the duration to reach
+the survival threshold at a fixed temperature. The fitted
+<code>CTmax</code> is defined at the relative midpoint, and shape
+changes with assay temperature, so we find the temperature where fitted
+survival reaches 0.5 at 240 minutes for each sex.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">mort_lt50</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">mort_absolute</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  sex <span class="op">=</span> <span class="va">mort_fit</span><span class="op">$</span><span class="va">fit</span><span class="op">$</span><span class="va">group_levels</span>,</span>
-<span>  LT50_240_min <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">mort_fit</span><span class="op">$</span><span class="va">fit</span><span class="op">$</span><span class="va">group_levels</span>, <span class="kw">function</span><span class="op">(</span><span class="va">sex_level</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  temp_C_50pct_240min <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">mort_fit</span><span class="op">$</span><span class="va">fit</span><span class="op">$</span><span class="va">group_levels</span>, <span class="kw">function</span><span class="op">(</span><span class="va">sex_level</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="va">objective</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span> <span class="op">{</span></span>
 <span>      <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span></span>
 <span>        <span class="va">mort_fit</span>,</span>
@@ -246,14 +248,15 @@ survival curve at 240 minutes for each sex.</p>
 <span>  <span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  interval_method <span class="op">=</span> <span class="st">"not computed in this vignette"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">mort_lt50</span></span>
-<span><span class="co">#&gt;   sex LT50_240_min               interval_method</span></span>
-<span><span class="co">#&gt; F   F     35.15584 not computed in this vignette</span></span>
-<span><span class="co">#&gt; M   M     35.17396 not computed in this vignette</span></span></code></pre></div>
-<p>This is an ML point comparison, not a confidence interval. This
-vignette does not calculate a frequentist interval for the absolute
-LT50. The pinned bayesTLS Case 4 posterior fit reports a Bayesian
-interval under its independently regularized model.</p>
+<span><span class="va">mort_absolute</span></span>
+<span><span class="co">#&gt;   sex temp_C_50pct_240min               interval_method</span></span>
+<span><span class="co">#&gt; F   F            35.15584 not computed in this vignette</span></span>
+<span><span class="co">#&gt; M   M            35.17396 not computed in this vignette</span></span></code></pre></div>
+<p>The fitted temperatures at 50% survival after four hours are 35.156
+°C for females and 35.174 °C for males. The table gives
+maximum-likelihood point estimates. The <a href="comparing-to-bayesTLS.html#drosophila-mortality-match-the-reported-estimand">bayesTLS
+comparison</a> shows how to obtain a bootstrap confidence interval for
+the same quantity.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_survival_curves.html">plot_survival_curves</a></span><span class="op">(</span><span class="va">mort_fit</span><span class="op">)</span></span></code></pre></div>
 <p><img src="case-study-suzukii_files/figure-html/fitted-curves-1.png" class="r-plt" alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature." width="672"></p>

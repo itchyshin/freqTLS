@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Experimental extension: deterministic heat-injury prediction">
+<script src="../extra.js"></script><meta property="og:title" content="Experimental extension: deterministic heat-injury prediction">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -131,11 +131,11 @@ extension: it does not estimate injury kinetics or a repair process.</p>
 <span><span class="op">)</span></span>
 <span><span class="va">trace</span><span class="op">$</span><span class="va">temp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">trace</span><span class="op">$</span><span class="va">time</span> <span class="op">&lt;=</span> <span class="fl">60</span>, <span class="fl">38</span>,</span>
 <span>                     <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">trace</span><span class="op">$</span><span class="va">time</span> <span class="op">&lt;=</span> <span class="fl">120</span>, <span class="fl">39</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The staged 38–40 °C heatwave is a user-defined scenario, not an
-environmental trace. Those temperatures and the 20.9–240 minute duration
-range occur in the static assay, but their fluctuating sequence was not
-observed. The trace time, fitted duration, and reference time are all
-minutes because heat-injury damage is accumulated per minute.</p>
+<p>The staged 38–40 °C trace represents a hypothetical heatwave. The
+static assays used those temperatures and lasted 20.9 to 240 minutes.
+Each assay held the temperature constant. The trace time, fitted
+duration, and reference time are all minutes because heat-injury damage
+is accumulated per minute.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">injury</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predict_heat_injury.html">predict_heat_injury</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">trace</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">injury</span><span class="op">)</span></span>
@@ -146,18 +146,28 @@ minutes because heat-injury damage is accumulated per minute.</p>
 <span><span class="co">#&gt; 4   15   38 0.18750457 18.750457 0.9990000</span></span>
 <span><span class="co">#&gt; 5   20   38 0.25000609 25.000609 0.9989999</span></span>
 <span><span class="co">#&gt; 6   25   38 0.31250761 31.250761 0.9989988</span></span></code></pre></div>
+<p>At 25 minutes and 38 °C, the model has accumulated about 0.31 dose
+units. One dose unit corresponds to the fitted relative midpoint between
+<code>low</code> and <code>up</code>. The reported <code>injury</code>
+is 100 times the accumulated dose, an index that can exceed 100. The
+<code>survival</code> column gives the fitted probability of surviving
+to that time, about 99.9% in this row.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_heat_injury.html">plot_heat_injury</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">trace</span>, nboot <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="fl">42</span>, xlab <span class="op">=</span> <span class="st">"Time (minutes)"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="heat-injury_files/figure-html/plot-1.png" class="r-plt" alt="Predicted survival for a hypothetical staged heatwave applied to the fitted diploid-normoxia zebrafish survival curve." width="672"></p>
-<p><code>nboot = 50</code> keeps this vignette quick to render; use
-substantially more bootstrap replicates before reporting a confidence
-band.</p>
-<p>The default one-dose survival target is the fitted relative midpoint,
-defined from <code>low</code> and <code>up</code>; it is not an absolute
-50% survival threshold. To inspect a separate absolute-threshold
-scenario, use <code>target_surv = 0.5</code> only when 0.5 is strictly
-between the fitted asymptotes. That sensitivity analysis is not
-CTmax.</p>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_heat_injury.html">plot_heat_injury</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">trace</span>, nboot <span class="op">=</span> <span class="fl">50</span>, seed <span class="op">=</span> <span class="fl">42</span>, xlab <span class="op">=</span> <span class="st">"Time (minutes)"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>caption <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="heat-injury_files/figure-html/plot-1.png" class="r-plt" alt="Predicted survival starts near 100 percent, falls steeply during the 39 degrees Celsius stage and levels off near 37 percent. A shaded 95 percent pointwise parametric-bootstrap confidence band surrounds the trajectory." width="672"><p class="caption">
+The line shows predicted survival for the staged heat exposure. The
+shading gives a 95% pointwise parametric-bootstrap confidence band. This
+example requests 50 refits.
+</p>
+</div>
+<p>The band shows how uncertainty in the fitted curve affects predicted
+survival at each time with the temperature trace held fixed. Use more
+than the 50 demonstration refits if you plan to report the band.</p>
+<p>To inspect a separate absolute-threshold scenario, use
+<code>target_surv = 0.5</code> only when 0.5 is strictly between the
+fitted asymptotes. That sensitivity analysis is not CTmax.</p>
 <p>The trajectory is a deterministic transformation of the fitted 4PL
 and the user-supplied trace. <code><a href="../reference/heat_injury_envelope.html">heat_injury_envelope()</a></code> adds
 parametric-bootstrap confidence bands from refitted curves.

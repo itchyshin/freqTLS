@@ -44,8 +44,18 @@ coordinates), not the \chi^2_1 quantile: this is the Bates–Watts
 profile-t calibration, which is less optimistic at small n and converges
 to \chi^2_1 as \nu \to \infty (see
 [`vignette("frequentist-and-bayesian")`](https://itchyshin.github.io/freqTLS/articles/frequentist-and-bayesian.md)).
-[`profile()`](https://rdrr.io/r/stats/profile.html) returns the whole
-deviance curve plus the interval:
+[`profile()`](https://rdrr.io/r/stats/profile.html) returns the deviance
+curve plus the interval. In
+[`confint()`](https://rdrr.io/r/stats/confint.html), read `method` for
+the interval calculation and `conf.status` for the result of its
+diagnostics.
+
+| What you see | How to read it |
+|:---|:---|
+| `method = "profile"` and `conf.status = "ok"` | Both sides of the profile reached the cutoff. Read the two limits as the profile confidence interval. |
+| `method = "bootstrap"` or `method = "wald"` | Report the method shown. If you requested a profile, use `fallback = FALSE` to inspect it separately. |
+| `open_lower`, `open_upper`, or `open_both` | Each open side has an `NA` limit. Check the design and inspect the profile curve before interpreting the estimate. |
+| `invalid_center`, `optimizer_mismatch`, `optimization_failed`, or `non_monotone` | Inspect the fit with [`check_tls()`](https://itchyshin.github.io/freqTLS/reference/check_tls.md) and review the deviance curve before using any limits. An `invalid_center` supplies no interval. |
 
 ``` r
 
@@ -62,6 +72,8 @@ c(estimate = pc$estimate, conf.low = pc$conf.low, conf.high = pc$conf.high,
   cutoff = pc$cutoff, min_deviance = min(pc$deviance))
 #>     estimate     conf.low    conf.high       cutoff min_deviance 
 #>    36.004832    35.747797    36.268991     3.937117     0.000000
+pc$conf.status
+#> [1] "ok"
 ```
 
 The deviance minimum sits essentially at zero, at the estimate. Plotting
@@ -70,13 +82,19 @@ interval where the curve dips below it:
 
 ``` r
 
-plot(pc)
+plot(pc) +
+  ggplot2::labs(x = "CTmax (°C)", y = "Profile deviance", caption = NULL) +
+  ggplot2::theme(plot.margin = ggplot2::margin(8, 24, 8, 8))
 ```
 
-![Profile-likelihood deviance curve for CTmax: a U-shaped curve with a
-horizontal profile-t cutoff line; the confidence interval is where the
-curve lies below the
+![The U-shaped deviance curve has its minimum at the CTmax estimate.
+Dashed lines mark the interval's two limits, where the curve crosses the
+dotted horizontal
 cutoff.](profile-likelihood_files/figure-html/profile-plot-1.png)
+
+The dashed vertical lines mark the 95% profile-likelihood confidence
+limits for CTmax in degrees Celsius, where deviance crosses the
+profile-t cutoff.
 
 ## Asymmetry and equivariance
 
@@ -184,11 +202,10 @@ profile geometry. In that strict mode `freqTLS`:
 - sets a `conf.status` marker (`open_lower`, `open_upper`, or
   `open_both`).
 
-Here is a deliberately sparse design — few temperatures and little
-mortality contrast — that does not identify `CTmax`. This fixed-effects
-example uses the bootstrap recovery recipe below. A 1,000-refit
-bootstrap is intentionally not executed during package checks; run that
-displayed chunk interactively when you need the fallback interval.
+The deliberately sparse design below uses few temperatures and has
+little mortality contrast, leaving `CTmax` weakly identified. The
+example below shows how to read the open profile and how to request a
+bootstrap fallback for this fixed-effects fit.
 
 ``` r
 
@@ -204,23 +221,6 @@ sparse_fit <- suppressWarnings(
   fit_tls(sparse, y = survived, n = total, time = duration, temp = temp,
           family = "binomial", tref = 60)
 )
-```
-
-``` r
-
-ci_default <- tryCatch(
-  withCallingHandlers(
-    confint(sparse_fit, "CTmax", method = "profile",
-            fallback = TRUE, nboot = 1000, boot_seed = 7),
-    warning = function(w) {
-      message("caught warning: ", conditionMessage(w))
-      invokeRestart("muffleWarning")
-    }
-  ),
-  error = function(e) e
-)
-ci_default[, c("parameter", "conf.low", "conf.high", "estimate", "method",
-               "conf.status")]
 ```
 
 Now disable fallback to inspect the strict profile. The open side
@@ -267,16 +267,33 @@ open profile and draws a **hollow point with no lens**.
 
 ``` r
 
-# fallback = FALSE so the eye refuses to draw a lens when the profile does not
-# close (a hollow point only), matching the honest non-closing contract above.
 suppressWarnings(plot_confidence_eye(sparse_fit, parm = "CTmax", method = "profile",
-                                     fallback = FALSE))
+                                     fallback = FALSE)) +
+  ggplot2::labs(subtitle = "Open profile on both sides", caption = NULL)
 ```
 
-![Confidence Eye for a weakly identified fit: an enlarged hollow point
-estimate with no confidence lens and a direct open-profile annotation,
-signalling that no finite confidence interval is
-available.](profile-likelihood_files/figure-html/non-closing-eye-1.png)
+![A hollow circle marks the CTmax estimate. Both limits are open, so the
+figure contains no confidence
+lens.](profile-likelihood_files/figure-html/non-closing-eye-1.png)
+
+The profile remains open on both sides. The hollow circle marks the
+fitted CTmax in degrees Celsius.
+
+### Optional interactive bootstrap
+
+Run this slower example in your R session to request 1,000 bootstrap
+refits if the profile remains open. Read the warnings and the returned
+`method` and `conf.status` before using the interval.
+
+``` r
+
+ci_default <- confint(
+  sparse_fit, "CTmax", method = "profile",
+  fallback = TRUE, nboot = 1000, boot_seed = 7
+)
+ci_default[, c("parameter", "conf.low", "conf.high", "estimate", "method",
+               "conf.status")]
+```
 
 ## Calibration: how well do the intervals cover?
 

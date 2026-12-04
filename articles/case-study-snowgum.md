@@ -20,12 +20,14 @@ data(snowgum_psii)
 
 ## Data and boundary handling
 
-`fvfm_prop` is post-exposure Fv/Fm divided by its pre-exposure value.
-The 394-row object is byte-identical to the pinned bayesTLS object.
-Exact zeros are clamped inward by
+Fv/Fm estimates the maximum efficiency of photosystem II. Here
+`fvfm_prop` is the ratio of the post-exposure measurement to its
+pre-exposure value. The 394-row object is byte-identical to the pinned
+bayesTLS object. A Beta density accepts values strictly between zero and
+one, so
 [`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)
-because a Beta density is defined on the open interval `(0, 1)`; the
-warning makes this adjustment visible.
+clamps observed zeros to a small positive value and reports the
+adjustment in a warning.
 
 ``` r
 
@@ -90,6 +92,11 @@ leaf_table
 #> 3 Dark     z            4.71  4.29  5.16
 #> 4 Light    z            3.64  3.20  4.14
 ```
+
+The population-level fit places the one-hour relative `CTmax` at 45.7 °C
+after dark recovery and 44.1 °C after light recovery. These temperatures
+locate the midpoint of the fitted retained-efficiency response for each
+recovery condition.
 
 ``` r
 

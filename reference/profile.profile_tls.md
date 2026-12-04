@@ -81,17 +81,38 @@ endpoint solver in `drmTMB::R/profile.R:2314-2373`. See
 
 ## Targets
 
-|  |  |  |
-|----|----|----|
-| **Target** | **Profiled coordinate** | **Endpoint transform** |
-| `CTmax`, `CTmax:<grp>` | `beta_CT[g]` | identity |
-| `z`, `z:<grp>` | `beta_logz[g]` | `exp` |
-| `log_z`, `log_z:<grp>` | `beta_logz[g]` | identity |
-| `low` | `beta_low` | `low_min + low_w * plogis` |
-| `k` | `beta_logk` | `exp` |
-| `phi` | `log_phi` | `exp` |
-| `up` | (Wald/delta fallback) | – |
-| `dCTmax:<a>-<b>`, `dlog_z:<a>-<b>` | contrast recoding | identity |
+- `CTmax`, `CTmax:<grp>`:
+
+  Profile `beta_CT[g]` directly.
+
+- `z`, `z:<grp>`:
+
+  Profile `beta_logz[g]` and exponentiate the endpoints.
+
+- `log_z`, `log_z:<grp>`:
+
+  Profile `beta_logz[g]` directly.
+
+- `low`:
+
+  Profile `beta_low`. Convert endpoints using
+  `low_min + low_w * plogis(beta_low)`.
+
+- `k`:
+
+  Profile `beta_logk` and exponentiate the endpoints.
+
+- `phi`:
+
+  Profile `log_phi` and exponentiate the endpoints.
+
+- `up`:
+
+  Use the delta-method Wald interval.
+
+- `dCTmax:<a>-<b>`, `dlog_z:<a>-<b>`:
+
+  Profile the recoded contrast directly.
 
 Under the disjoint-bounds parameterisation
 `up = up_min + up_w * plogis(beta_up)` has its own coordinate `beta_up`,
