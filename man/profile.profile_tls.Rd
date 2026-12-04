@@ -58,16 +58,17 @@ TMB's \code{map} mechanism and the rest re-optimised, mirroring the bracket-then
 }}
 \section{Targets}{
 
-\tabular{lll}{
-\strong{Target} \tab \strong{Profiled coordinate} \tab \strong{Endpoint transform} \cr
-\code{CTmax}, \verb{CTmax:<grp>} \tab \code{beta_CT[g]} \tab identity \cr
-\code{z}, \verb{z:<grp>} \tab \code{beta_logz[g]} \tab \code{exp} \cr
-\code{log_z}, \verb{log_z:<grp>} \tab \code{beta_logz[g]} \tab identity \cr
-\code{low} \tab \code{beta_low} \tab \code{low_min + low_w * plogis} \cr
-\code{k} \tab \code{beta_logk} \tab \code{exp} \cr
-\code{phi} \tab \code{log_phi} \tab \code{exp} \cr
-\code{up} \tab (Wald/delta fallback) \tab -- \cr
-\verb{dCTmax:<a>-<b>}, \verb{dlog_z:<a>-<b>} \tab contrast recoding \tab identity \cr
+\describe{
+\item{\code{CTmax}, \verb{CTmax:<grp>}}{Profile \code{beta_CT[g]} directly.}
+\item{\code{z}, \verb{z:<grp>}}{Profile \code{beta_logz[g]} and exponentiate the endpoints.}
+\item{\code{log_z}, \verb{log_z:<grp>}}{Profile \code{beta_logz[g]} directly.}
+\item{\code{low}}{Profile \code{beta_low}. Convert endpoints using
+\code{low_min + low_w * plogis(beta_low)}.}
+\item{\code{k}}{Profile \code{beta_logk} and exponentiate the endpoints.}
+\item{\code{phi}}{Profile \code{log_phi} and exponentiate the endpoints.}
+\item{\code{up}}{Use the delta-method Wald interval.}
+\item{\verb{dCTmax:<a>-<b>}, \verb{dlog_z:<a>-<b>}}{Profile the recoded contrast
+directly.}
 }
 
 Under the disjoint-bounds parameterisation \code{up = up_min + up_w * plogis(beta_up)}

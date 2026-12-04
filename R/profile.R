@@ -16,16 +16,17 @@
 #' `vignette("profile-likelihood")`.
 #'
 #' @section Targets:
-#' \tabular{lll}{
-#'   **Target** \tab **Profiled coordinate** \tab **Endpoint transform** \cr
-#'   `CTmax`, `CTmax:<grp>` \tab `beta_CT[g]` \tab identity \cr
-#'   `z`, `z:<grp>` \tab `beta_logz[g]` \tab `exp` \cr
-#'   `log_z`, `log_z:<grp>` \tab `beta_logz[g]` \tab identity \cr
-#'   `low` \tab `beta_low` \tab `low_min + low_w * plogis` \cr
-#'   `k` \tab `beta_logk` \tab `exp` \cr
-#'   `phi` \tab `log_phi` \tab `exp` \cr
-#'   `up` \tab (Wald/delta fallback) \tab -- \cr
-#'   `dCTmax:<a>-<b>`, `dlog_z:<a>-<b>` \tab contrast recoding \tab identity \cr
+#' \describe{
+#'   \item{`CTmax`, `CTmax:<grp>`}{Profile `beta_CT[g]` directly.}
+#'   \item{`z`, `z:<grp>`}{Profile `beta_logz[g]` and exponentiate the endpoints.}
+#'   \item{`log_z`, `log_z:<grp>`}{Profile `beta_logz[g]` directly.}
+#'   \item{`low`}{Profile `beta_low`. Convert endpoints using
+#'     `low_min + low_w * plogis(beta_low)`.}
+#'   \item{`k`}{Profile `beta_logk` and exponentiate the endpoints.}
+#'   \item{`phi`}{Profile `log_phi` and exponentiate the endpoints.}
+#'   \item{`up`}{Use the delta-method Wald interval.}
+#'   \item{`dCTmax:<a>-<b>`, `dlog_z:<a>-<b>`}{Profile the recoded contrast
+#'     directly.}
 #' }
 #'
 #' Under the disjoint-bounds parameterisation `up = up_min + up_w * plogis(beta_up)`

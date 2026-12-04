@@ -68,7 +68,7 @@ test_that("the experimental pkgdown site publishes at its advertised root", {
   builder <- paste(readLines(builder_path, warn = FALSE), collapse = "\n")
 
   expect_match(pkgdown, "url: https://itchyshin.github.io/freqTLS/", fixed = TRUE)
-  expect_match(pkgdown, "development:\n  mode: unreleased", fixed = TRUE)
+  expect_match(pkgdown, "development:\n  mode: release", fixed = TRUE)
   expect_match(workflow, "folder: pkgdown-site", fixed = TRUE)
   expect_false(grepl("folder: pkgdown-site/dev", workflow, fixed = TRUE))
   expect_match(builder, 'stale_dev_path <- file.path(dst, "dev")', fixed = TRUE)

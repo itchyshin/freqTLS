@@ -18,3 +18,48 @@
   display: block;
   margin-bottom: 0.2rem;
 }
+
+/* Keep links legible on the light and dark page backgrounds. */
+:root {
+  --bs-link-color: #006451;
+  --bs-link-color-rgb: 0, 100, 81;
+  --bs-link-hover-color: #00483a;
+  --bs-link-hover-color-rgb: 0, 72, 58;
+}
+
+[data-bs-theme="dark"] {
+  --bs-link-color: #93e4d0;
+  --bs-link-color-rgb: 147, 228, 208;
+  --bs-link-hover-color: #baffed;
+  --bs-link-hover-color-rgb: 186, 255, 237;
+}
+
+a[href]:focus-visible,
+button:focus-visible,
+input:focus-visible,
+.katex-display:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Let long equations scroll within the main column at narrow widths. The
+   min-width keeps short equations centered without clipping wide ones. */
+.math.display {
+  overflow-wrap: anywhere;
+}
+
+.katex-display {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  padding-block: 0.2em;
+}
+
+.katex-display > .katex {
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+/* Keep KaTeX's visually clipped MathML layer within the equation's box. */
+.katex {
+  position: relative;
+}

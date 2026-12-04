@@ -22,7 +22,7 @@ template:
       </aside>
 
 development:
-  mode: unreleased
+  mode: release
 
 home:
   title: freqTLS — frequentist inference for thermal death-time models

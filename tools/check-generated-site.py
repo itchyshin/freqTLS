@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -15,12 +16,17 @@ class PageScan(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.links: list[str] = []
+        self.anchors: list[str] = []
         self.assets: list[str] = []
         self.images: list[tuple[str, str | None]] = []
         self.ids: set[str] = set()
         self.has_title = False
+        self.has_language = False
+        self.skip_links: list[str] = []
+        self.redirect_target: str | None = None
+        self.main_headings: list[int] = []
+        self.in_main = False
         self.warning_count = 0
-        self.redirect = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr = dict(attrs)
@@ -29,6 +35,16 @@ class PageScan(HTMLParser):
             self.ids.add(element_id)
         if tag in {"a", "area", "link"} and attr.get("href"):
             self.links.append(attr["href"] or "")
+        if tag == "a" and attr.get("href"):
+            self.anchors.append(attr["href"] or "")
+            if "visually-hidden-focusable" in (attr.get("class") or "").split():
+                self.skip_links.append(attr["href"] or "")
+        if tag == "html":
+            self.has_language = bool((attr.get("lang") or "").strip())
+        if tag == "main":
+            self.in_main = True
+        if self.in_main and tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            self.main_headings.append(int(tag[1]))
         if tag in {"img", "source"}:
             src = attr.get("src")
             srcset = attr.get("srcset")
@@ -47,9 +63,16 @@ class PageScan(HTMLParser):
         if tag == "title":
             self.has_title = True
         if tag == "meta" and (attr.get("http-equiv") or "").lower() == "refresh":
-            self.redirect = True
+            self.redirect_target = re.sub(
+                r"^\s*0\s*;\s*url\s*=\s*", "", attr.get("content") or "", flags=re.I
+            ).strip()
         if tag == "aside" and element_id == "freqtls-experimental-warning":
             self.warning_count += 1
+
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "main":
+            self.in_main = False
 
 
 def is_external(value: str) -> bool:
@@ -102,8 +125,19 @@ def main() -> int:
     errors: list[str] = []
     for page, current in scans.items():
         relative_page = page.relative_to(root)
-        if not current.has_title and not current.redirect:
+        if not current.has_title:
             errors.append(f"{relative_page}: missing <title>")
+        if not current.has_language:
+            errors.append(f"{relative_page}: missing page language")
+        if (
+            current.redirect_target is not None
+            and current.redirect_target not in current.anchors
+        ):
+            errors.append(f"{relative_page}: redirect has no fallback link")
+        if relative_page == Path("404.html") and (
+            "#main" not in current.skip_links or "main" not in current.ids
+        ):
+            errors.append("404.html: skip link must target the local main content")
         if current.warning_count != 1:
             errors.append(
                 f"{relative_page}: expected one experimental warning, "
@@ -162,6 +196,15 @@ def main() -> int:
         text = article_index.read_text(encoding="utf-8", errors="replace").lower()
         if "legacy notices" in text or "case-study-shrimp.html" in text:
             errors.append("articles/index.html: legacy article is discoverable")
+        headings = scans[article_index].main_headings
+        if any(after > before + 1 for before, after in zip(headings, headings[1:])):
+            errors.append("articles/index.html: heading levels skip a level")
+
+    search_script = root / "pkgdown.js"
+    if search_script.exists() and re.search(
+        r"""event\.key\s*===?\s*['"]/['"]""", search_script.read_text(encoding="utf-8")
+    ):
+        errors.append("pkgdown.js: global bare slash search shortcut")
 
     image_count = sum(len(current.images) for current in scans.values())
     print(f"HTML_PAGES={len(pages)}")

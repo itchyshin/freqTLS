@@ -137,6 +137,12 @@ if (file.exists(articles_index_path)) {
     articles_index,
     perl = TRUE
   )
+  # The index starts with an h1. The article groups are its direct children.
+  articles_index <- gsub(
+    '(<div class="section ">[[:space:]]*)<h3>([^<]+)</h3>',
+    '\\1<h2>\\2</h2>',
+    articles_index
+  )
   writeLines(articles_index, articles_index_path, useBytes = TRUE)
 }
 articles_index_md <- file.path(dst, "articles", "index.md")
@@ -176,11 +182,14 @@ if (warning_match[[1L]] < 0L) {
 }
 warning_fragment <- regmatches(home_html, warning_match)
 
+not_found_path <- file.path(dst, "404.html")
+skip_link <- '<a href="#main" class="visually-hidden-focusable">Skip to contents</a>'
 html_files <- list.files(dst, pattern = "[.]html$", recursive = TRUE,
                          full.names = TRUE)
 for (html_path in html_files) {
   html <- paste(readLines(html_path, warn = FALSE, encoding = "UTF-8"),
                 collapse = "\n")
+  original <- html
   if (!grepl('id="freqtls-experimental-warning"', html, fixed = TRUE)) {
     if (grepl("</body>", html, fixed = TRUE)) {
       html <- sub("</body>", paste0(warning_fragment, "\n</body>"), html,
@@ -189,20 +198,67 @@ for (html_path in html_files) {
       html <- sub("</html>", paste0("<body>\n", warning_fragment,
                                     "\n</body>\n</html>"), html, fixed = TRUE)
     }
-    writeLines(html, html_path, useBytes = TRUE)
   }
+  if (identical(html_path, not_found_path)) {
+    # GitHub Pages may serve 404.html at any nested path. The href must be
+    # a same-page fragment even when other links on the page are absolute.
+    html <- sub('<a href="[^"]*#main" class="visually-hidden-focusable">Skip to contents</a>',
+                skip_link, html)
+  }
+  # pkgdown redirect documents have no normal template. Read the already
+  # HTML-escaped destination so the fallback link matches the meta redirect.
+  redirect <- regmatches(html, regexec(
+    '<meta http-equiv="refresh" content="0;URL=([^"]+)"', html
+  ))[[1L]]
+  if (length(redirect) && !grepl("<title>", html, fixed = TRUE)) {
+    html <- sub("<html>", '<!doctype html>\n<html lang="en">', html, fixed = TRUE)
+    html <- sub("<head>", paste0(
+      '<head>\n    <meta charset="utf-8">\n',
+      "    <title>Reference page moved — freqTLS</title>"
+    ), html, fixed = TRUE)
+    fallback <- paste0(
+      '<main><h1>Reference page moved</h1>\n',
+      '<p><a href="', redirect[[2L]],
+      '">Open the updated reference page</a>.</p></main>\n'
+    )
+    html <- sub("<body>", paste0("<body>\n", fallback), html, fixed = TRUE)
+  }
+  if (!identical(html, original)) writeLines(html, html_path, useBytes = TRUE)
 }
 
-not_found_path <- file.path(dst, "404.html")
 if (!file.exists(not_found_path)) {
   not_found <- c(
     "<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
-    "<title>Page not found — freqTLS</title></head><body>", warning_fragment,
-    '<main class="container"><h1>Page not found</h1>',
-    '<p>The requested freqTLS page does not exist. <a href="index.html">Return to the package home page</a>.</p></main>',
+    "<title>Page not found — freqTLS</title></head><body>", skip_link,
+    warning_fragment, '<main id="main" tabindex="-1"><h1>Page not found</h1>',
+    '<p>The requested freqTLS page does not exist. <a href="https://itchyshin.github.io/freqTLS/">Return to the package home page</a>.</p></main>',
     "</body></html>"
   )
   writeLines(not_found, not_found_path, useBytes = TRUE)
+}
+
+# pkgdown 2.2 installs a document-wide character-key shortcut. Search remains
+# available from the navbar and in the normal keyboard tab order.
+search_js_path <- file.path(dst, "pkgdown.js")
+search_js <- paste(readLines(search_js_path, warn = FALSE, encoding = "UTF-8"),
+                   collapse = "\n")
+slash_pattern <- "(?m)^[[:blank:]]*if[[:blank:]]*\\(event\\.key[[:blank:]]*===[[:blank:]]*['\"]/['\"]\\)"
+if (grepl(slash_pattern, search_js, perl = TRUE)) {
+  search_js <- sub(
+    paste0(
+      "(?m)^document\\.addEventListener\\('keydown', function \\(event\\) \\{\\n",
+      "  //[^\\n]*\\n",
+      "  if \\(event\\.key === '/'\\) \\{\\n",
+      "    event\\.preventDefault\\(\\);[^\\n]*\\n",
+      "    document\\.getElementById\\('search-input'\\)\\.focus\\(\\);[^\\n]*\\n",
+      "  \\}\\n\\}\\);"
+    ),
+    "", search_js, perl = TRUE
+  )
+  if (grepl(slash_pattern, search_js, perl = TRUE)) {
+    stop("The generated pkgdown slash shortcut could not be removed.")
+  }
+  writeLines(search_js, search_js_path, useBytes = TRUE)
 }
 
 # ---- accessibility: alt text for the reference example figures ------------
