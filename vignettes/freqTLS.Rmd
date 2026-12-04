@@ -22,8 +22,8 @@ models by maximum likelihood, parameterised **directly in
 `CTmax`** (the critical thermal maximum at the reference time `tref`) **and `z`**
 (thermal sensitivity, degrees Celsius per order-of-magnitude change in exposure
 duration). It returns
-prior-free **frequentist** confidence
-intervals — Wald, profile-likelihood (asymmetry-respecting, the default), and bootstrap. It is the likelihood complement to the
+prior-free **frequentist** confidence intervals. The default is profile likelihood.
+Wald and bootstrap intervals are also available. freqTLS complements the
 Bayesian [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package.
 The default is the log-logistic 4PL used for the matched bayesTLS benchmark;
 `fit_tls()` also supports log-normal and two midpoint-centred Weibull curves
@@ -32,11 +32,20 @@ was introduced by Daniel W. A. Noble,
 Pieter A. Arnold, and Patrice Pottier; see
 `vignette("comparing-to-bayesTLS")` for the comparison boundary.
 
-This vignette walks through the core loop: simulate → fit → confidence intervals →
-plot. It runs end to end with a small simulation and needs no Stan, no MCMC, and no
-internet.
+This tutorial simulates a survival assay, fits the thermal curve, and shows how to
+read the estimates and confidence intervals. After installation, the example runs
+offline.
+
+## Install freqTLS
+
+Install from CRAN in your R console. The examples use version 0.2.0 or later.
+
+```{r install, eval = FALSE}
+install.packages("freqTLS")
+```
 
 ```{r setup}
+packageVersion("freqTLS")
 library(freqTLS)
 ```
 
@@ -45,8 +54,8 @@ library(freqTLS)
 `simulate_tls()` draws survival counts from the locked data-generating process: a
 factorial grid of assay temperatures and exposure durations, with the 4PL evaluated at
 the supplied true `CTmax`, `z`, and shape parameters. We use the overdispersed
-beta-binomial family here; `phi` is its precision parameter — larger `phi` means
-*less* overdispersion, approaching the ordinary binomial as `phi` grows.
+beta-binomial family here. As the precision parameter `phi` increases, overdispersion
+falls and the model approaches the ordinary binomial.
 
 ```{r simulate}
 set.seed(1)
@@ -98,13 +107,26 @@ std <- standardize_data(
 ```{r fit}
 fit <- fit_4pl(std, family = "beta_binomial")
 fit
+diagnostic_codes <- check_tls(fit)
+diagnostic_codes
 ```
+
+`character(0)` means that the data-adequacy check found no issues. If your fit
+reports a warning, see `?check_tls` for the actions associated with its code.
+
+The fitted `CTmax` is about
+`r sprintf("%.1f", get_ctmax(fit, conf.int = FALSE)$estimate)` °C. After 60 minutes
+at that temperature, the fitted survival probability is halfway between the
+short- and long-exposure asymptotes. This halfway point defines the relative
+survival threshold. The fitted `z` is about
+`r sprintf("%.1f", get_z(fit, conf.int = FALSE)$estimate)` °C per tenfold change
+in duration. In this model, increasing duration tenfold lowers the temperature
+at the same relative threshold by that amount.
 
 ### Formula interface
 
-For the supported moderators, `fit_4pl()` takes a **similar direct interface** to
-`bayesTLS` — `ctmax =`, `z =`, or the `by =` shorthand (for example,
-`by = "population"`). The engine also exposes the explicit 4PL formula grammar
+Use `ctmax` and `z` to model supported moderators in `fit_4pl()`. Use the `by`
+shorthand, such as `by = "population"`, to apply the same grouping to both. The engine also exposes the explicit 4PL formula grammar
 through `tls_bf()`: the response is survival counts, `time()` identifies duration,
 and `temp()` identifies assay temperature. The following formula fits the
 default log-logistic 4PL rather than an ordinary linear model; it matches the
@@ -214,11 +236,20 @@ confint(fit, parm = c("CTmax", "z"), method = "wald")
 
 ## Plot the fit
 
-`plot_survival_curves()` draws the fitted survival probability against exposure
-duration, one curve per temperature, with the observed proportions overlaid:
+Use `plot_survival_curves()` to see how fitted survival changes with duration.
+Here, separate panels make it easier to compare the fitted line with the observed
+proportions at each temperature.
 
-```{r survival-curves, fig.alt = "Fitted 4PL survival curves: survival probability declining with exposure duration, one curve per assay temperature, with observed proportions as points."}
-plot_survival_curves(fit)
+```{r survival-curves, fig.width = 7, fig.height = 6.5, message = FALSE, fig.cap = "Lines show fitted survival and points show observed proportions. Panels are labelled by assay temperature. Exposure duration is in minutes on a log scale.", fig.alt = "Seven panels labelled 30 to 42 degrees Celsius show fitted survival lines and observed proportions. Survival drops at shorter exposure durations in the warmer panels."}
+plot_survival_curves(fit) +
+  ggplot2::facet_wrap(
+    ggplot2::vars(temp_f), ncol = 3,
+    labeller = ggplot2::as_labeller(function(labels) paste0(labels, " °C"))
+  ) +
+  ggplot2::scale_colour_manual(
+    values = rep("#005E61", length(unique(dat$temp))), guide = "none"
+  ) +
+  ggplot2::labs(x = "Exposure duration (minutes, log scale)", caption = NULL)
 ```
 
 The default uncertainty display is the **Confidence Eye**: a pale confidence lens
@@ -228,11 +259,11 @@ posterior-density iconography, because these are likelihood intervals. Read the 
 maximum-likelihood estimate. Do not use overlap as a hypothesis test; inspect the
 reported contrast or confidence interval for that question. With fallback enabled,
 the lens may show a Wald or bootstrap interval when a profile does not close, so
-check the `method` and `conf.status` in `confint()`. The plot call returns a
-`ggplot`, not the interval table:
+check the `method` and `conf.status` columns returned by `confint()`.
 
-```{r confidence-eye, fig.alt = "Confidence Eye plot: independently scaled pale outlined lenses spanning profile-likelihood intervals, with dark centre marks and hollow point estimates, for CTmax and z."}
-plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile")
+```{r confidence-eye, fig.cap = "Hollow circles mark the estimates. Lenses span 95% profile-likelihood intervals for CTmax in degrees Celsius and z in degrees Celsius per tenfold change in duration.", fig.alt = "Confidence Eyes for CTmax and z. Each pale outlined lens spans the profile-likelihood interval around a hollow point estimate."}
+plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile") +
+  ggplot2::labs(caption = NULL)
 profile_ci <- confint(fit, parm = c("CTmax", "z"), method = "profile")
 profile_ci[c("parameter", "method", "conf.status")]
 ```
@@ -358,8 +389,3 @@ cat(
   intercepts on `CTmax`, `log_z`, `low`, and `log_k`, with their diagnostics.
 * `vignette("comparing-to-bayesTLS")` — the three-way comparison (classical two-stage,
   Bayesian, profile likelihood) and the credit for the framework.
-
-Before interpreting any fitted model, run `check_tls(fit)`. The recovery guide in
-`?check_tls` maps each warning to the next design or analysis action; the profile
-article explains bootstrap fallback for fixed-effects fits, Wald fallback for
-random-effects fits, and the strict `fallback = FALSE` open-profile diagnostic.

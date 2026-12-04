@@ -24,10 +24,12 @@ data(snowgum_psii)
 
 ## Data and boundary handling
 
-`fvfm_prop` is post-exposure Fv/Fm divided by its pre-exposure value. The
-394-row object is byte-identical to the pinned bayesTLS object. Exact zeros are
-clamped inward by `standardize_data()` because a Beta density is defined on
-the open interval `(0, 1)`; the warning makes this adjustment visible.
+Fv/Fm estimates the maximum efficiency of photosystem II. Here `fvfm_prop`
+is the ratio of the post-exposure measurement to its pre-exposure value.
+The 394-row object is byte-identical to the pinned bayesTLS object.
+A Beta density accepts values strictly between zero and one, so
+`standardize_data()` clamps observed zeros to a small positive value and
+reports the adjustment in a warning.
 
 ```{r data}
 leaf_std <- standardize_data(
@@ -70,6 +72,10 @@ leaf_table <- leaf_tls$summary
 names(leaf_table)[names(leaf_table) == "median"] <- "estimate"
 leaf_table
 ```
+
+The population-level fit places the one-hour relative `CTmax` at 45.7 °C
+after dark recovery and 44.1 °C after light recovery. These temperatures locate the midpoint
+of the fitted retained-efficiency response for each recovery condition.
 
 ```{r eye, fig.alt="Independently scaled Wald Confidence Eyes for Snow-gum CTmax and z after Dark and Light recovery, shown as outlined lenses with hollow estimates."}
 plot_confidence_eye(leaf_fit, parm = c("CTmax", "z"), method = "wald")
