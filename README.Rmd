@@ -121,10 +121,11 @@ plot_confidence_eye(fit0, parm = c("CTmax", "z"), method = "profile")
   both. See `vignette("frequentist-and-bayesian")` for how the likelihood and Bayesian
   paths compare.
 
-- The opt-in preset `compat = "bayesTLS_1.3.0"` assumes hours for input
-  durations when the unit is omitted and uses centered temperature for
-  unspecified shape formulas. For grouped or moderated models, specify the
-  shape formulas explicitly in both packages.
+- Pass `compat = "bayesTLS_1.3.0"` to `standardize_data()` to
+  assume hours when you omit the input unit. Pass it separately to
+  `fit_4pl()` to use centered temperature in unspecified shape formulas.
+  For grouped or moderated models, specify the shape formulas explicitly in
+  both packages.
 
 ## Why not the two-stage workflow
 

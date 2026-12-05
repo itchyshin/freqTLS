@@ -1,7 +1,7 @@
 # Maintainer-run study. See freqtls130-covariance.md for the design and commands.
 scenarios <- data.frame(
   name = c("identity", "nonidentity", "small"),
-  groups = c(48L, 48L, 8L),
+  groups = c(48L, 48L, 6L),
   rho = c(0, 0.45, 0.45),
   scheduled = c(200L, 200L, 30L)
 )

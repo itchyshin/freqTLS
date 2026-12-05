@@ -226,10 +226,11 @@ The same `(1 | group)` syntax works on `log_z` (thermal sensitivity) and on the
 shape coordinates `low` (the lower, long-exposure asymptote) and `log_k` (the
 steepness). One nuance matters: because `z`, `low`, and `k` are modelled on
 transformed scales, their variance components live on those scales:
-`sigma_logz` is a SD on `log(z)`, `sigma_low` on `logit(low)`, `sigma_logk` on
-`log(k)`. Read `sigma_logz` as an approximate *multiplicative* spread on `z`:
-`exp(sigma_logz)` is the fold-change across groups; `sigma_logz` has no z-unit
-interpretation.
+`sigma_logz` is a standard deviation on `log(z)`, `sigma_low` on
+`logit((low - low_min) / low_w)`, and `sigma_logk` on `log(k)`. Here `low_min`
+and `low_w` are the lower endpoint and width of the fitted band for `low`.
+For independent intercepts, a one-standard-deviation increase in `log_z`
+multiplies `z` by `exp(sigma_logz)`.
 
 ```{r logz-re}
 set.seed(2)
@@ -245,12 +246,9 @@ c(sigma_logz = round(sg, 3),
   approx_fold_spread_in_z = round(exp(sg), 3))
 ```
 
-The upper asymptote `up` is the **one shape with no random effect**: under the
-disjoint-bounds parameterisation `up = up_min + up_w * plogis(beta_up)` it has its
-own coordinate `beta_up`, but the compiled objective carries no random-intercept
-term for `up` (and its profile path is not wired, which also leaves
-`up` with a delta-method interval). Put the random intercept on `low` or `log_k`
-instead.
+The upper asymptote `up` can have fixed predictors and a delta-method
+confidence interval. If the scientific model requires group-level random
+variation in `up`, use a model that supports that term.
 
 ## Combining random effects, and what is out of scope
 
@@ -273,14 +271,11 @@ fit_both <- fit_tls(
 fit_both$estimates$parameter[grepl("^sigma", fit_both$estimates$parameter)]
 ```
 
-In real data the group-level `CTmax` and `z` deviations are usually correlated; by
-forcing that correlation to zero, the independent-variance fit absorbs it into the
-marginal SDs and the fixed-effect intervals. If you need a **correlated** random
-effect with estimated covariance, nested grouping syntax, or a random *slope*, use
-[`bayesTLS`](https://github.com/daniel1noble/bayesTLS), whose Stan back end fits
-the covariance structure. `freqTLS` supports additive independent plant/day
-intercepts on `CTmax`, but it does not estimate their covariance. It supports
-one intercept on each of `log_z`, `low`, and `log_k`.
+The model estimates a separate variance for each coordinate. If the
+scientific question requires estimating correlation between `CTmax` and
+`log_z` deviations, use a model that supports cross-coordinate correlation.
+The known covariance example below addresses relatedness among species
+within each coordinate.
 
 ## Related species with a supplied covariance matrix
 

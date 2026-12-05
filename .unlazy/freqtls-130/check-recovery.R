@@ -8,11 +8,18 @@ stopifnot(identical(manifest$source_id, args[[2L]]),
           identical(manifest$package_version, "1.3.0"),
           identical(manifest$driver_md5, unname(tools::md5sum(driver))))
 checks <- lapply(c("identity", "nonidentity", "small"), function(scenario) {
-  result <- summarize_scenario(read_checkpoints(out, scenario), scenario)
+  records <- read_checkpoints(out, scenario)
+  result <- summarize_scenario(records, scenario)
   cat("\n", scenario, "\n", sep = "")
   print(result)
   stopifnot(result$progress[["checkpointed"]] == result$progress[["scheduled"]])
-  if (scenario != "small") stopifnot(identical(result$gate, "pass"))
+  if (scenario == "small") {
+    stopifnot(all(vapply(records, function(record) {
+      any(grepl("has only 6 levels", record$stages$fit$notices, fixed = TRUE))
+    }, logical(1))))
+  } else {
+    stopifnot(identical(result$gate, "pass"))
+  }
   result
 })
 cat("COVARIANCE_RECOVERY_GATES_OK\n")

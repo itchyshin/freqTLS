@@ -33,7 +33,7 @@ while leaving observations near both asymptotes.
 |---|---:|---|---:|
 | identity | 48 | Identity | 200 |
 | nonidentity | 48 | AR(1), correlation 0.45 between adjacent groups | 200 |
-| small | 8 | AR(1), correlation 0.45 between adjacent groups | 30 |
+| small | 6 | AR(1), correlation 0.45 between adjacent groups | 30 |
 
 The approved 200 replicates per primary scenario give a coverage Monte Carlo
 standard error of 0.0154 at 95% coverage. The 30-replicate stress check is
