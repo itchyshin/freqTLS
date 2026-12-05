@@ -69,7 +69,11 @@ predict_survival_curves <- function(object, temps = NULL, durations = NULL,
   by_name <- (by %||% meta$moderators %||% "group")[1L]
   grouped <- any(grepl("^CTmax:", est$parameter))
 
-  varying_shapes <- tls_bootstrap_varying_shapes(fit)
+  design <- fit$tmb_inputs$data
+  shape_designs <- list(low = design$X_low, up = design$X_up, log_k = design$X_logk)
+  varying_shapes <- names(shape_designs)[
+    !vapply(shape_designs, tls_is_constant_design, logical(1))
+  ]
   if (length(varying_shapes)) {
     cli::cli_abort(c(
       "Bootstrap survival-curve bands are not available when {.val {varying_shapes}} has a varying fixed-effect shape design.",
