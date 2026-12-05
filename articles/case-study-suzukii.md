@@ -129,8 +129,8 @@ mort_shape <- subset(
 )
 mort_shape
 #>         parameter     estimate    std.error
-#> 1 low:(Intercept) -29.26064335 2.057140e+03
-#> 2      low:temp_c  13.92854049 1.086356e+03
+#> 1 low:(Intercept) -29.26064361 2.057140e+03
+#> 2      low:temp_c  13.92854063 1.086356e+03
 #> 3  up:(Intercept)   0.70428050 1.832665e-01
 #> 4       up:temp_c  -0.18786584 1.203898e-01
 #> 5   k:(Intercept)   2.98857053 1.578812e-01

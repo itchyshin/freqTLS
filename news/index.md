@@ -2,6 +2,8 @@
 
 ## freqTLS 0.2.0
 
+CRAN release: 2026-12-04
+
 ### Compatibility and paper-model follow-up
 
 - Add optional log-normal and midpoint-centred Weibull type 1 and type 2
