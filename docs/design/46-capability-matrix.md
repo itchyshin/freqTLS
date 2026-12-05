@@ -6,15 +6,14 @@ fitted, planned, and unsupported. It is kept synchronized with
 the same commit when a capability changes (AGENTS.md design rule 10). The live
 phase status is on the dashboard (`docs/dev-log/dashboard/status.json`).
 
-> **Experimental 0.2.0 candidate teaching contract.** Active empirical cases mirror
+> **Experimental teaching contract.** Active empirical cases mirror
 > the pinned bayesTLS supplement: `zebrafish_o2`, `aphid_tdt`, `snowgum_psii`,
 > and the mortality and awake/coma endpoints from `dsuzukii`. Brown shrimp and
 > life-stage zebrafish remain benchmark-only legacy fixtures, not active
 > examples. Censored-time, hurdle-productivity, and fitted repair dynamics are
 > unsupported/bayesTLS-only. Every implemented cell below remains experimental.
 
-> **0.2.0 source surface.** freqTLS is the frequentist analogue of bayesTLS;
-> this describes the current candidate, which has not been submitted to CRAN.
+> **1.3.0 source surface.** This describes the private freqTLS review candidate.
 > The user-facing API is
 > `standardize_data()` -> `fit_4pl()` -> `tls()` / `extract_tdt()` /
 > `predict_survival_curves()` / `diagnose_tdt_fit()`, with `two_stage` as the
@@ -22,9 +21,8 @@ phase status is on the dashboard (`docs/dev-log/dashboard/status.json`).
 > `get_ctmax`, ...) remain as the internal engine and still work. The matrices
 > below state the current family, design, interval, and target-specific limits.
 
-The current 0.2.0 candidate evaluates explicit left-censored Beta observations
-and supports multiple additive independent `CTmax` intercepts. They remain
-experimental and unreleased until their own checks and review are complete.
+The 0.2.0 release added explicit left-censored Beta observations and multiple
+additive independent `CTmax` intercepts. These features remain experimental.
 
 The mean-survival curve defaults to the log-logistic 4PL. `fit_tls(curve =)`
 also selects a log-normal or either of two midpoint-centred Weibull curves.

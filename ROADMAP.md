@@ -132,7 +132,7 @@ then parallel P4 and P5, then P6.
 
 The earlier `v0.1`/`v0.2`/`v0.3` headings below are implementation milestones,
 not public-release labels. This section records the 0.1.0 baseline and later
-experimental additions; the current 0.2.0 candidate and its validation state
+experimental additions. The 1.3.0 private review candidate and its validation state
 are summarized at the top of this roadmap.
 
 The v0.1 milestone (core) is count data (binomial and beta-binomial), shared

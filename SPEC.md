@@ -2,7 +2,7 @@
 
 > **For agentic workers:** This is the canonical SPEC + plan (doubles as repo `SPEC.md`). Every implementing agent reads this first. Use superpowers:subagent-driven-development / executing-plans; steps use checkbox (`- [ ]`) syntax. Definition of Done is in §2.
 
-**Current goal (0.2.0 candidate, not yet released):** Maintain a focused,
+**Current goal (1.3.0 private review candidate):** Maintain a focused,
 experimental maximum-likelihood / profile-likelihood R package whose empirical
 teaching cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14;
 commit `76510412e06c594c96894a1baba1f0e1a34a5aea`). The canonical data,
@@ -13,7 +13,7 @@ constant-shape. Inference and uncertainty language remain explicitly
 frequentist.
 
 The design description below records the original 0.1.0 architecture and
-scope. The current implementation status, including 0.2.0 candidate additions
+scope. The current implementation status, including 1.3.0 candidate additions
 and unsupported boundaries, is maintained in `docs/design/46-capability-matrix.md`
 and `docs/dev-log/known-limitations.md`.
 
@@ -157,11 +157,11 @@ bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| **License** | **GPL-3** for code; component-specific data terms | Redistributed data retain source licences. Snow-gum is a separately licensed CC BY-NC 4.0 teaching component; Pieter A. Arnold, the data holder, authorised its package use. |
+| **License** | **GPL-3** for code and component-specific data terms | Redistributed data retain source licences. The shipped Snow-gum data match the MIT-licensed component from bayesTLS 1.3.0. The data rights ledger records the provenance. |
 | **Authorship** | Shinichi Nakagawa (`aut`,`cre`) **+ Daniel W. A. Noble, Pieter A. Arnold, Patrice Pottier (`aut`)** | TLS framework is bayesTLS's, not ours alone. Confirm with them before release (a person should agree to being listed). |
 | **Midpoint param** | Direct `CTmax` + `log_z` | makes headline quantities profile-able (§6). |
 | **Asymptote reparam** | **Disjoint bounds** (bayesTLS `compute_4pl_bounds`) `low=low_min+low_w·plogis(beta_low)`, `up=up_min+up_w·plogis(beta_up)` | split `[lower,upper]` at the midpoint so `low<up` unconstrained; shares the bayesTLS contract; `up` is a direct coordinate. (P1 reversed the earlier nested gap.) Cost: `up` profile not yet wired → Wald/delta (§10). |
-| **2PL / custom asymptotes** | 0.2.0 candidate supports `bounds`, `fixed_low`, and `fixed_up` | default remains the 4PL with estimated asymptotes and `bounds=c(0,1)`; exact fixed values are constant and must preserve `low<up`; both fixed values give a 2PL. Candidate capability remains unreleased pending exact-source validation. |
+| **2PL / custom asymptotes** | `bounds`, `fixed_low`, and `fixed_up` | The default 4PL estimates both asymptotes, with `bounds = c(0, 1)`. Fixing both values gives a 2PL with `low < up`. |
 | **Families in experimental 0.1.0** | binomial, beta-binomial(`phi`), beta(`phi`) | counts plus continuous proportions in `(0, 1)`. |
 | **Temp effect** | midpoint-only by default; optional independent fixed designs on `low/up/log_k` | the default matches bayesTLS constant-shape for a fair benchmark. |
 | **Predictors / groups** | Column and `tls_bf()` interfaces; fixed effects on direct coordinates; additive `CTmax` intercepts and one intercept on `log_z`, `low`, or `log_k`. The 1.3.0 candidate accepts one named covariance matrix per `CTmax` and `log_z` coordinate. | Covariance acts across levels of a term. Terms have separate variance multipliers and remain independent. |

@@ -55,7 +55,8 @@ maximum at reference time `tref`. Here, exposure duration is in minutes and
 `tref = 60` gives a one-hour `CTmax`. Thermal sensitivity `z` is the change in
 temperature in degrees Celsius per tenfold change in exposure duration. The model idea comes from the bayesTLS framework
 introduced by Noble, Arnold, Nakagawa and Pottier; this example shows the
-crossed random-intercept extension in freqTLS.
+crossed random-intercept extension in freqTLS. The simulated lower and upper
+survival asymptotes are 0.04 and 0.96.
 
 ```{r crossed-data}
 set.seed(81)
@@ -69,7 +70,7 @@ crossed <- expand.grid(
 crossed$ctmax_i <- 36 + rnorm(12, 0, 0.8)[crossed$plant] +
   rnorm(8, 0, 0.35)[crossed$meas_day]
 mid <- log10(60) - (crossed$temp - crossed$ctmax_i) / 4
-crossed$prob <- plogis(-5 * (log10(crossed$duration) - mid))
+crossed$prob <- 0.04 + 0.92 * plogis(-5 * (log10(crossed$duration) - mid))
 crossed$total <- 12L
 crossed$survived <- rbinom(nrow(crossed), crossed$total, crossed$prob)
 
@@ -78,6 +79,7 @@ crossed_fit <- fit_tls(
          CTmax ~ 1 + (1 | plant) + (1 | meas_day)),
   data = crossed, family = "binomial", tref = 60, quiet = TRUE
 )
+check_tls(crossed_fit)
 crossed_fit$estimates[
   crossed_fit$estimates$parameter %in% c("CTmax", "sigma_CTmax:plant",
                                           "sigma_CTmax:meas_day"),

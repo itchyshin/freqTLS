@@ -25,8 +25,9 @@ Description: Fits frequentist thermal-load-sensitivity models using the
     steepness scales. The package fits binomial and beta-binomial survival
     counts and beta-distributed proportions, and reports Wald, profile-
     likelihood, and parametric-bootstrap confidence intervals. Column and
-    formula interfaces support fixed effects and limited independent random
-    intercepts; prediction includes survival curves and deterministic
+    formula interfaces support fixed effects and random intercepts, including
+    supplied covariance matrices for CTmax and log(z). Prediction includes
+    survival curves and deterministic
     heat-injury scenarios. Equivalence claims apply only to the matched
     relative-threshold, constant-shape log-logistic configuration.
 License: GPL (>= 3)
