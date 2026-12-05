@@ -3767,3 +3767,47 @@ Interpretation:
 - The G7 Wald/profile/bootstrap study and G5 local handoff packet remain open.
   No issue comment, push, tag, website publication, CRAN submission, or
   collaborator contact occurred.
+
+## 2026-11-09 Coverage raised from 83.33% to 96.47% (tests only)
+
+Commands:
+
+- `Rscript -e 'Sys.setenv(NOT_CRAN="true"); cov <- covr::package_coverage(clean = FALSE); print(covr::percent_coverage(cov))'`
+  before the change -> `83.33` (matches the Codecov badge).
+- The same command after adding 15 new `tests/testthat/test-*-edge.R`,
+  `test-diagnostics.R`, `test-tdt-utils.R`, `test-predict-validation.R`,
+  `test-formula-errors.R`, `test-fit-validation.R`, `test-plotting-edge.R`, and
+  related files -> `96.47` with no test failures or errors.
+
+Interpretation:
+
+- The new tests assert values, error messages, warnings, and classes. The
+  two-stage and bootstrap tests use noiseless or seeded known-truth data
+  (`z = 4`, `CTmax = (log10(60) - 9.5) / -0.25`) and check recovery. No source
+  file, CI workflow, `codecov.yml`, or coverage exclusion changed.
+- Uncovered code that the tests could not reach is listed in the pull request
+  body for the owner to decide; it was left in place. One defect was found: a
+  continuous `CTmax` predictor containing `NA` crashes R inside `fit_tls()`
+  because `model.matrix()` silently drops the row and the guard at
+  `R/formula.R` 628-630 never fires. The test suite does not exercise that
+  case.
+
+## 2026-12-05 Coverage PR refresh against main
+
+The entry above records the original November result. Issue #67 was fixed
+in the intervening release. The current coverage figure is R line coverage
+from covr. This run does not measure TMB C++ line coverage.
+
+- macOS arm64, R 4.6.0, main base `493ea300`.
+- `NOT_CRAN=true Rscript --vanilla -e 'testthat::set_max_fails(Inf); testthat::test_local(stop_on_failure=TRUE)'`
+  returned 0 in 337.1 seconds with 3,096 assertions and zero failures,
+  warnings, or skips.
+- `NOT_CRAN=true Rscript --vanilla -e 'cov <- covr::package_coverage(quiet=FALSE, clean=FALSE); p <- covr::percent_coverage(cov); cat(sprintf("FREQTLS_COVR_PERCENT=%.2f\n",p)); stopifnot(p>=90)'`
+  returned 0 with `FREQTLS_COVR_PERCENT=93.79`. The installed suite recorded
+  2,980 passing assertions and 14 skips for existing environment and source-tree guards.
+
+The refreshed tests use explicit duration units, the one-hour T_crit anchor,
+and the current diagnostics and extraction contracts. A separate probe found
+that the bootstrap survival-band path with group-varying asymptotes can index
+a missing `low` column. The PR retains its tests-only scope and exercises
+group-varying heat-injury prediction and constant-shape survival bands.
