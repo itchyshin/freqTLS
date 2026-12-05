@@ -53,7 +53,7 @@ std <- standardize_data(zf, temp = "temp", duration = "duration_min",
                         duration_unit = "minutes")
 wf <- fit_4pl(std, ctmax = ~ 0 + oxygen, z = ~ 0 + oxygen,
               low = ~ 0 + oxygen, up = ~ 1, k = ~ 1, t_ref = 60)
-tls(wf, by = "oxygen", lethal = FALSE)  # z and CTmax; no Tcrit
+tls(wf, by = "oxygen", lethal = FALSE, method = "wald")
 }
 }
 \keyword{datasets}

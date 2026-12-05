@@ -29,14 +29,19 @@ tls_backtransform <- function(x, link) {
   )
 }
 
-#' Residual degrees of freedom for the t-based interval calibration
+# Compute qlogis((x - lower) / (upper - lower)) without first forming a
+# proportion that can round to exactly zero or one for an interior x.
+tls_logit_between <- function(x, lower, upper) {
+  log(x - lower) - log(upper - x)
+}
+
+#' Residual degrees of freedom for t-based interval cutoffs
 #'
 #' Bates-Watts profile-t / Wald-t intervals compare the (signed-root) statistic
 #' to a t distribution with `n - p` degrees of freedom: `n` data rows, `p`
-#' estimated parameters. This is the small-sample correction the asymptotic
-#' chi-square / normal calibration lacks (it converges to it as `df -> Inf`). For
-#' random-effects fits the conditional modes are integrated out, so `n - p`
-#' over-states the df (approximate; the coverage simulation validates it).
+#' estimated parameters. The t reference quantile tends to the normal quantile
+#' as `df -> Inf`. The `n - p` choice is approximate for random-effects fits,
+#' whose conditional modes are integrated out; coverage depends on the design.
 #' @keywords internal
 #' @noRd
 tls_ci_df <- function(fit) {
@@ -76,6 +81,43 @@ tls_is_onehot <- function(X) {
   ncol(X) > 1L && all(X %in% c(0, 1)) && all(abs(rowSums(X) - 1) < 1e-9)
 }
 
+tls_is_constant_design <- function(X) {
+  # The compiled scalar shortcut represents an intercept coefficient. A
+  # one-column numeric design such as `~ 0 + x` must retain X %*% beta even
+  # when it happens to be constant in the observed sample.
+  ncol(X) == 1L && all(abs(X[, 1L] - 1) < 1e-12)
+}
+
+# Recover group values from the rows assigned to each one-hot design column.
+# Parsing model-matrix labels is ambiguous when names share prefixes or levels
+# contain punctuation, so use the fitted source rows as the mapping.
+tls_cellmean_labels <- function(X, data, by) {
+  if (!tls_is_onehot(X) || is.null(data) || nrow(X) != nrow(data) ||
+      !all(by %in% names(data))) return(NULL)
+  out <- data.frame(.cell = colnames(X), stringsAsFactors = FALSE)
+  for (nm in by) {
+    vals <- vapply(seq_len(ncol(X)), function(j) {
+      assigned <- which(X[, j] == 1)
+      u <- unique(as.character(data[[nm]][assigned]))
+      if (length(u) != 1L || is.na(u)) NA_character_ else u
+    }, character(1))
+    if (anyNA(vals)) return(NULL)
+    # Preserve fitted factor levels when a single cell is later rebuilt with
+    # model.matrix(); dropping unused levels would make valid crossed-cell
+    # predictions fail with a one-level contrasts error.
+    out[[nm]] <- if (is.factor(data[[nm]])) {
+      factor(vals, levels = levels(data[[nm]]), ordered = is.ordered(data[[nm]]))
+    } else {
+      vals
+    }
+  }
+  # Each fitted cell must be identified by one unique requested label tuple.
+  # Otherwise a request such as `by = "group"` on group-by-site coefficients
+  # would repeat the same group label and report several cell estimates as one.
+  if (anyDuplicated(out[by])) return(NULL)
+  out
+}
+
 #' Does a fit carry any random-effects block?
 #'
 #' `TRUE` when the fit has a random intercept on `CTmax` (`fit$re`) and/or on
@@ -107,32 +149,42 @@ tls_has_re <- function(fit) {
 #' @noRd
 tls_re_blocks <- function(fit) {
   blocks <- list()
-  if (!is.null(fit$re)) {
-    blocks[[length(blocks) + 1L]] <- list(
-      param = "CTmax", b_name = "b_CT", sd_name = "log_sd_CT",
-      sigma_report = "sigma_CT", sigma_label = "sigma_CTmax",
-      term = "CTmax", spec = fit$re
-    )
+  ct_terms <- fit$re_ct_terms %||% tls_re_terms(fit$re)
+  if (length(ct_terms)) {
+    offset <- 0L
+    for (j in seq_along(ct_terms)) {
+      spec <- ct_terms[[j]]
+      sigma_label <- if (length(ct_terms) == 1L) "sigma_CTmax" else
+        paste0("sigma_CTmax:", spec$group_var)
+      blocks[[length(blocks) + 1L]] <- list(
+        param = "CTmax", b_name = "b_CT", sd_name = "log_sd_CT",
+        sd_idx = j, b_idx = seq.int(offset + 1L, offset + spec$n),
+        sigma_report = "sigma_CT", sigma_label = sigma_label,
+        term = if (length(ct_terms) == 1L) "CTmax" else paste0("CTmax:", spec$group_var),
+        spec = spec
+      )
+      offset <- offset + spec$n
+    }
   }
   if (!is.null(fit$re_logz)) {
     blocks[[length(blocks) + 1L]] <- list(
       param = "log_z", b_name = "b_logz", sd_name = "log_sd_logz",
       sigma_report = "sigma_logz", sigma_label = "sigma_logz",
-      term = "log_z", spec = fit$re_logz
+      term = "log_z", spec = fit$re_logz, b_idx = seq_len(fit$re_logz$n), sd_idx = 1L
     )
   }
   if (!is.null(fit$re_low)) {
     blocks[[length(blocks) + 1L]] <- list(
       param = "low", b_name = "b_low", sd_name = "log_sd_low",
       sigma_report = "sigma_low", sigma_label = "sigma_low",
-      term = "low", spec = fit$re_low
+      term = "low", spec = fit$re_low, b_idx = seq_len(fit$re_low$n), sd_idx = 1L
     )
   }
   if (!is.null(fit$re_logk)) {
     blocks[[length(blocks) + 1L]] <- list(
       param = "log_k", b_name = "b_logk", sd_name = "log_sd_logk",
       sigma_report = "sigma_logk", sigma_label = "sigma_logk",
-      term = "log_k", spec = fit$re_logk
+      term = "log_k", spec = fit$re_logk, b_idx = seq_len(fit$re_logk$n), sd_idx = 1L
     )
   }
   blocks
@@ -153,15 +205,15 @@ tls_name_map <- function(group_levels, family, X_low, X_up, X_logk) {
   ng <- length(group_levels)
 
   # Shape coordinates. Each shape design is classified by its own columns:
-  #   1 column                 -> the scalar shared `low` / `k`;
+  #   constant 1 column       -> the scalar shared `low` / `k`;
   #   >1 column, one-hot factor -> per-group `low:<level>` / `k:<level>` (natural);
-  #   >1 column, general design -> per-coefficient `low:<col>` / `k:<col>` (link
+  #   other designs            -> per-coefficient `low:<col>` / `k:<col>` (link
   #                                scale, e.g. a continuous covariate slope).
   # `up` is reported via the ADREPORTed `up` SE (delta-method Wald), not a profile
   # coordinate, so it is surfaced separately from the shape coordinates.
   shape_block <- function(base, natural_base, link, X) {
     nc <- ncol(X)
-    if (nc == 1L) {
+    if (tls_is_constant_design(X)) {
       data.frame(internal = paste0(base, "[1]"), natural = natural_base,
                  link = link, group = NA_character_, stringsAsFactors = FALSE)
     } else {
@@ -173,9 +225,16 @@ tls_name_map <- function(group_levels, family, X_low, X_up, X_logk) {
   }
   scalar <- rbind(
     shape_block("beta_low", "low", "logit", X_low),
-    data.frame(internal = paste0("beta_up[", seq_len(ncol(X_up)), "]"),
-               natural = "gap", link = "identity", group = NA_character_,
-               stringsAsFactors = FALSE),
+    if (tls_is_constant_design(X_up)) {
+      data.frame(internal = "beta_up[1]", natural = "up", link = "identity",
+                 group = NA_character_, stringsAsFactors = FALSE)
+    } else {
+      data.frame(internal = paste0("beta_up[", seq_len(ncol(X_up)), "]"),
+                 natural = paste0("up:", colnames(X_up)),
+                 link = if (tls_is_onehot(X_up)) "identity" else "logit",
+                 group = if (tls_is_onehot(X_up)) colnames(X_up) else NA_character_,
+                 stringsAsFactors = FALSE)
+    },
     shape_block("beta_logk", "k", "log", X_logk)
   )
 

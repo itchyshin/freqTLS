@@ -35,14 +35,23 @@ NULL
 #' @param ctmax Optional numeric vector of fitted `CTmax` value(s); when supplied,
 #'   the `CTmax`-extrapolation check (item 7) is evaluated. `fit_tls()` does not
 #'   pass this (the fit is not yet available), so item 7 is surfaced post-fit by
-#'   [check_tls()].
+#'   [check_tls()]. Values aligned to observations are checked within each
+#'   fitted group when group labels are available.
+#' @param left_censored Optional logical vector identifying observations that
+#'   contribute a censored likelihood rather than an exact response density.
+#' @param censor_limit Optional numeric vector of upper bounds for the left-
+#'   censored response proportions.
+#' @param family_code Integer family code (0 binomial, 1 beta-binomial,
+#'   2 Beta); the large-`phi` warning is beta-binomial-specific.
 #' @param phi Optional fitted `phi` (item 8, beta-binomial only); surfaced post-fit
 #'   by [check_tls()].
 #' @return Invisibly, a character vector of the warning codes that fired.
 #' @keywords internal
 #' @noRd
 check_tls_data <- function(y, n, time, temp, group = NULL,
-                           ctmax = NULL, phi = NULL) {
+                           ctmax = NULL, phi = NULL,
+                           left_censored = NULL, censor_limit = NULL,
+                           family_code = NULL) {
   fired <- character(0)
   warn <- function(code, ...) {
     fired <<- c(fired, code)
@@ -79,8 +88,45 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
     }
   }
 
-  # 3. No mortality anywhere: every individual survived.
-  if (all(y >= n)) {
+  is_exact <- if (is.null(left_censored)) rep(TRUE, length(y)) else !left_censored
+  has_censoring <- !is.null(left_censored) && any(left_censored)
+  censor_upper <- if (has_censoring && !is.null(censor_limit)) {
+    censor_limit[left_censored]
+  } else numeric(0)
+  y_exact <- y[is_exact]
+  n_exact <- n[is_exact]
+  prop_exact <- y_exact / n_exact
+  group_rows <- if (is.null(group)) {
+    list(`all data` = seq_along(y))
+  } else {
+    split(seq_along(y), as.character(group), drop = TRUE)
+  }
+
+  if (!is.null(left_censored) && length(y) > 0L &&
+      length(left_censored) == length(y) && all(left_censored)) {
+    warn("all_left_censored", c(
+      "Every observation is left-censored; the assay contains no exact response values.",
+      i = "The response distribution and its thermal midpoint cannot be checked against observed values.",
+      i = "Lower the detection limit or extend the assay until at least some responses are observed exactly, then refit."
+    ))
+  }
+  if (!is.null(group) && length(group) == length(y) && has_censoring &&
+      length(left_censored) == length(y) && !all(left_censored)) {
+    all_censored_groups <- names(group_rows)[vapply(group_rows, function(rows) {
+      isTRUE(all(left_censored[rows]))
+    }, logical(1L))]
+    if (length(all_censored_groups)) {
+      warn("all_left_censored_group", c(
+        "All responses in {cli::qty(length(all_censored_groups))} fitted group{?s} {.val {all_censored_groups}} are left-censored.",
+        i = "That group's response distribution and thermal midpoint cannot be checked against exact values.",
+        i = "Lower the detection limit or extend the assay for the listed group until some responses are observed exactly, then refit."
+      ))
+    }
+  }
+
+  # 3. No mortality anywhere: every individual survived. Censored observations
+  #    do not establish an exact response at their placeholder value.
+  if (!has_censoring && length(y_exact) > 0L && all(y_exact >= n_exact)) {
     warn("no_mortality", c(
       "No mortality anywhere: every individual survived in every cell.",
       i = "The lower asymptote and the temperature at which survival drops are not identified.",
@@ -89,7 +135,7 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
   }
 
   # 4. All mortality anywhere: every individual died.
-  if (all(y <= 0)) {
+  if (!has_censoring && length(y_exact) > 0L && all(y_exact <= 0)) {
     warn("all_mortality", c(
       "All mortality anywhere: no individual survived in any cell.",
       i = "The upper asymptote and the temperature at which survival drops are not identified.",
@@ -97,33 +143,52 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
     ))
   }
 
-  # 5. The mortality threshold is never crossed: survival never transitions from
-  #    high to low across the observed duration / temperature span. We flag the
-  #    case where the observed proportion survived stays on one side of 0.5.
-  prop <- y / n
-  if (all(y < n) && all(y > 0)) {
-    # only meaningful when there is partial mortality somewhere
-    if (all(prop > 0.5) || all(prop < 0.5)) {
+  # 5. Check the absolute survival threshold within each fitted group.
+  #    The 4PL defines its relative midpoint halfway between low and up.
+  if (length(y_exact) > 0L) {
+    missing_threshold <- names(group_rows)[vapply(group_rows, function(rows) {
+      exact_rows <- rows[is_exact[rows]]
+      if (length(exact_rows) == 0L) return(FALSE)
+      p <- y[exact_rows] / n[exact_rows]
+      censored_rows <- rows[!is_exact[rows]]
+      upper <- if (length(censored_rows) && !is.null(censor_limit)) {
+        censor_limit[censored_rows]
+      } else numeric(0)
+      certain_below <- any(p < 0.5) || any(upper <= 0.5)
+      certain_above <- any(p > 0.5)
+      uncertain_side <- any(upper > 0.5)
+      on_threshold <- any(p == 0.5)
+      !uncertain_side && !on_threshold &&
+        !(certain_below && certain_above) &&
+        (all(p > 0.5) || all(p < 0.5))
+    }, logical(1L))]
+    if (length(missing_threshold) > 0L) {
+      grouped <- !is.null(group)
       warn("threshold", c(
-        "The 50% survival threshold is never crossed in the observed data.",
-        i = "Observed survival proportions are all {if (all(prop > 0.5)) 'above' else 'below'} 0.5, so the midpoint (and hence CTmax) is extrapolated.",
-        i = "Extend the temperature-duration design until observed survival lies on both sides of 0.5; until then, label CTmax as extrapolated."
+        if (grouped) {
+          "The absolute 50% survival threshold is not crossed within {cli::qty(length(missing_threshold))} fitted group{?s} {.val {missing_threshold}}."
+        } else {
+          "The absolute 50% survival threshold is never crossed in the observed data."
+        },
+        i = "The 4PL midpoint occurs halfway between the lower and upper asymptotes.",
+        i = "If absolute LT50 is your target, extend the temperature-duration design{if (grouped) ' within each listed group'} until observed survival lies on both sides of 0.5."
       ))
     }
   }
 
   # 6. An asymptote is never approached: survival never reaches near 0 or near 1,
   #    so the corresponding asymptote (low / up) is poorly determined.
-  hi <- max(prop)
-  lo <- min(prop)
-  if (hi < 0.8) {
+  hi_candidates <- c(prop_exact, censor_upper)
+  hi <- if (length(hi_candidates)) max(hi_candidates) else NA_real_
+  lo <- if (length(prop_exact)) min(prop_exact) else NA_real_
+  if (is.finite(hi) && hi < 0.8) {
     warn("up_not_approached", c(
       "The upper survival asymptote is never approached (max observed survival {round(hi, 2)} < 0.80).",
       i = "The upper asymptote `up` is weakly identified.",
       i = "Add milder conditions (lower temperature or shorter duration) that produce survival near 1, or avoid interpreting `up`."
     ))
   }
-  if (lo > 0.2) {
+  if (!has_censoring && is.finite(lo) && lo > 0.2) {
     warn("low_not_approached", c(
       "The lower survival asymptote is never approached (min observed survival {round(lo, 2)} > 0.20).",
       i = "The lower asymptote `low` is weakly identified.",
@@ -133,19 +198,34 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 
   # 7. CTmax extrapolated beyond the assayed temperatures (post-fit only).
   if (!is.null(ctmax)) {
-    tr <- range(temp)
-    out <- ctmax[ctmax < tr[1] | ctmax > tr[2]]
-    if (length(out) > 0L) {
-      warn("ctmax_extrapolated", c(
-        "A fitted CTmax ({paste(round(out, 2), collapse = ', ')}) lies outside the assayed temperature range [{round(tr[1], 2)}, {round(tr[2], 2)}].",
-        i = "Expand the assay range to bracket CTmax and refit; if that is impossible, report CTmax explicitly as an extrapolation and do not treat its interval as design-supported."
-      ))
+    if (!is.null(group) && length(ctmax) == length(temp)) {
+      outside_groups <- names(group_rows)[vapply(group_rows, function(rows) {
+        tr <- range(temp[rows])
+        any(ctmax[rows] < tr[1] | ctmax[rows] > tr[2])
+      }, logical(1L))]
+      if (length(outside_groups) > 0L) {
+        warn("ctmax_extrapolated", c(
+          "Fitted CTmax lies outside the assayed temperature range in {cli::qty(length(outside_groups))} fitted group{?s} {.val {outside_groups}}.",
+          i = "Expand the assay range to bracket CTmax within each listed group, or report its CTmax as a temperature extrapolation."
+        ))
+      }
+    } else {
+      tr <- range(temp)
+      out <- ctmax[ctmax < tr[1] | ctmax > tr[2]]
+      if (length(out) > 0L) {
+        out_range <- range(out)
+        warn("ctmax_extrapolated", c(
+          "{length(out)} fitted CTmax prediction{?s} lie outside the assayed temperature range [{round(tr[1], 2)}, {round(tr[2], 2)}] (outside range: {round(out_range[1], 2)} to {round(out_range[2], 2)}).",
+          i = "Expand the assay range to bracket CTmax and refit; if that is impossible, report CTmax explicitly as an extrapolation and do not treat its interval as design-supported."
+        ))
+      }
     }
   }
 
   # 8. phi at the binomial limit (post-fit only): very large phi means the
   #    beta-binomial has collapsed to a binomial.
-  if (!is.null(phi) && is.finite(phi) && phi > 1e4) {
+  if (identical(as.integer(family_code), 1L) &&
+      !is.null(phi) && is.finite(phi) && phi > 1e4) {
     warn("phi_binomial_limit", c(
       "The overdispersion parameter phi ({signif(phi, 3)}) is at the binomial limit.",
       i = "The beta-binomial has effectively collapsed to a binomial; consider `family = \"binomial\"`."
@@ -178,23 +258,33 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #'   per temperature, with times on both sides of the transition.
 #' * `no_mortality`: extend to hotter or longer exposures until mortality occurs.
 #' * `all_mortality`: add cooler or shorter exposures that retain survivors.
-#' * `threshold`: extend the design until observed survival straddles 0.5.
+#' * `all_left_censored`: lower the detection limit or improve assay sensitivity
+#'   until at least some responses are observed exactly.
+#' * `all_left_censored_group`: lower the detection limit or improve assay
+#'   sensitivity in each listed fitted group until some responses are observed
+#'   exactly.
+#' * `threshold`: if absolute LT50 is the target, extend the design so that
+#'   observed survival straddles 0.5 within each listed group. The relative
+#'   4PL midpoint lies halfway between the fitted lower and upper asymptotes.
 #' * `up_not_approached` / `low_not_approached`: add milder / harsher conditions
 #'   approaching survival 1 / 0, or do not interpret that asymptote.
-#' * `ctmax_extrapolated`: expand the assayed temperature range to bracket CTmax;
-#'   otherwise report it explicitly as extrapolated.
+#' * `ctmax_extrapolated`: expand the assayed temperature range to bracket CTmax
+#'   within each listed group, or report the affected estimates as temperature
+#'   extrapolations.
 #' * `phi_binomial_limit`: consider the simpler binomial family.
 #'
 #' After changing the design or family, refit and rerun `check_tls()`. For an
 #' existing data set that cannot be augmented, use the warning to limit the
 #' scientific claim; `vignette("profile-likelihood")` explains the strict
-#' `fallback = FALSE` diagnostic and the default bootstrap recovery attempt.
+#' `fallback = FALSE` diagnostic. Fixed-effects fits can use a bootstrap fallback;
+#' random-effects fits use Wald intervals when a profile does not close.
 #'
 #' @param fit A `profile_tls` fit from [fit_tls()], or a `freq_tls` workflow from
 #'   [fit_4pl()].
 #' @return Invisibly, a character vector of the diagnostic codes that fired.
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' codes <- check_tls(fit)
@@ -212,14 +302,34 @@ check_tls <- function(fit) {
       i = "Refit with the current version of {.fn fit_tls}."
     ))
   }
-  ctmax <- fit$estimates$estimate[startsWith(fit$estimates$parameter, "CTmax")]
+  # A coefficient in a contrast-coded CTmax formula is not itself a cell
+  # estimate. Apply the fitted coefficients in design-matrix order so this
+  # check uses the direct CTmax values implied by each fitted row. The names
+  # in the display table can collapse a one-column design to `CTmax`, so the
+  # optimizer parameter names and a dimension check are the reliable mapping.
+  X_CT <- fit$tmb_inputs$data$X_CT
+  beta_CT <- fit$par[names(fit$par) == "beta_CT"]
+  ctmax <- if (!is.null(X_CT) && length(beta_CT) == ncol(X_CT)) {
+    as.numeric(X_CT %*% beta_CT)
+  } else {
+    fit$estimates$estimate[startsWith(fit$estimates$parameter, "CTmax")]
+  }
   phi <- if (fit$family$family_code >= 1L) {
     fit$estimates$estimate[fit$estimates$parameter == "phi"]
   } else {
     NULL
   }
-  check_tls_data(
+  codes <- check_tls_data(
     y = d$y, n = d$n, time = d$time, temp = d$temp, group = d$group,
-    ctmax = ctmax, phi = phi
+    ctmax = ctmax, phi = phi, left_censored = d$left_censored,
+    censor_limit = d$censor_limit, family_code = fit$family$family_code
   )
+  if (!isTRUE(fit$convergence$pdHess)) {
+    cli::cli_warn(c(
+      "The fitted Hessian is not positive definite even though optimizer convergence may be reported.",
+      i = "Standard errors and Wald confidence intervals are unreliable; inspect the profile or refit with a better-supported design."
+    ), .frequency = "regularly", .frequency_id = "freqtls-non-pd-hessian")
+    codes <- c(codes, "non_pd_hessian")
+  }
+  invisible(codes)
 }

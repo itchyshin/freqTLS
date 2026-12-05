@@ -17,16 +17,20 @@
 #'   `t = qt(1 - alpha/2, df)` on `df = n - p`) on the internal (link) scale,
 #'   back-transformed.
 #' * `method = "bootstrap"` returns prior-free parametric-bootstrap percentile
-#'   intervals: survival counts are regenerated at the observed design from the
-#'   fitted 4PL, the model is refitted `nboot` times, and the interval is the
+#'   intervals: responses are regenerated at the observed design from the fitted
+#'   mean and response family, the model is refitted `nboot` times, and the interval is the
 #'   percentile range of the replicate estimates. This is a frequentist
-#'   resampling interval, not a posterior or credible interval. It returns a finite interval
-#'   only when enough stable, non-degenerate refits remain.
+#'   resampling interval, not a posterior or credible interval. A finite interval
+#'   requires at least 20 usable refits; otherwise limits are `NA` with
+#'   `conf.status = "bootstrap_unstable"`.
 #'
-#' When a profile does not close on one side, or the fitted Hessian is not
-#' positive definite (`pdHess = FALSE`), `confint()` falls back to the parametric
-#' bootstrap for the affected parameters (with a message). The fallback can still
-#' return `NA` when too few valid refits remain. Set `fallback = FALSE` to keep
+#' When a fixed-effects profile does not close on one side, or the fitted Hessian
+#' is not positive definite (`pdHess = FALSE`), `confint()` attempts a parametric
+#' bootstrap for the affected parameters (with a message). For random-effects
+#' fits, these conditions route profiled fixed effects to Wald intervals; variance
+#' components also use Wald intervals. The explicit `method = "bootstrap"` option
+#' performs random-effects-aware refits. Either fallback can still return `NA`
+#' when its interval is unavailable. Set `fallback = FALSE` to keep
 #' the strict profile behaviour, which returns `NA` on
 #' the open side (never a fabricated bound) with a warning that the parameter is
 #' weakly identified (see `vignette("profile-likelihood")`). The upper asymptote `up` has its own
@@ -37,8 +41,10 @@
 #' For a fit with a random intercept (`CTmax ~ <fixed> + (1 | group)`),
 #' `method = "profile"` profiles the fixed-effect coordinates by re-running the
 #' Laplace approximation at each grid point, which is slower than a fixed-effects
-#' profile. Variance components keep their log-scale Wald intervals under the
-#' profile method, and a non-closing random-effects profile falls back to Wald.
+#' profile. General continuous shape coefficients are reported with their Wald
+#' intervals because they are not profile coordinates. Variance components keep
+#' their log-scale Wald intervals under the profile method, and a non-closing
+#' random-effects profile falls back to Wald.
 #' `method = "bootstrap"` instead redraws every active random-intercept block and
 #' refits with the Laplace approximation, returning percentile intervals when
 #' enough stable refits remain.
@@ -54,10 +60,13 @@
 #' @param npoints Number of grid points used per profile (default `30`); ignored
 #'   for `method = "wald"` and `method = "bootstrap"`.
 #' @param trace Logical; print inner-optimisation progress (profile/bootstrap).
-#' @param fallback Logical; when `method = "profile"` (the default), fall back to
-#'   the parametric bootstrap for any parameter whose profile does not close, and
-#'   for all parameters when the fit's Hessian is not positive definite
-#'   (`pdHess = FALSE`). Default `TRUE`.
+#' @param fallback Logical; when `method = "profile"` (the default), use the
+#'   parametric bootstrap for fixed-effects fits when the profile does not close
+#'   or `pdHess = FALSE`. Random-effects fits use Wald intervals for fallback.
+#'   Both routes preserve `NA` limits and `conf.status = "invalid_center"` when
+#'   the profile refit fails to reproduce the likelihood at the fitted estimate.
+#'   General shape-regression coefficients are reported on the link scale by
+#'   Wald intervals. Default `TRUE`.
 #' @param nboot Number of bootstrap replicates for `method = "bootstrap"` or the
 #'   fallback (default `1000`).
 #' @param boot_seed Optional integer seed making the bootstrap reproducible
@@ -73,7 +82,8 @@
 #'   `scale`, and `conf.status`.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' confint(fit, "CTmax", method = "profile")
@@ -112,20 +122,45 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
   if (!is.character(parm)) {
     cli::cli_abort("{.arg parm} must be a character vector of target names.")
   }
+  requested_parm <- parm
+  fixed_parm <- parm[vapply(parm, function(p) {
+    !is.null(tls_fixed_asymptote_value(object, p))
+  }, logical(1))]
+  fixed_rows <- if (length(fixed_parm)) {
+    values <- vapply(fixed_parm, function(p) {
+      tls_fixed_asymptote_value(object, p)
+    }, numeric(1))
+    tibble::tibble(
+      parameter = fixed_parm, conf.low = unname(values),
+      conf.high = unname(values), estimate = unname(values),
+      level = level, method = "fixed", scale = "response",
+      conf.status = "fixed"
+    )
+  } else NULL
+  parm <- setdiff(parm, fixed_parm)
+  finish <- function(out) {
+    if (is.null(out)) out <- fixed_rows else if (!is.null(fixed_rows) && nrow(fixed_rows)) {
+      out <- rbind(out, fixed_rows[, names(out)])
+    }
+    if (is.null(out)) return(out)
+    out[match(requested_parm, out$parameter), , drop = FALSE]
+  }
+  if (!length(parm)) return(finish(NULL))
 
   if (identical(method, "wald")) {
-    return(tls_confint_wald(object, parm, level))
+    return(finish(tls_confint_wald(object, parm, level)))
   }
   if (identical(method, "bootstrap")) {
-    return(tls_confint_bootstrap(object, parm, level, nboot = nboot,
-                                 seed = boot_seed, cores = cores))
+    return(finish(tls_confint_bootstrap(object, parm, level, nboot = nboot,
+                                        seed = boot_seed, cores = cores)))
   }
 
   # Random-effects fits profile through a selective router (Laplace-refit profile
   # for the fixed effects; Wald for the variance components and the non-closing
   # fallback).
   if (tls_has_re(object)) {
-    return(tls_confint_profile_re(object, parm, level, npoints, trace, fallback))
+    return(finish(tls_confint_profile_re(object, parm, level, npoints, trace,
+                                         fallback)))
   }
 
   # General (continuous-covariate) shape coefficients have no group level, so the
@@ -141,8 +176,9 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
 
   # Weak-phi fallback. Profiling CTmax / z / log_z under a weakly-identified
   # beta-binomial dispersion under-covers: the profiled-out phi runs to the
-  # binomial limit and the interval goes too narrow, while the Wald interval stays
-  # calibrated (the joint Hessian propagates the flat-phi uncertainty). Route the
+  # binomial limit and the interval goes too narrow. The joint Wald interval
+  # propagates flat-phi uncertainty and had better coverage in tested designs,
+  # but that is not a general coverage guarantee. Route the
   # affected coordinates to Wald when `fallback = TRUE`, mirroring the
   # non-closing -> bootstrap fallback below. This alters no likelihood -- it is
   # purely interval-method routing -- and `fallback = FALSE` keeps the raw profile.
@@ -153,7 +189,7 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
       if (length(weak)) {
         cli::cli_inform(c(
           "!" = "The beta-binomial dispersion {.code phi} is weakly identified (relative SE {round(rel_se, 1)}).",
-          "i" = "The profile for {.val {weak}} can under-cover; returning the calibrated Wald interval{?s} instead. Set {.code fallback = FALSE} for the raw profile."
+          "i" = "The profile for {.val {weak}} can under-cover; returning a Wald interval{?s} as a heuristic fallback, not a general coverage guarantee. Set {.code fallback = FALSE} for the raw profile."
         ))
         general_parm <- union(general_parm, weak)
         prof_parm <- setdiff(prof_parm, weak)
@@ -186,9 +222,12 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
   # parametric-bootstrap fallback; unstable refits remain explicitly unavailable.
   if (isTRUE(fallback)) {
     pdhess_bad <- !isTRUE(object$convergence$pdHess)
+    invalid_center <- out$conf.status == "invalid_center"
     open <- out$conf.status %in% c("open_lower", "open_upper", "open_both") |
-      is.na(out$conf.low) | is.na(out$conf.high)
-    need <- open | pdhess_bad
+      (is.na(out$conf.low) | is.na(out$conf.high)) & !invalid_center
+    # A non-zero profile deviance at the fitted estimate signals a refit/model
+    # inconsistency. A bootstrap interval cannot repair that diagnostic failure.
+    need <- (open | pdhess_bad) & !invalid_center
     if (any(need)) {
       cli::cli_inform(c(
         "!" = "Using a parametric bootstrap for {sum(need)} parameter{?s} where the profile did not close{if (pdhess_bad) ' or the Hessian was not positive definite' else ''}.",
@@ -201,7 +240,7 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
       out <- out[match(parm, out$parameter), , drop = FALSE]
     }
   }
-  out
+  finish(out)
 }
 
 #' Relative standard error of the beta-binomial dispersion (~ SE of log phi)
@@ -233,8 +272,14 @@ tls_phi_rel_se <- function(estimates) {
 #' @keywords internal
 #' @noRd
 tls_confint_profile_re <- function(object, parm, level, npoints, trace, fallback) {
-  wald_targets <- intersect(parm,
-    c("sigma_CTmax", "sigma_logz", "sigma_low", "sigma_logk"))
+  wald_targets <- parm[grepl("^sigma_CTmax", parm) |
+    parm %in% c("sigma_logz", "sigma_low", "sigma_logk")]
+  est <- object$estimates
+  is_general_shape <- function(p) {
+    i <- match(p, est$parameter)
+    !is.na(i) && grepl("^(low|up|k):", p) && is.na(est$group[i])
+  }
+  wald_targets <- union(wald_targets, parm[vapply(parm, is_general_shape, logical(1))])
   prof_targets <- setdiff(parm, wald_targets)
 
   if (length(prof_targets)) {
@@ -270,7 +315,8 @@ tls_confint_profile_re <- function(object, parm, level, npoints, trace, fallback
     pdhess_bad <- !isTRUE(object$convergence$pdHess)
     open <- out$conf.status %in% c("open_lower", "open_upper", "open_both") |
       is.na(out$conf.low) | is.na(out$conf.high)
-    need <- (open | pdhess_bad) & out$parameter %in% prof_targets
+    invalid_center <- out$conf.status %in% "invalid_center"
+    need <- (open | pdhess_bad) & !invalid_center & out$parameter %in% prof_targets
     if (any(need)) {
       cli::cli_inform(c(
         "!" = "Using Wald/delta intervals for {sum(need)} random-effects parameter{?s} where the profile did not close{if (pdhess_bad) ' or the Hessian was not positive definite' else ''}."
@@ -299,6 +345,29 @@ tls_confint_wald <- function(fit, parm, level) {
     if (is.na(s)) "identity" else s
   }
   rows <- lapply(parm, function(p) {
+    if (grepl("^sigma_CTmax", p)) {
+      bk <- Filter(function(b) identical(b$sigma_label, p), tls_re_blocks(fit))
+      fixed <- tryCatch(summary(fit$sdreport, select = "fixed"),
+                        error = function(e) NULL)
+      sd_rows <- if (is.null(fixed)) integer(0) else grep("^log_sd_CT", rownames(fixed))
+      if (length(bk) == 1L && length(sd_rows) >= bk[[1L]]$sd_idx) {
+        ls <- fixed[sd_rows[bk[[1L]]$sd_idx], ]
+        estimate <- est$estimate[match(p, est$parameter)]
+        q <- stats::qt(1 - (1 - level) / 2, df = tls_ci_df(fit))
+        center <- unname(ls["Estimate"])
+        se <- unname(ls["Std. Error"])
+        usable <- isTRUE(fit$convergence$pdHess) &&
+          is.finite(center) && is.finite(se) && se >= 0
+        return(tibble::tibble(
+          parameter = p,
+          conf.low = if (usable) exp(center - q * se) else NA_real_,
+          conf.high = if (usable) exp(center + q * se) else NA_real_,
+          estimate = estimate, level = level, method = "wald", scale = "log",
+          conf.status = if (usable) "ok" else if (!isTRUE(fit$convergence$pdHess))
+            "non_pd_hessian" else "unavailable"
+        ))
+      }
+    }
     # Allow log_z(:grp) as a Wald target by transforming the z row's endpoints.
     if (p == "log_z" || grepl("^log_z", p)) {
       zname <- sub("^log_", "", p)
@@ -344,5 +413,14 @@ tls_confint_wald <- function(fit, parm, level) {
       scale = scale_for(p), conf.status = "ok"
     )
   })
-  do.call(rbind, rows)
+  out <- do.call(rbind, rows)
+  if (!isTRUE(fit$convergence$pdHess)) {
+    out$conf.low <- NA_real_
+    out$conf.high <- NA_real_
+    out$conf.status <- "non_pd_hessian"
+  } else {
+    unavailable <- !is.finite(out$conf.low) | !is.finite(out$conf.high)
+    out$conf.status[unavailable] <- "unavailable"
+  }
+  out
 }

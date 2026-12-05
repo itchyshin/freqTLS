@@ -21,11 +21,20 @@ fit_4pl(
   start = NULL,
   control = list(),
   trace = FALSE,
-  quiet = FALSE
+  quiet = FALSE,
+  ...,
+  fixed_low = NULL,
+  fixed_up = NULL,
+  fix_asymptotes = NULL,
+  lower = NULL,
+  upper = NULL
 )
 }
 \arguments{
-\item{data}{Output of \code{\link[=standardize_data]{standardize_data()}}.}
+\item{data}{Output of \code{\link[=standardize_data]{standardize_data()}}. The current function records
+input units there; for data created by an older release with a non-minute
+standardized-unit marker, \code{fit_4pl()} converts durations to minutes and
+reports the conversion.}
 
 \item{ctmax, z, up, low, k, by}{Direct-mode formula interface; see
 \code{\link[=make_4pl_formula]{make_4pl_formula()}}. \code{by} gives fixed cell means for both \code{ctmax} and \code{z}.
@@ -45,9 +54,10 @@ in minutes. When \code{NULL} (the default), it is \code{60} minutes (one hour).
 \code{\link[=standardize_data]{standardize_data()}} converts the input duration to minutes; supply a
 numeric value such as \code{240} for a non-hour reference.}
 
-\item{bounds}{Asymptote range. Only \code{c(0, 1)} is currently accepted. Supply
-survival as a probability in \verb{[0, 1]} and let the model estimate \code{low} and
-\code{up} within that range; non-default bounds stop with an error.}
+\item{bounds}{Finite ordered range for estimated asymptotes, contained in
+\verb{[0, 1]}. Defaults to \code{c(0, 1)}. The bayesTLS aliases \code{lower} and \code{upper}
+can set either endpoint separately; they cannot be combined with a custom
+\code{bounds} value.}
 
 \item{family}{\code{"beta_binomial"} (default for counts), \code{"binomial"}, or
 \code{"beta"}. \code{NULL} picks beta for a proportion response, else beta-binomial.}
@@ -55,7 +65,44 @@ survival as a probability in \verb{[0, 1]} and let the model estimate \code{low}
 \item{method}{Default interval method for downstream extraction
 (\code{"profile"}, \code{"wald"}, or \code{"bootstrap"}); stored in the object.}
 
-\item{start, control, trace, quiet}{Passed to the engine \code{\link[=fit_tls]{fit_tls()}}.}
+\item{start}{Initial values passed to the engine \code{\link[=fit_tls]{fit_tls()}}.}
+
+\item{control}{A list containing optional \code{optimizer} controls for
+\code{\link[stats:nlminb]{stats::nlminb()}} and an optional logical \code{trace} flag. Optimizer settings
+must be finite numeric values in their valid ranges; \code{scale} may be a
+positive numeric vector passed to \code{nlminb()}, while \code{scale.init} is a
+scalar. \code{abs.tol = 0} disables the absolute convergence check. Integer
+controls must fit R's integer range. Bayesian HMC controls such as
+\code{adapt_delta} and
+\code{max_treedepth} are rejected because freqTLS does not run a sampler.}
+
+\item{trace}{Logical scalar; print optimiser progress. \code{NA} and non-logical
+values are rejected.}
+
+\item{quiet}{Logical; suppress diagnostic messages and warnings from the
+underlying fit when \code{TRUE}.}
+
+\item{...}{Recognized bayesTLS-only fitting arguments are rejected with
+guidance because freqTLS does not run Bayesian sampling. Use formulas for
+random-intercept structure and \code{start}, \code{control}, and \code{quiet} for the
+maximum-likelihood optimizer.}
+
+\item{fixed_low}{Optional exact value for the constant lower asymptote. It
+must lie in \code{bounds} and remain below the estimated upper band. This and
+the other asymptote controls are trailing named arguments, preserving the
+existing positional interface.}
+
+\item{fixed_up}{Optional exact value for the constant upper asymptote. It
+must lie in \code{bounds} and remain above the estimated lower band. Fix both to
+fit a two-parameter logistic curve.}
+
+\item{fix_asymptotes}{Bayesian-style asymptote pinning. \code{TRUE} fixes both
+to the padded edges of the disjoint bands; \code{"low"} or \code{"up"} fixes one,
+and a named numeric vector fixes selected values within their bands.}
+
+\item{lower, upper}{Optional bayesTLS-compatible aliases for the lower and
+upper endpoints of \code{bounds}; omitted endpoints retain 0 and 1. These
+aliases cannot be combined with a non-default \code{bounds} value.}
 }
 \value{
 A \code{freq_tls} object: a list with \verb{$fit} (the engine fit), \verb{$data},
@@ -85,19 +132,24 @@ make both packages agree.
 
 Run \code{\link[=check_tls]{check_tls()}} before interpreting the fit. It gives a concrete recovery
 action for each data-adequacy warning; \code{vignette("profile-likelihood")}
-explains open profiles and the bootstrap fallback.
+explains open profiles and the fit-specific bootstrap / Wald fallback.
 }
 
 \examples{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(
   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE
 )
 coef(fit)
+fit_2pl <- fit_4pl(
+  dat, family = "binomial", t_ref = 60, fixed_low = 0, fixed_up = 1,
+  quiet = TRUE
+)
 }
 \seealso{
 \code{\link[=standardize_data]{standardize_data()}}, \code{\link[=make_4pl_formula]{make_4pl_formula()}}, \code{\link[=fit_tls]{fit_tls()}}, \code{\link[=check_tls]{check_tls()}}

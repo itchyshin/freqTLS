@@ -5,7 +5,7 @@
 std_sim <- function(seed = 1, ...) {
   standardize_data(simulate_tls(family = "binomial", seed = seed, ...),
                    temp = "temp", duration = "duration",
-                   n_total = "total", n_surv = "survived")
+                   n_total = "total", n_surv = "survived", duration_unit = "minutes")
 }
 
 test_that("tls_ci_df is n_obs - n_par, and small designs give few df", {

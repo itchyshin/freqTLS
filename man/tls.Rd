@@ -10,14 +10,17 @@
 tls(
   object,
   by = NULL,
-  params = c("all", "z", "ctmax"),
+  params = "all",
   target_surv = "relative",
   lethal = FALSE,
   method = NULL,
   level = 0.95,
   nboot = 1000L,
   TC_rate_range = c(0.1, 1),
-  seed = NULL
+  seed = NULL,
+  mode = NULL,
+  p = NULL,
+  ...
 )
 
 tls_z(object, ...)
@@ -30,49 +33,82 @@ tls_tcrit(object, ...)
 \item{object}{A \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}} (or a bare \code{profile_tls} fit
 from \code{\link[=fit_tls]{fit_tls()}}).}
 
-\item{by}{Optional name for the grouping column in \verb{$summary}; defaults to the
-fit's moderator (e.g. the \code{ctmax}/\code{z}/\code{by} factor).}
+\item{by}{Optional name or names of the grouping columns in \verb{$summary}; defaults
+to the fit's moderator (e.g. the \code{ctmax}/\code{z}/\code{by} factor).}
 
-\item{params}{\code{"all"} (z and CTmax, the default), \code{"z"}, or \code{"ctmax"}.
-This selects only the returned headline quantities; use
+\item{params}{\code{"all"} (z and CTmax, the default, plus T_crit when
+\code{lethal = TRUE}), or any combination of \code{"z"}, \code{"ctmax"}, and \code{"tcrit"}.
+An explicit quantity vector determines exactly which quantities are
+returned. Selecting \code{"tcrit"} requests the bootstrap-derived T_crit
+quantity, but requires \code{lethal = TRUE} because T_crit assumes a lethal
+endpoint. This selects the returned headline quantities; use
 \code{\link[=tdt_parameter_table]{tdt_parameter_table()}} or \code{\link[=get_shape]{get_shape()}} for \code{low}, \code{up}, and \code{k}.}
 
 \item{target_surv}{Survival threshold for CTmax: \code{"relative"} (the curve
 midpoint, the default), \code{"absolute"} (50\% survival), or a number in \verb{(0, 1)}
 for an LTx. An absolute target must lie strictly between the fitted
-asymptotes for every reported group. Non-relative thresholds and \code{lethal}
-are derived per bootstrap replicate via \code{\link[=extract_tdt]{extract_tdt()}}.}
+asymptotes for every reported group. Absolute targets and a requested
+\code{T_crit} are derived per bootstrap replicate via \code{\link[=extract_tdt]{extract_tdt()}}.}
 
-\item{lethal}{If \code{TRUE}, also report \code{T_crit} (the damage-rate-floor critical
-temperature); uses the bootstrap path.}
+\item{lethal}{A single non-missing logical value. If \code{TRUE}, declare a
+lethal endpoint so \code{T_crit} can be
+requested; \code{params = "all"} then includes \code{T_crit}. When \code{params} is an
+explicit quantity vector, only those quantities are returned. \code{T_crit}
+uses the bootstrap path. Setting \code{lethal = TRUE} alone does not request
+draws; select \code{T_crit}, request an absolute target, or set
+\code{method = "bootstrap"}.}
 
-\item{method}{Interval method for the relative path: \code{"profile"} (default,
-from the fit's stored default), \code{"wald"}, or \code{"bootstrap"}. Absolute /
-\code{lethal} always use bootstrap.}
+\item{method}{Interval method for relative requests: \code{"profile"} (default,
+from the fit's stored default), \code{"wald"}, or \code{"bootstrap"}. Absolute
+targets and requested \code{T_crit} use bootstrap; a relative request for other
+quantities follows \code{method}.}
 
 \item{level}{Confidence level (default 0.95).}
 
-\item{nboot, TC_rate_range, seed}{Passed to \code{\link[=extract_tdt]{extract_tdt()}} for the bootstrap
-path (absolute / LTx / \code{lethal}).}
+\item{nboot, seed}{Number of bootstrap replicates and optional random seed.
+Used for draw-level extraction and bootstrap interval calculations.
+Percentile limits are reported only with at least 20 usable refits. The
+explicit bootstrap extraction path returns its converged draws and
+requested/converged/failed counts; automatic fallback from a relative
+profile request returns interval limits, method, and status only.}
 
-\item{...}{Passed from \code{\link[=tls_z]{tls_z()}} / \code{\link[=tls_ctmax]{tls_ctmax()}} / \code{\link[=tls_tcrit]{tls_tcrit()}} to \code{\link[=tls]{tls()}}.}
+\item{TC_rate_range}{Passed to \code{\link[=extract_tdt]{extract_tdt()}} for \code{T_crit}.}
+
+\item{mode, p}{Legacy bayesTLS aliases. mode = "relative" maps to the relative
+target and cannot be combined with p; mode = "absolute" maps to p or 0.5.
+If mode is omitted, p alone supplies the absolute target. Do not combine
+these aliases with target_surv.}
+
+\item{...}{Recognized Bayesian-only arguments are rejected with guidance
+when freqTLS cannot honor them. Unknown names also raise an explicit error.}
 }
 \value{
-A \code{tls} object: a list with \verb{$summary} (a tibble of
-\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}.
+A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}. The threshold in \verb{$meta$mode} applies to CTmax and
+\code{T_crit}. \verb{$meta$z_definition} describes \code{z} as relative-midpoint thermal
+sensitivity. The explicit bootstrap extraction path also returns \verb{$draws}.
+When \code{\link[=confint.profile_tls]{confint.profile_tls()}} supplies intervals, \verb{$meta$methods} and
+\verb{$meta$conf.status} record each parameter's method and status. Printed
+summaries show those details when methods are mixed or a status is not
+successful. Bootstrap summaries also report requested, converged, and
+failed refits and identify quantities whose percentile limits were withheld.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::tls()}. Reads a \code{\link[=fit_4pl]{fit_4pl()}} (\code{freq_tls})
 fit and returns the headline thermal-load-sensitivity quantities — thermal
 sensitivity \code{z} and \code{CTmax} — as point estimates with confidence intervals,
-one row per group when the fit is grouped. Uncertainty uses the engine's
-profile-likelihood intervals by default (or Wald / bootstrap via \code{method}).
+one row per group when the fit is grouped. \code{CTmax} is the critical thermal
+maximum at reference time \code{tref}; \code{z} is thermal sensitivity in degrees per
+decade of duration. The default target is \code{relative}, the curve midpoint;
+\code{absolute} requests a specified survival proportion. Relative requests use
+profile-likelihood intervals by default (or Wald / bootstrap via \code{method}),
+while absolute requests use bootstrap refits.
 }
 \examples{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(
   dat, family = "binomial", t_ref = 60, method = "wald", quiet = TRUE

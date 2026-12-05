@@ -65,14 +65,14 @@ test_that("a temperature with fewer than 3 durations fires `durations_per_temp`"
 test_that("all-survived data fires `no_mortality` and flags the missing lower asymptote", {
   g <- good_design()
   r <- run_diag(g$n, g$n, g$time, g$temp)
-  expect_setequal(r$codes, c("no_mortality", "low_not_approached"))
+  expect_setequal(r$codes, c("no_mortality", "threshold", "low_not_approached"))
   expect_true(any(grepl("No mortality anywhere", r$msgs)))
 })
 
 test_that("all-died data fires `all_mortality` and flags the missing upper asymptote", {
   g <- good_design()
   r <- run_diag(rep(0, 9), g$n, g$time, g$temp)
-  expect_setequal(r$codes, c("all_mortality", "up_not_approached"))
+  expect_setequal(r$codes, c("all_mortality", "threshold", "up_not_approached"))
   expect_true(any(grepl("All mortality anywhere", r$msgs)))
 })
 
@@ -82,14 +82,14 @@ test_that("`threshold` fires when partial survival stays on one side of 0.5", {
   y_hi <- c(47, 46, 45, 44, 43, 42, 41, 40, 39)
   r_hi <- run_diag(y_hi, g$n, g$time, g$temp)
   expect_true("threshold" %in% r_hi$codes)
-  expect_true(any(grepl("all above 0.5", r_hi$msgs)))
+  expect_true(any(grepl("absolute 50% survival threshold is never crossed", r_hi$msgs)))
   expect_true("low_not_approached" %in% r_hi$codes)
 
   # Survival between 0.04 and 0.4 everywhere: never above 0.5.
   y_lo <- c(20, 18, 16, 12, 10, 8, 6, 4, 2)
   r_lo <- run_diag(y_lo, g$n, g$time, g$temp)
   expect_true("threshold" %in% r_lo$codes)
-  expect_true(any(grepl("all below 0.5", r_lo$msgs)))
+  expect_true(any(grepl("absolute 50% survival threshold is never crossed", r_lo$msgs)))
   expect_true("up_not_approached" %in% r_lo$codes)
 })
 
@@ -126,10 +126,10 @@ test_that("CTmax extrapolation (item 7) fires only outside the assayed range", {
 
 test_that("phi at the binomial limit (item 8) fires only for phi > 1e4", {
   g <- good_design()
-  expect_silent(check_tls_data(g$y, g$n, g$time, g$temp, phi = 50))
-  expect_silent(check_tls_data(g$y, g$n, g$time, g$temp, phi = 1e4))
-  expect_silent(check_tls_data(g$y, g$n, g$time, g$temp, phi = Inf))
-  r <- run_diag(g$y, g$n, g$time, g$temp, phi = 5e4)
+  expect_silent(check_tls_data(g$y, g$n, g$time, g$temp, phi = 50, family_code = 1L))
+  expect_silent(check_tls_data(g$y, g$n, g$time, g$temp, phi = 1e4, family_code = 1L))
+  expect_silent(check_tls_data(g$y, g$n, g$time, g$temp, phi = Inf, family_code = 1L))
+  r <- run_diag(g$y, g$n, g$time, g$temp, phi = 5e4, family_code = 1L)
   expect_identical(r$codes, "phi_binomial_limit")
   expect_match(r$msgs, "phi (50000)", fixed = TRUE)
 })

@@ -20,30 +20,46 @@ extract_tdt(
 
 \item{target_surv}{\code{"relative"} (curve midpoint, default), \code{"absolute"}
 (50\% survival), or a numeric survival level in \verb{(0, 1)} for an LTx CTmax.
-An absolute target must lie strictly between the fitted asymptotes for every
-reported group; otherwise no finite crossing exists.}
+An absolute target must lie strictly between the fitted \code{low} and \code{up}
+asymptotes. Temperature-varying shapes also require one crossing inside the
+observed temperature range for each fitted group. Constant or cell-mean
+shapes use the closed form; temperature-varying shapes use a bounded inverse. This target changes
+\code{CTmax} (and \code{T_crit} when requested); returned \code{z} remains the model's
+thermal-sensitivity coordinate at the relative curve midpoint.}
 
 \item{lethal}{If \code{TRUE}, also derive \code{T_crit} (the damage-rate-floor critical
-temperature, \code{CTmax + z * log10(rate / 100)}, \code{rate} log-uniform over
-\code{TC_rate_range}), anchored at the fit's reference time.}
+temperature, using a one-hour anchor for constant shapes and a bounded
+inverse at the equivalent duration for temperature-varying shapes. \code{rate}
+is log-uniform over \code{TC_rate_range}.}
 
-\item{TC_rate_range}{Damage-rate floor range (percent of lethal dose per hour)
-for \code{T_crit}. Default \code{c(0.1, 1)}.}
+\item{TC_rate_range}{Two finite positive damage-rate floor endpoints (percent
+of lethal dose per hour) for \code{T_crit}, in non-decreasing order. Equal
+endpoints specify a fixed rate. Used only when \code{lethal = TRUE}; default
+\code{c(0.1, 1)}.}
 
-\item{nboot}{Number of bootstrap replicates (default 1000; smaller is faster).}
+\item{nboot}{Number of bootstrap replicates (default 1000; smaller is faster).
+Percentile limits require at least 20 usable refits per quantity and group.
+With fewer usable refits, limits are \code{NA}; converged draws and the
+requested/converged/failed counts remain available. The examples request
+50 refits to allow some failures while still demonstrating finite limits.}
 
-\item{level}{Confidence level (default 0.95).}
+\item{level}{Confidence level, one number strictly between zero and one
+(default 0.95).}
 
 \item{seed}{Optional RNG seed for reproducible replicates / rate draws.}
 
-\item{by}{Optional name for the grouping column; defaults to the fit moderator.}
+\item{by}{Optional name or names of source-data grouping columns; defaults to
+the fit moderator. Crossed cell-means fits can report multiple columns.}
 }
 \value{
 A list with \verb{$z}, \verb{$CTmax}, (\verb{$T_crit} when \code{lethal}), and \verb{$meta}.
 Each quantity is \verb{list(draws = <tibble>, summary = <tibble>)}. Column names
 follow bayesTLS: \code{z_median/z_lower/z_upper} for z; \code{temp_median/temp_lower/ temp_upper} for CTmax and T_crit; per-draw value columns are \code{z} / \code{temp}.
 \verb{$meta$tref} records the reference time; \verb{$meta$duration_unit} is retained
-when the input is a \code{\link[=fit_4pl]{fit_4pl()}} workflow.
+when the input is a \code{\link[=fit_4pl]{fit_4pl()}} workflow. \verb{$meta$z_definition} clarifies
+that \code{z} remains the relative-midpoint model coordinate even when an
+absolute target was used. \verb{$meta$interval_counts} records usable refits and
+the status of each percentile interval.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::extract_tdt()}. Runs a parametric bootstrap
@@ -54,16 +70,27 @@ derived estimate from one parametric-bootstrap refit: it is a resampled
 frequentist estimate, not a posterior draw. \verb{*_median} is the
 maximum-likelihood point estimate and \verb{*_lower} / \verb{*_upper} are bootstrap
 percentiles.
+Absolute-target bootstrap values are calculated or inverted for each refit.
+A draw whose target lies outside its refit's asymptotes, or has no unique
+crossing for a temperature-varying shape, is retained as \code{NA} with
+\code{.valid = FALSE}; counts by quantity and fitted group are returned in
+\code{meta$inversion_counts}. Absolute-target percentile limits are conditional on
+converged refits whose asymptotes bracket the target. For temperature-varying
+shapes, a usable draw must also have one detected crossing over the pooled
+fitted temperature range. Limits are withheld when fewer than 20 usable
+refits remain for a target and group. If no refit converges, extraction
+errors because there are no draws to return.
 }
 \examples{
 \donttest{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
-tdt <- extract_tdt(fit, nboot = 10, seed = 1)
+tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 tdt$CTmax$summary
 }
 }

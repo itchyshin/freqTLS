@@ -1,9 +1,10 @@
 #' freqTLS: Frequentist Inference for Thermal Load Sensitivity Models
 #'
 #' `freqTLS` is a maximum-likelihood / profile-likelihood complement to the
-#' Bayesian `bayesTLS` package. It fits single-stage four-parameter logistic
-#' (4PL) thermal-load-sensitivity (thermal death-time) models via Template Model
-#' Builder (`TMB`), parameterised directly in `CTmax` and `z`
+#' Bayesian `bayesTLS` package. Its default is the single-stage log-logistic
+#' (4PL) thermal-load-sensitivity model; optional log-normal and midpoint-
+#' centred Weibull mean curves are also available through `fit_tls()`. TMB
+#' fits each model parameterised directly in `CTmax` and `z`
 #' (thermal sensitivity), so that both quantities can be profiled. It
 #' returns prior-free Wald, profile-likelihood, or parametric-bootstrap
 #' confidence intervals for binomial and beta-binomial survival counts and the
@@ -25,15 +26,18 @@
 #'
 #' @section Credit and origins:
 #' The thermal-load-sensitivity modelling framework and the direct mapping from
-#' the 4PL midpoint slope to `z` and `CTmax` are from Noble, Arnold, Nakagawa
-#' and Pottier (the `bayesTLS` package). `freqTLS` contributes the TMB maximum-likelihood
-#' likelihood, the direct `CTmax`/`log_z` reparameterisation, and the
-#' profile-likelihood machinery. Engineering patterns are adapted from `drmTMB`
+#' the log-logistic midpoint slope to `z` and `CTmax` are from Noble, Arnold,
+#' Nakagawa and Pottier (`bayesTLS`). `freqTLS` contributes the TMB
+#' likelihood, the direct `CTmax`/`log_z` reparameterisation,
+#' alternative midpoint-centred mean curves, and the profile-likelihood
+#' machinery. Exact curve equivalence to `bayesTLS` applies to the log-logistic
+#' configuration. Engineering patterns are adapted from `drmTMB`
 #' (GPL-3) with attribution in the relevant source files.
 #'
 #' @keywords internal
 #' @importFrom cli cli_abort cli_inform cli_warn
 #' @importFrom rlang enquo eval_tidy quo_is_null .data
+#' @importFrom stats contrasts<-
 #' @importFrom stats AIC coef confint logLik median model.matrix nlminb nobs optim plogis pnorm profile qchisq qlogis qnorm rbeta rbinom relevel setNames terms uniroot vcov
 #' @importFrom tibble tibble
 #' @importFrom TMB MakeADFun sdreport

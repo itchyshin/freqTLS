@@ -12,18 +12,18 @@ ex_fit <- function() {
 test_that("extract_tdt validates the object and target_surv", {
   fit <- ex_fit()
   expect_error(extract_tdt(list()), "freq_tls.*profile_tls")
-  expect_error(extract_tdt(fit, target_surv = "bogus", nboot = 5),
+  expect_error(extract_tdt(fit, target_surv = "bogus", nboot = 20, seed = 1),
                "should be one of")
-  expect_error(extract_tdt(fit, target_surv = 1.5, nboot = 5),
+  expect_error(extract_tdt(fit, target_surv = 1.5, nboot = 20, seed = 1),
                "must be .*relative.*absolute")
-  expect_error(extract_tdt(fit, target_surv = c(0.2, 0.3), nboot = 5),
+  expect_error(extract_tdt(fit, target_surv = c(0.2, 0.3), nboot = 20, seed = 1),
                "must be .*relative.*absolute")
-  expect_error(extract_tdt(fit, target_surv = NA_real_, nboot = 5),
+  expect_error(extract_tdt(fit, target_surv = NA_real_, nboot = 20, seed = 1),
                "must be .*relative.*absolute")
-  expect_error(extract_tdt(fit, target_surv = 0.9999, nboot = 5),
+  expect_error(extract_tdt(fit, target_surv = 0.9999, nboot = 20, seed = 1),
                "not attainable in the fitted curve")
-  expect_error(extract_tdt(fit, target_surv = 0.0001, nboot = 5),
-               "strictly between the fitted asymptotes")
+  expect_error(extract_tdt(fit, target_surv = 0.0001, nboot = 20, seed = 1),
+               "not attainable in the fitted curve")
 })
 
 test_that("extract_tdt returns bootstrap draws and ordered summaries with a print method", {
@@ -53,7 +53,7 @@ test_that("extract_tdt returns bootstrap draws and ordered summaries with a prin
   expect_equal(nrow(get_z_draws(et)), et$meta$nboot)
 
   out <- utils::capture.output(res <- print(et))
-  expect_match(out[1], "<freq_tdt> relative threshold; .* bootstrap replicates;.*T_crit included")
+  expect_match(out[1], "<freq_tdt> relative threshold; .* bootstrap refits converged;.*T_crit included")
   expect_match(out[2], "\\$z, \\$CTmax, \\$T_crit")
   expect_identical(res, et)
 
@@ -71,14 +71,14 @@ test_that("a numeric target_surv is an absolute threshold", {
   # The absolute 50% CTmax matches derive_ctmax() at the fitted parameters.
   expect_equal(get_ctmax_summary(et)$temp_median,
                derive_ctmax(fit, surv = 0.5, duration = 1), tolerance = 0.2)
-  abs_chr <- extract_tdt(fit, target_surv = "absolute", nboot = 10, seed = 1)
+  abs_chr <- extract_tdt(fit, target_surv = "absolute", nboot = 20, seed = 1)
   expect_equal(abs_chr$meta$p, 0.5)
 })
 
 test_that("extract_tdt accepts a freq_tls workflow", {
   raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
   dat <- standardize_data(raw, temp = "temp", duration = "duration",
-                          n_total = "total", n_surv = "survived")
+                          n_total = "total", n_surv = "survived", duration_unit = "minutes")
   wf <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
   expect_s3_class(wf, "freq_tls")
   et <- extract_tdt(wf, nboot = 20, seed = 2)
@@ -96,13 +96,13 @@ test_that("accessors reject objects that are not extract_tdt() results", {
   expect_error(get_ctmax_summary(list(z = 1)), "must be an .*extract_tdt")
   expect_error(get_ctmax_draws(NULL), "must be an .*extract_tdt")
   fit <- ex_fit()
-  et <- extract_tdt(fit, nboot = 10, seed = 1)
+  et <- extract_tdt(fit, nboot = 20, seed = 1)
   expect_error(get_tcrit_summary(et), "no T_crit.*lethal = TRUE")
   expect_error(get_tcrit_draws(et), "no T_crit.*lethal = TRUE")
   expect_error(get_tcrit_summary(list()), "must be an .*extract_tdt")
 })
 
-test_that("extract_tdt refuses an absolute threshold for shape-varying fits", {
+test_that("extract_tdt extracts an absolute threshold for group-varying shapes", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3), low = 0.02, up = 0.98,
                     k = c(3, 9), seed = 4)
@@ -110,8 +110,12 @@ test_that("extract_tdt refuses an absolute threshold for shape-varying fits", {
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ group, log_z ~ group, low ~ group, up ~ group, log_k ~ group),
     data = d, family = "binomial", tref = 1))
-  expect_error(extract_tdt(fit, target_surv = "absolute", nboot = 5),
-               "varying fixed-effect shape design")
+  et <- extract_tdt(fit, target_surv = "absolute", nboot = 20, seed = 1)
+  expect_setequal(et$CTmax$summary$group, c("A", "B"))
+  for (group in c("A", "B")) {
+    ct <- et$CTmax$summary$temp_median[et$CTmax$summary$group == group]
+    expect_equal(ct, derive_ctmax(fit, surv = 0.5, duration = 1, group = group))
+  }
 })
 
 test_that("tidy_parameters validates its inputs", {

@@ -19,8 +19,9 @@ predict_survival_curves(
 
 \item{temps}{Temperatures to predict at (default: the observed assay temps).}
 
-\item{durations}{Exposure durations (default: 100 points log-spaced over the
-observed range, in the data's duration unit).}
+\item{durations}{Exposure durations in minutes (default: 100 points
+log-spaced over the observed range). \code{fit_4pl()} standardizes duration to
+minutes, including data supplied in hours.}
 
 \item{nboot}{Number of bootstrap replicates for the bands (default 500).
 Bootstrap bands currently require shared fixed-effect shape formulas
@@ -40,7 +41,7 @@ and \verb{$meta}.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::predict_survival_curves()}. Evaluates the
-fitted 4PL survival probability over a temperature-by-duration grid and adds
+fitted thermal-survival probability over a temperature-by-duration grid and adds
 parametric-bootstrap confidence bands. For random-effects fits the curves are
 population-level: random intercepts are integrated during bootstrap refits,
 but no fitted group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}) is
@@ -48,14 +49,15 @@ added to the reported curve.
 }
 \examples{
 \donttest{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(30, 60, 120, 240, 480), tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 curves <- predict_survival_curves(
-  fit, temps = c(34, 36), durations = c(1, 4), nboot = 10, seed = 1
+  fit, temps = c(34, 36), durations = c(60, 240), nboot = 10, seed = 1
 )
 curves$summary
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/simulate.R
 \name{simulate_tls}
 \alias{simulate_tls}
-\title{Simulate survival-count data from the 4PL thermal-load-sensitivity model}
+\title{Simulate survival-count data from a thermal-load-sensitivity model}
 \usage{
 simulate_tls(
   temps = seq(30, 42, by = 2),
@@ -24,7 +24,8 @@ simulate_tls(
   n_re_groups = NULL,
   re_group_name = "colony",
   tref = 1,
-  seed = NULL
+  seed = NULL,
+  curve = "loglogistic"
 )
 }
 \arguments{
@@ -41,7 +42,8 @@ cell (per group).}
 scalar (shared) or, for a grouped simulation, one value per group.}
 
 \item{k}{Steepness of the logistic on the \code{log10(duration)} scale (\code{k > 0}). A
-scalar (shared) or, for a grouped simulation, one value per group.}
+scalar (shared) or, for a grouped simulation, one value per group. Its
+scale is curve-specific when \code{curve} is not \code{"loglogistic"}.}
 
 \item{CTmax}{Critical thermal maximum at \code{tref}. A scalar (ungrouped) or, for
 a grouped simulation, a vector with one value per group.}
@@ -94,10 +96,14 @@ deviations alongside \code{re_sd} / \code{re_sd_z}; realised deviations are in
 random-effect mode (default \code{"colony"}).}
 
 \item{tref}{Reference time at which \code{CTmax} is defined, in minutes (default
-\code{1}, one minute). Supply \code{tref = 60} to simulate the package's one-hour
-fitting default.}
+\code{1}, one minute). To match the package's one-hour fitting default, supply
+\code{tref = 60} together with minute-valued durations such as
+\code{times = c(30, 60, 120, 240, 480)}.}
 
 \item{seed}{Optional integer seed for reproducibility.}
+
+\item{curve}{Mean-survival curve: \code{"loglogistic"} (default), \code{"lognormal"},
+\code{"weibull1"}, or \code{"weibull2"}.}
 }
 \value{
 A base \code{data.frame} with columns \code{temp}, \code{duration}, the true
@@ -110,7 +116,7 @@ data-generating parameters are attached as \code{attr(, "truth")}.
 \code{simulate_tls()} draws survival counts from the locked data-generating
 process used throughout the freqTLS test suite and benchmarks. It builds a
 factorial grid of temperatures by durations by replicates, computes the true
-survival probability under the direct-\code{CTmax}/\code{z} 4PL (the same forward map as
+survival probability under the selected direct-\code{CTmax}/\code{z} mean curve (the same forward map as
 the TMB engine in \code{src/profile_tls.cpp}), and draws binomial or beta-binomial
 counts. The simulating truth is attached as \code{attr(, "truth")}.
 }

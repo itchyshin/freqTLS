@@ -11,7 +11,11 @@ predict_heat_injury(
   target_surv = NULL,
   t_c = NULL,
   repair = NULL,
-  irreversible = TRUE
+  irreversible = TRUE,
+  T_c = NULL,
+  trace_unit = NULL,
+  irreversible_mortality = NULL,
+  repair_pars = NULL
 )
 }
 \arguments{
@@ -36,10 +40,23 @@ an invalid refit's threshold.}
 damage rate is zero. \code{NULL} (default) applies no cutoff.}
 
 \item{repair}{Optional named list of Sharpe-Schoolfield repair parameters (see
-Details); \code{NULL} (default) means no repair.}
+Details); \code{NULL} (default) or \code{FALSE} means no repair. \code{TRUE} requires
+\code{repair_pars}.}
 
 \item{irreversible}{Logical; if \code{TRUE} (default) survival is monotone
 non-increasing (mortality does not reverse even if dose is repaired).}
+
+\item{T_c, trace_unit, irreversible_mortality, repair_pars}{Compatibility
+aliases for \code{t_c}, trace time units, \code{irreversible}, and \code{repair}. \code{T_c}
+and \code{t_c} cannot both be supplied. \code{trace_unit} accepts the same unit
+labels as \code{\link[=standardize_data]{standardize_data()}} and converts trace times to minutes when
+supplied. \code{NULL} (default) means the trace time is already in minutes. In
+\verb{repair = TRUE, repair_pars = ...}, the Bayesian \code{r_ref} is converted from
+doses per hour to doses per minute.
+\code{irreversible_mortality} sets the same behavior as \code{irreversible}.
+\code{target_surv = "relative"} selects the default relative midpoint and
+\code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
+freqTLS parameter names or the uppercase names used by bayesTLS.}
 }
 \value{
 A data frame with columns \code{time}, \code{temp}, \code{dose} (cumulative, as a
@@ -51,7 +68,7 @@ fraction of the lethal dose), \code{injury} (\code{dose * 100}, percent), and
 analogue of \code{bayesTLS::predict_heat_injury()}: given a fitted thermal-load-
 sensitivity curve and a temperature time-series (a "trace"), it accumulates
 thermal damage as a fraction of the lethal dose and reads survival back off the
-fitted 4PL. It does \strong{not} fit an injury or repair model -- fitting injury /
+fitted survival curve. It does \strong{not} fit an injury or repair model -- fitting injury /
 repair dynamics remains a \code{bayesTLS} concern (the complementary boundary);
 \code{predict_heat_injury()} only predicts injury from the already-fitted survival
 curve. For a random-effects fit it uses the population curve and does not add
@@ -64,27 +81,31 @@ One \strong{lethal dose} is the thermal load that drives survival to a target se
 \code{target_surv}. With the default \code{target_surv = NULL} the target is the
 project-default \strong{relative} threshold -- the curve midpoint \code{(low + up) / 2}.
 At temperature \code{T} the lethal time to the target is
-\code{LT(T) = tref * 10^((CTmax - T) / z - q / k)}, with
-\code{q = qlogis((target_surv - low) / (up - low))} (so \code{q = 0} at the midpoint, the
-same quantity as \code{\link[=derive_lt]{derive_lt()}} at survival \code{target_surv}). The instantaneous
+\code{LT(T) = tref * 10^((CTmax - T) / z - q / k)}, where \code{q} is the negative
+inverse curve coordinate for the requested normalized survival fraction.
+Thus \code{q = 0} at the common midpoint, and the value matches \code{\link[=derive_lt]{derive_lt()}}.
+The instantaneous
 damage rate is \code{1 / LT(T)} (lethal doses per time unit). Cumulative dose is
 accumulated by forward Euler over the trace, using the actual per-step time
 increments:
 \deqn{D_j = \max\!\big(0,\; D_{j-1} + (\mathrm{dmg}(T_{j-1}) -
   \mathrm{rep}_{j-1})\,\Delta t_j\big),\quad D_1 = 0,}
-where \eqn{\Delta t_j = t_j - t_{j-1}}. Survival is read back from the 4PL by
+where \eqn{\Delta t_j = t_j - t_{j-1}}. Survival is read back from the selected curve by
 treating the accumulated dose as an equivalent \code{log10}-time:
-\code{survival(D) = low + (up - low) * plogis(-k * log10(D) + q)}, so \code{D = 1} (one
-lethal dose) reaches exactly \code{target_surv} -- the relative midpoint
+\code{survival(D)} evaluates the selected mean curve at \code{k * log10(D) - q}, so
+\code{D = 1} (one lethal dose) reaches exactly \code{target_surv} -- the relative midpoint
 \code{(low + up) / 2} by default, or an \strong{absolute} survival threshold when
 \code{target_surv} is supplied.
 
-The trace \code{time} and the fit's duration / \code{tref} \strong{must share a time unit}
-(the damage rate is per that unit). With \code{irreversible = TRUE} (default)
+The trace \code{time} and the fit's duration / \code{tref} \strong{must share a time unit}.
+Supported fits use minutes, so \code{trace_unit = NULL} means that trace time is
+already in minutes. Supply \code{trace_unit} to convert hours, seconds, or days to
+minutes. With \code{irreversible = TRUE} (default)
 survival is monotone non-increasing. A damage cutoff \code{t_c} (for example from
 \code{\link[=derive_tcrit]{derive_tcrit()}}) sets the damage rate to zero at or below \code{t_c}.
-Heat-injury prediction currently requires shared fixed-effect shape formulas;
-a varying shape would need to be re-evaluated along the temperature trace.
+\code{low}, \code{up}, and \code{k} formulas are evaluated at each trace temperature.
+Bootstrap confidence envelopes currently require constant or cell-mean shape
+designs.
 
 This integrator is forward Euler (left-endpoint, per actual step), not the
 single-\code{dt} scheme some implementations use; irregular traces are integrated
@@ -99,11 +120,14 @@ population dies). The repair parameters are a \strong{user-supplied scenario lay
 they are not identified by the survival data the model was fitted to, so
 \code{predict_heat_injury()} warns when they are used. \code{repair} is a named list with
 \code{r_ref}, \code{t_a}, \code{t_al}, \code{t_ah}, \code{t_l}, \code{t_h}, \code{t_ref}, with the four reference
-temperatures in \strong{Kelvin}.
+temperatures in \strong{Kelvin}. The freqTLS \code{repair} list expresses \code{r_ref} per
+fitted time unit. Compatibility \code{repair_pars} treats \code{r_ref} as doses per
+hour and converts it to the fitted minute scale.
 }
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 trace <- data.frame(time = seq(0, 2, by = 0.05),

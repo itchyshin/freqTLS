@@ -1,17 +1,19 @@
 # freqTLS Vision
 
 `freqTLS` is the fast, prior-free, profile-likelihood complement to
-`bayesTLS`. It fits the single-stage four-parameter logistic (4PL)
-thermal-load-sensitivity (thermal death-time) model by maximum likelihood via
-Template Model Builder (TMB), parameterised **directly** in `CTmax` (the critical
-thermal maximum at a reference exposure time) and `z` (the thermal sensitivity,
-degrees Celsius per order-of-magnitude change in exposure duration), so that both headline
-quantities are direct, profile-able coordinates.
+`bayesTLS`. The default is a single-stage log-logistic four-parameter logistic
+(4PL) thermal-load-sensitivity (thermal death-time) model, fitted by maximum
+likelihood through Template Model Builder (TMB). Optional log-normal and
+midpoint-centred Weibull curves preserve the direct midpoint coordinates:
+`CTmax` (critical thermal maximum at reference exposure time `tref`) and `z`
+(thermal sensitivity, degrees Celsius per order-of-magnitude change in
+duration). Both headline quantities are directly profile-able.
 
 ## Core idea
 
-The 4PL thermal death-time curve relates survival to exposure temperature and
-duration. The bayesTLS framework reads `z` and `CTmax` off the midpoint of that
+The default log-logistic 4PL thermal death-time curve relates survival to
+exposure temperature and duration. The bayesTLS framework reads `z` and
+`CTmax` off the midpoint of that
 curve after fitting. freqTLS instead makes `CTmax` and `z` the model
 coordinates, via `mid = log10(tref) - (temp - CTmax) / z`. This is a smooth,
 invertible reparameterisation of the bayesTLS constant-shape model, so it has the
@@ -47,13 +49,14 @@ The primary readers are:
 
 The package supports:
 
-- the single-stage 4PL thermal-load-sensitivity model with the temperature effect
-  through the midpoint only (shared `low`, `up`, `k`);
+- a single-stage thermal-survival model with a default log-logistic 4PL and
+  optional log-normal and midpoint-centred Weibull mean curves. All use the
+  direct `CTmax`/`z` midpoint; the default uses shared `low`, `up`, and `k`;
 - count response data (`binomial`, `beta_binomial` with overdispersion `phi`) and
   continuous proportions (`beta`);
 - ungrouped fits, fixed-effect groups via `~ 0 + group`, per-sub-parameter fixed
-  predictors and a formula DSL (`tls_bf()`), and single random intercepts on
-  `CTmax` / `log_z` / `low` / `log_k`;
+  predictors and a formula DSL (`tls_bf()`), additive independent random
+  intercepts on `CTmax`, and one random intercept on `log_z` / `low` / `log_k`;
 - Wald, profile-likelihood, and parametric-bootstrap confidence intervals, with the
   Bates–Watts profile-t small-sample calibration;
 - derived heat-injury / `T_crit` quantities and the Confidence-Eye uncertainty plot.
@@ -66,9 +69,8 @@ The package does not currently support (non-goals):
 - a fit-time absolute-threshold option (the fit is on the relative threshold;
   absolute / p-survival quantities come from `extract_tdt()`) or non-default
   asymptote `bounds`;
-- correlated, crossed, or random-slope random effects, or a random effect /
-  profile coordinate for the upper asymptote `up`;
-- correlated, random-slope, crossed, nested, or `up` random effects;
+- correlated or random-slope random effects, nested random-effect syntax, or a
+  random effect / profile coordinate for the upper asymptote `up`;
 - universal profile support for `up`, variance components, or continuous shape
   slopes.
 
@@ -79,13 +81,14 @@ The package does not currently support (non-goals):
   and posterior inference. freqTLS implements **their** framework by
   likelihood; they are co-authors.
 - `drmTMB`: general univariate and bivariate distributional regression.
-  freqTLS is purpose-built for one model class, not general regression.
+  freqTLS is purpose-built for single-stage thermal-survival models, not
+  general regression.
 
 ## Core contracts
 
 | Contract | Meaning | Where implemented (planned) | Validation |
 | --- | --- | --- | --- |
-| `fit_tls()` | tidy-eval fit of the 4PL model by ML | `R/fit_tls.R` | `test-fit-binomial`, `test-fit-beta-binomial` |
+| `fit_tls()` | tidy-eval fit of the default log-logistic 4PL or an optional midpoint-centred curve by ML | `R/fit_tls.R` | `test-fit-binomial`, `test-alternative-curves` |
 | `CTmax` | critical thermal maximum at `tref` | `src/profile_tls.cpp`, `R/extract.R` | `test-parameter-transforms` |
 | `z` | thermal sensitivity (deg C per 10-fold duration change) | `src/profile_tls.cpp`, `R/extract.R` | `test-parameter-transforms`, `test-profile` |
 | `confint(method = "profile")` | profile-likelihood confidence interval | `R/profile.R`, `R/confint.R` | `test-profile` (`ci_z == exp(ci_log_z)`) |

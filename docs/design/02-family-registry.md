@@ -1,9 +1,9 @@
 # Family Registry
 
-freqTLS 0.1.0 models **count** survival data (binomial, beta-binomial) and
+freqTLS models **count** survival data (binomial, beta-binomial) and
 **continuous proportion** responses in `(0, 1)` (the beta family). The beta
 family was initially scheduled for a later milestone, but its implementation and
-parameter-recovery tests were completed and folded into the 0.1.0 release
+parameter-recovery tests were completed in the 0.1.0 experimental release
 candidate. The count response is the number of survivors `y` out of `n` trials;
 the beta response is a single proportion `y` with no trials. All families share
 the same 4PL mean curve as a function of exposure temperature and duration.
@@ -23,6 +23,15 @@ All families share the survival mean model (the 4PL curve with the direct
 families add a single dispersion parameter `phi`; the beta family models a
 continuous proportion directly with `y ~ Beta(p * phi, (1 - p) * phi)` and needs
 no `n` (a dummy `n` is supplied internally and ignored by the likelihood).
+
+The Beta observation model also supports explicitly left-censored rows. Supply
+both `left_censored` and `censor_limit` to `fit_tls()`; flagged rows contribute
+`Pr(Y <= censor_limit)` and unflagged rows retain the exact Beta density. The
+package never infers censoring from zero values. The assay supplies the limit,
+which freqTLS treats as fixed. The pinned Snow-gum comparator clamps
+zero observations to 0.001 and fits an ordinary Beta model; it does not establish
+a censoring process, so this option is a separate sensitivity analysis from the
+comparator reproduction.
 
 `resolve_tls_family()` maps the string shortcuts `"binomial"`,
 `"beta_binomial"`, and `"beta"` to the constructors; the default in `fit_tls()`
@@ -46,11 +55,12 @@ families.
 By default the temperature effect runs through the midpoint only; `low`, `up`,
 and `k` are shared. This is the matched, relative-threshold constant-shape
 configuration used for the freqTLS-versus-bayesTLS benchmark. The classical
-two-stage result is a separately labelled absolute-LT50 approximation, not an
-equivalent relative-threshold fit. Each of `low`, `up`, and `log_k` may carry its **own** design
-independently — a grouping factor (`low ~ group`), a general continuous covariate
-(`log_k ~ body_size`), or an intercept — no longer required to share one factor or
-match the `CTmax` / `log_z` grouping; `predict()` rebuilds each shape design from
+two-stage result is a separately labelled absolute-LT50 approximation; the
+matched model uses a relative threshold. Each of `low`, `up`, and `log_k` may
+carry its own independent design: a grouping factor (`low ~ group`), a general
+continuous covariate (`log_k ~ body_size`), or an intercept. A shape design may
+use different predictors from the other shapes and the `CTmax` / `log_z` design;
+`predict()` rebuilds each shape design from
 `newdata`, and the intercept-only default is byte-identical. `low` and `log_k`
 may additionally carry a random intercept (`low ~ <fixed> + (1 | group)`).
 See the 2026-06-17 entries in `docs/dev-log/decisions.md` and

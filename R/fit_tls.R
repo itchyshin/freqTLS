@@ -1,14 +1,17 @@
-#' Fit a single-stage 4PL thermal-load-sensitivity model by maximum likelihood
+#' Fit a single-stage thermal-load-sensitivity model by maximum likelihood
 #'
-#' `fit_tls()` fits the descending four-parameter logistic (4PL) thermal
-#' death-time model to survival-count data, parameterised directly in `CTmax`
-#' (the critical thermal maximum at the reference time `tref`) and `z` (thermal
-#' sensitivity, degrees Celsius per order-of-magnitude change in tolerated
-#' duration) so that both headline
-#' quantities can be profiled. Survival is modelled as a function of
-#' `log10(duration)`; the midpoint moves with temperature through `CTmax` and `z`
-#' (see `vignette("model-math")`). The thermal-load-sensitivity modelling framework
-#' was introduced by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier in
+#' `fit_tls()` fits a descending thermal-survival model to binomial or
+#' beta-binomial counts, or to continuous proportions with the Beta family.
+#' The default mean curve is the four-parameter log-logistic curve; log-normal
+#' and two Weibull curves are opt-in alternatives. The model uses `CTmax` (the
+#' critical thermal maximum at reference time `tref`) and `z` (thermal
+#' sensitivity, degrees Celsius per decade of duration) as direct coordinates,
+#' so both headline quantities can be profiled. Survival is a function of
+#' `log10(duration)`, with its midpoint moving through `CTmax` and `z`. The
+#' default curve preserves the matched bayesTLS benchmark; optional curves use
+#' curve-specific steepness scales `k` (see `vignette("model-math")`). The
+#' thermal-load-sensitivity modelling framework was introduced by Daniel W. A.
+#' Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
 #' [bayesTLS](https://daniel1noble.github.io/bayesTLS/).
 #'
 #' There are two equivalent interfaces. In the **column interface**, columns are
@@ -51,9 +54,27 @@
 #'   column. When supplied, each group gets its own direct, profile-able `CTmax`
 #'   and `z` with shared `low`, `up`, and `k`. Defaults to `NULL` (a single
 #'   ungrouped fit).
+#' @param left_censored Optional non-missing logical vector marking Beta
+#'   observations known only to lie below a detection limit. Supply it together
+#'   with `censor_limit`; zero responses are never treated as censored
+#'   automatically. On flagged rows `y` is a finite placeholder and the fit
+#'   uses the probability below the limit.
+#' @param censor_limit Numeric scalar or one value per observation giving the
+#'   explicit lower detection limit for `left_censored` Beta observations.
+#'   Values must be finite and strictly between 0 and 1.
+#' @param bounds Finite ordered lower and upper limits for the asymptotes.
+#'   Defaults to `c(0, 1)`.
+#' @param fixed_low Optional exact natural-scale value for the constant lower
+#'   asymptote. It must stay below the estimated upper band.
+#' @param fixed_up Optional exact natural-scale value for the constant upper
+#'   asymptote. It must stay above the estimated lower band. Fix both for a 2PL.
 #' @param family One of `"beta_binomial"` (default), `"binomial"`, or `"beta"`
 #'   (a continuous proportion in `(0, 1)`), or a `tls_family` object from
 #'   [beta_binomial_tls()] / [binomial_tls()] / [beta_tls()].
+#' @param curve Mean-survival curve: `"loglogistic"` (default), `"lognormal"`,
+#'   `"weibull1"`, or `"weibull2"`. This selects the curve shape independently
+#'   of the response family. All curves use `mid` for the halfway point between
+#'   `low` and `up`, so `CTmax` and `z` retain their relative-midpoint meaning.
 #' @param tref Reference time at which `CTmax` is defined, in minutes. When
 #'   `NULL` (the default), it is `60` minutes (one hour). Use
 #'   [standardize_data()] to convert a raw duration column before fitting;
@@ -64,8 +85,14 @@
 #'   `beta_CT`, `beta_logz`, `log_phi`).
 #' @param control List of optimiser controls; `optimizer` is passed to
 #'   [stats::nlminb()]'s `control`, and `trace` toggles optimiser output.
-#' @param trace Logical; print optimiser progress. A shortcut for
-#'   `control$trace`.
+#'   Optimizer settings must be finite numeric values in their valid ranges;
+#'   `scale` may be a positive numeric vector and is passed to `nlminb()`;
+#'   `scale.init` is one positive scalar, and `abs.tol = 0` disables the
+#'   absolute convergence check. Integer controls must fit R's integer range.
+#'   Unrecognised controls and Bayesian
+#'   HMC settings such as `adapt_delta` and `max_treedepth` are rejected.
+#' @param trace Logical scalar; print optimiser progress. `NA` and non-logical
+#'   values are rejected. `TRUE` also enables `control$trace`.
 #' @param quiet Logical; if `TRUE`, suppress freqTLS's own data-adequacy and
 #'   identifiability diagnostic warnings and messages (the few-groups, beta
 #'   boundary-clamp, and same-grouping notes). Genuine errors and optimiser
@@ -78,18 +105,20 @@
 #'   parameters with standard errors, the `vcov` of the internal coordinates,
 #'   the `logLik`, residual `df`, `AIC`, a `convergence` list
 #'   (`code`/`pdHess`/`message`), the `name_map`, and the underlying TMB `obj`,
-#'   optimiser `opt`, and `sdreport`.
+#'   optimiser `opt`, and `sdreport`. `$curve` records the selected mean curve.
 #'
 #' @section Before interpretation:
 #' Run [check_tls()] on the fitted object. Its help page maps every
 #' data-adequacy warning to a concrete design or analysis response.
-#' `vignette("profile-likelihood")` explains strict open profiles and the
-#' default bootstrap recovery attempt.
+#' `vignette("profile-likelihood")` explains open profiles and their method-
+#' specific fallbacks: bootstrap for fixed-effects fits and Wald for random-
+#' effects fits.
 #'
 #' @seealso [check_tls()], [confint.profile_tls()]
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' fit$estimates
@@ -104,10 +133,31 @@
 fit_tls <- function(x, y, n, time, temp, group = NULL,
                     family = c("beta_binomial", "binomial", "beta"),
                     tref = NULL, start = NULL, control = list(),
-                    trace = FALSE, quiet = FALSE, data = NULL) {
+                    trace = FALSE, quiet = FALSE, data = NULL,
+                    left_censored = NULL, censor_limit = NULL,
+                    bounds = c(0, 1), fixed_low = NULL, fixed_up = NULL,
+                    curve = "loglogistic") {
   call <- match.call()
+  control <- tdt_validate_optimizer_control(control)
+  trace <- tdt_validate_trace(trace)
+  left_censored_q <- rlang::enquo(left_censored)
+  censor_limit_q <- rlang::enquo(censor_limit)
 
   fam <- resolve_tls_family(family)
+  curve <- tls_validate_curve(curve)
+  b4 <- tls_validate_shape_bounds(bounds)
+  fixed_low <- tls_validate_fixed_asymptote(fixed_low, "fixed_low", bounds)
+  fixed_up <- tls_validate_fixed_asymptote(fixed_up, "fixed_up", bounds)
+  if (!is.null(fixed_low) && !is.null(fixed_up) && fixed_low >= fixed_up) {
+    cli::cli_abort("Fixed asymptotes must satisfy {.code low < up}.")
+  }
+  if (!is.null(fixed_low) && is.null(fixed_up) && fixed_low >= b4$up_min) {
+    cli::cli_abort("{.arg fixed_low} must stay below the estimated {.arg up} band to preserve {.code low < up}.")
+  }
+  if (!is.null(fixed_up) && is.null(fixed_low) &&
+      fixed_up < b4$low_min + b4$low_w) {
+    cli::cli_abort("{.arg fixed_up} must stay above the estimated {.arg low} band to preserve {.code low < up}.")
+  }
 
   # When `quiet`, suppress freqTLS's own diagnostic warnings/messages (run
   # check_tls() for them on demand); genuine errors and optimiser warnings still
@@ -150,8 +200,12 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
       X_CT = spec$X_CT, X_logz = spec$X_logz,
       X_low = spec$X_low, X_up = spec$X_up, X_logk = spec$X_logk,
       levels = spec$levels, grouped = spec$grouped,
+      temp_variable = spec$temp_variable,
       fixed_terms = spec$fixed_terms,
       shape_terms = spec$shape_terms,
+      shape_profileable = spec$shape_profileable,
+      fixed_model_terms = spec$fixed_model_terms,
+      shape_model_terms = spec$shape_model_terms,
       re = spec$re,
       re_logz = spec$re_logz,
       re_low = spec$re_low,
@@ -210,6 +264,21 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     design <- build_tls_design(group_v, length(y_v))
   }
 
+  resolve_optional <- function(quo, arg) {
+    if (rlang::quo_is_null(quo)) return(NULL)
+    tryCatch(
+      rlang::eval_tidy(quo, data),
+      error = function(e) {
+        cli::cli_abort(c(
+          "Could not resolve {.arg {arg}} in {.arg data}.",
+          i = "Pass a bare data-column name, or a numeric scalar for {.arg censor_limit}."
+        ))
+      }
+    )
+  }
+  left_censored_v <- resolve_optional(left_censored_q, "left_censored")
+  censor_limit_v <- resolve_optional(censor_limit_q, "censor_limit")
+
   tref <- tls_resolve_tref(tref, tdt_meta)
 
   # `n` (trials) is optional for the beta family, whose response is already a
@@ -234,6 +303,47 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   if (!lengths_ok) {
     cli::cli_abort("{.arg y}, {.arg n}, {.arg time}, and {.arg temp} must have equal length.")
   }
+  has_censor_flag <- !is.null(left_censored_v)
+  has_censor_limit <- !is.null(censor_limit_v)
+  if (!identical(has_censor_flag, has_censor_limit)) {
+    cli::cli_abort("Supply {.arg left_censored} and {.arg censor_limit} together.")
+  }
+  if (has_censor_flag) {
+    if (!identical(fam$family, "beta")) {
+      cli::cli_abort("Left censoring is supported only with {.val family = \"beta\"}.")
+    }
+    if (!is.logical(left_censored_v) || length(left_censored_v) != n_obs ||
+        anyNA(left_censored_v)) {
+      cli::cli_abort("{.arg left_censored} must be a non-missing logical vector with one value per observation.")
+    }
+    if (!is.numeric(censor_limit_v) ||
+        !length(censor_limit_v) %in% c(1L, n_obs) ||
+        any(!is.finite(censor_limit_v)) ||
+        any(censor_limit_v <= 0 | censor_limit_v >= 1)) {
+      cli::cli_abort("{.arg censor_limit} must be finite numeric values strictly in (0, 1), supplied once or once per observation.")
+    }
+    if (length(censor_limit_v) == 1L) {
+      censor_limit_v <- rep(censor_limit_v, n_obs)
+    }
+    if (anyNA(y_v) || anyNA(n_v) || anyNA(time_v) || anyNA(temp_v)) {
+      cli::cli_abort("{.arg y}, {.arg n}, {.arg time}, and {.arg temp} must not contain missing values.")
+    }
+    if (any(left_censored_v & !is.finite(y_v))) {
+      cli::cli_abort("Flagged {.arg y} responses must be finite placeholder values.")
+    }
+    if (any(left_censored_v & y_v > censor_limit_v)) {
+      cli::cli_abort("For each left-censored observation, {.arg y} must be at or below {.arg censor_limit}; its response is a placeholder.")
+    }
+    if (any(!left_censored_v & y_v < censor_limit_v)) {
+      cli::cli_abort(c(
+        "An exact Beta response is below its declared detection limit.",
+        i = "Mark below-limit rows as {.arg left_censored} and supply a finite placeholder response."
+      ))
+    }
+  } else {
+    left_censored_v <- rep(FALSE, n_obs)
+    censor_limit_v <- rep(0, n_obs)
+  }
   if (anyNA(y_v) || anyNA(n_v) || anyNA(time_v) || anyNA(temp_v)) {
     cli::cli_abort("{.arg y}, {.arg n}, {.arg time}, and {.arg temp} must not contain missing values.")
   }
@@ -248,11 +358,19 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
         i = "Found {n_bad} value{?s} outside [0, 1]; rescale the response to a proportion."
       ))
     }
-    on_boundary <- y_v <= 0 | y_v >= 1
+    on_boundary <- (y_v <= 0 | y_v >= 1) & !left_censored_v
     if (any(on_boundary)) {
       eps <- 1e-6
+      impossible_upper_clamp <- on_boundary & y_v >= 1 & has_censor_flag &
+        censor_limit_v > 1 - eps
+      if (any(impossible_upper_clamp)) {
+        cli::cli_abort(c(
+          "The exact boundary response at row {which(impossible_upper_clamp)[1]} cannot be clamped above its detection limit.",
+          i = "Provide an exact interior measurement, or use {.fn standardize_data} with a smaller valid {.arg proportion_eps} if measurement precision supports it."
+        ))
+      }
       n_clamped <- sum(on_boundary)
-      y_v <- pmin(pmax(y_v, eps), 1 - eps)
+      y_v[on_boundary] <- pmin(pmax(y_v[on_boundary], eps), 1 - eps)
       if (!isTRUE(quiet)) {
         cli::cli_warn(c(
           "Clamped {n_clamped} boundary proportion{?s} (exactly 0 or 1) to ({eps}, {1 - eps}) for the beta likelihood.",
@@ -267,7 +385,11 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # ---- data-adequacy diagnostics --------------------------------------------
   # Emitted before fitting; the post-fit checks (7-8) are surfaced by
   # check_tls(). Never silent.
-  maybe_quiet(check_tls_data(y = y_v, n = n_v, time = time_v, temp = temp_v, group = group_v))
+  maybe_quiet(check_tls_data(y = y_v, n = n_v, time = time_v, temp = temp_v,
+                             group = group_v,
+                             left_censored = left_censored_v,
+                             censor_limit = censor_limit_v,
+                             family_code = fam$family_code))
 
   # ---- design matrices ------------------------------------------------------
   ng <- length(design$levels)
@@ -281,16 +403,28 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # out, so the fit is byte-identical to the fixed-effects model; `random` names
   # only the active blocks (NULL when there are none).
   re_spec <- design$re
+  re_ct_terms <- tls_re_terms(re_spec)
   re_logz_spec <- design$re_logz
   re_random <- character(0)
-  if (is.null(re_spec)) {
-    re_index <- rep(0L, n_obs)
-    b_CT_start <- numeric(0)
-  } else {
-    re_index <- as.integer(re_spec$index)
-    b_CT_start <- rep(0, re_spec$n)
+  re_index_CT <- matrix(-1L, nrow = n_obs, ncol = max(1L, length(re_ct_terms)))
+  re_sd_index_CT <- integer(0)
+  b_CT_start <- numeric(0)
+  log_sd_CT_start <- numeric(0)
+  if (length(re_ct_terms)) {
+    offset <- 0L
+    for (j in seq_along(re_ct_terms)) {
+      term <- re_ct_terms[[j]]
+      re_index_CT[, j] <- as.integer(term$index) + offset
+      re_sd_index_CT <- c(re_sd_index_CT, rep.int(j - 1L, term$n))
+      b_CT_start <- c(b_CT_start, rep(0, term$n))
+      offset <- offset + term$n
+    }
+    log_sd_CT_start <- rep(0, length(re_ct_terms))
     re_random <- c(re_random, "b_CT")
   }
+  # Retain the first-term alias for internal compatibility with single-term tools.
+  re_index <- if (length(re_ct_terms)) as.integer(re_ct_terms[[1L]]$index) else rep(0L, n_obs)
+
   if (is.null(re_logz_spec)) {
     re_index_logz <- rep(0L, n_obs)
     b_logz_start <- numeric(0)
@@ -336,12 +470,17 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   n_up <- ncol(X_up)
   n_logk <- ncol(X_logk)
 
-  # Disjoint-bounds asymptote scalars. P1 fixes bounds to c(0, 1); the `bounds`
-  # argument is wired through with the fit_4pl facade (P3).
-  b4 <- compute_4pl_bounds(0, 1)
+  fixed_low_v <- !is.null(fixed_low)
+  fixed_up_v <- !is.null(fixed_up)
+  if ((fixed_low_v && (!tls_is_constant_design(X_low) || !is.null(re_low_spec))) ||
+      (fixed_up_v && !tls_is_constant_design(X_up))) {
+    cli::cli_abort("Fixed asymptotes require a constant design.")
+  }
   tmb_data <- list(
     y = as.numeric(y_v),
     n = as.numeric(n_v),
+    left_censored = as.integer(left_censored_v),
+    censor_limit = as.numeric(censor_limit_v),
     log_time = as.numeric(log_time),
     temp = as.numeric(temp_v),
     X_CT = design$X_CT,
@@ -349,11 +488,22 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     X_low = X_low,
     X_up = X_up,
     X_logk = X_logk,
+    low_shared = as.integer(tls_is_constant_design(X_low)),
+    up_shared = as.integer(tls_is_constant_design(X_up)),
+    logk_shared = as.integer(tls_is_constant_design(X_logk)),
     family_code = fam$family_code,
+    curve_code = tls_curve_code(curve),
     log10_tref = log10_tref,
     low_min = b4$low_min, low_w = b4$low_w,
     up_min = b4$up_min, up_w = b4$up_w,
+    fixed_low = as.integer(fixed_low_v),
+    fixed_low_value = if (fixed_low_v) fixed_low else 0,
+    fixed_up = as.integer(fixed_up_v),
+    fixed_up_value = if (fixed_up_v) fixed_up else 1,
     re_index = re_index,
+    re_index_CT = re_index_CT,
+    re_sd_index_CT = re_sd_index_CT,
+    n_re_CT_terms = as.integer(length(re_ct_terms)),
     re_index_logz = re_index_logz,
     re_index_low = re_index_low,
     re_index_logk = re_index_logk
@@ -369,6 +519,19 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     X_logk = X_logk,
     bounds = b4
   )
+  if (!identical(curve, "loglogistic")) {
+    shift <- log(tls_curve_midpoint_slope_multiplier("loglogistic") /
+                 tls_curve_midpoint_slope_multiplier(curve))
+    if (tls_is_constant_design(X_logk) || tls_is_onehot(X_logk)) {
+      parameters$beta_logk <- parameters$beta_logk + shift
+    } else {
+      intercept <- which(colnames(X_logk) == "(Intercept)")
+      if (length(intercept) == 1L) {
+        parameters$beta_logk[intercept] <-
+          parameters$beta_logk[intercept] + shift
+      }
+    }
+  }
   if (!is.null(start)) {
     if (!is.list(start)) cli::cli_abort("{.arg start} must be a named list.")
     parameters[names(start)] <- start[names(start)]
@@ -377,7 +540,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # documented `start` names are unaffected: b_CT / b_logz (possibly empty) and
   # their log SDs.
   parameters$b_CT <- b_CT_start
-  parameters$log_sd_CT <- 0   # log(sd) = 0 -> sd = 1 start
+  parameters$log_sd_CT <- log_sd_CT_start  # one log-SD per crossed CTmax grouping
   parameters$b_logz <- b_logz_start
   parameters$log_sd_logz <- 0
   parameters$b_low <- b_low_start
@@ -387,14 +550,16 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
 
   # ---- map (fix log_phi out for the binomial family) ------------------------
   map <- list()
+  if (fixed_low_v) map$beta_low <- factor(rep(NA, length(parameters$beta_low)))
+  if (fixed_up_v) map$beta_up <- factor(rep(NA, length(parameters$beta_up)))
   if (fam$family_code == 0L) {
     map$log_phi <- factor(NA)
   }
   # No RE on a block: fix its log SD (its b vector is empty, nothing to
   # integrate). With an RE, the log SD is free and the b vector is the random
   # effect (named in `re_random`).
-  if (is.null(re_spec)) {
-    map$log_sd_CT <- factor(NA)
+  if (length(re_ct_terms) == 0L) {
+    map$log_sd_CT <- factor(integer(0))
   }
   if (is.null(re_logz_spec)) {
     map$log_sd_logz <- factor(NA)
@@ -406,7 +571,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     map$log_sd_logk <- factor(NA)
   }
 
-  control$trace <- isTRUE(control$trace) || isTRUE(trace)
+  control$trace <- isTRUE(control$trace) || trace
 
   # ---- fit ------------------------------------------------------------------
   engine <- fit_tls_engine(
@@ -424,22 +589,24 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   logLik_val <- -engine$opt$objective
   aic_val <- -2 * logLik_val + 2 * df
 
-  estimates <- tls_estimates(engine, fam, design$levels, X_low, X_up, X_logk)
+  estimates <- tls_estimates(engine, fam, design$levels, X_low, X_up, X_logk,
+                             re_ct_terms = re_ct_terms)
   vcov_mat <- tls_internal_vcov(engine)
 
   # Beta-binomial weak-dispersion advisory. When overdispersion is mild (phi
   # large, approaching the binomial limit) phi is weakly identified and its
   # relative SE blows up. The PROFILE interval for CTmax / z can then under-cover,
   # because the profiled-out phi runs to the binomial limit and the interval goes
-  # too narrow; the Wald interval propagates the flat-phi uncertainty through the
-  # joint Hessian and stays calibrated. Point users there. Advisory; gated by
+  # too narrow; the joint Wald interval propagates flat-phi uncertainty and had
+  # better coverage in tested designs, but this is not a guarantee for arbitrary
+  # designs. Advisory; gated by
   # `quiet`. (Relative SE of phi is the delta-method SE of log phi.)
   if (!isTRUE(quiet) && isTRUE(fam$family_code == 1L)) {
     phi_rel_se <- tls_phi_rel_se(estimates)
     if (is.finite(phi_rel_se) && phi_rel_se > 1) {
       cli::cli_warn(c(
         "The beta-binomial dispersion {.code phi} is weakly identified (relative SE {round(phi_rel_se, 1)}): the data are close to binomial.",
-        i = "A {.strong profile} confidence interval for {.code CTmax} / {.code z} can under-cover in this regime; prefer {.code confint(method = \"wald\")} (the {.code fallback = TRUE} default does this automatically).",
+        i = "A {.strong profile} confidence interval for {.code CTmax} / {.code z} can under-cover in this regime; the default fallback routes supported targets to Wald intervals as a heuristic, not a coverage guarantee.",
         i = "If overdispersion is negligible, {.code family = \"binomial\"} may be the better model."
       ))
     }
@@ -447,6 +614,14 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
 
   data_summary <- list(
     n_obs = n_obs,
+    n_exact = sum(!left_censored_v),
+    n_left_censored = sum(left_censored_v),
+    mean_exact_proportion = if (identical(fam$family, "beta") &&
+                                any(!left_censored_v)) {
+      mean(y_v[!left_censored_v])
+    } else {
+      NA_real_
+    },
     n_groups = ng,
     grouped = design$grouped,
     temp_range = range(temp_v),
@@ -460,14 +635,23 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   fit <- list(
     call = call,
     family = fam,
+    curve = curve,
     tref = tref,
     group_levels = design$levels,
     # Per-shape right-hand sides for rebuilding shape designs from newdata in
     # predict() (NULL for the column interface, whose shapes are intercept-only).
     fixed_terms = design$fixed_terms,
     shape_terms = design$shape_terms,
-    prediction_meta = list(temp_center = temp_center),
+    shape_profileable = design$shape_profileable %||%
+      list(low = TRUE, up = TRUE, log_k = TRUE),
+    fixed_model_terms = design$fixed_model_terms,
+    shape_model_terms = design$shape_model_terms,
+    prediction_meta = list(
+      temp_center = temp_center,
+      temp_variable = design$temp_variable %||% NULL
+    ),
     re = re_spec,
+    re_ct_terms = re_ct_terms,
     re_logz = re_logz_spec,
     re_low = re_low_spec,
     re_logk = re_logk_spec,
@@ -494,7 +678,9 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     diag_data = list(
       y = as.numeric(y_v), n = as.numeric(n_v),
       time = as.numeric(time_v), temp = as.numeric(temp_v),
-      group = group_v
+      group = group_v,
+      left_censored = left_censored_v,
+      censor_limit = censor_limit_v
     )
   )
   class(fit) <- c("profile_tls", "tls_fit")
@@ -529,8 +715,13 @@ tls_default_start <- function(temp_v, X_CT, X_logz, X_low, X_up, X_logk,
   # Central-ish asymptote starts (low ~ 0.05, up ~ 0.95) on the disjoint-bounds
   # logit: extreme starts near the interval edges can make the RE Laplace inner
   # solve ill-conditioned and the gradient non-finite at iteration 0.
-  beta_low0 <- stats::qlogis((0.05 - bounds$low_min) / bounds$low_w)
-  beta_up0  <- stats::qlogis((0.95 - bounds$up_min) / bounds$up_w)
+  # Clamp on the unit interval. A fixed response-scale padding can exceed a
+  # valid narrow band and put the starting fraction outside (0, 1).
+  start_eps <- 1e-4
+  low_fraction <- (0.05 - bounds$low_min) / bounds$low_w
+  up_fraction <- (0.95 - bounds$up_min) / bounds$up_w
+  beta_low0 <- stats::qlogis(min(max(low_fraction, start_eps), 1 - start_eps))
+  beta_up0 <- stats::qlogis(min(max(up_fraction, start_eps), 1 - start_eps))
   list(
     beta_low = tls_formula_start(X_low, beta_low0),
     beta_up = tls_formula_start(X_up, beta_up0),
@@ -555,7 +746,8 @@ tls_default_start <- function(temp_v, X_CT, X_logz, X_low, X_up, X_logk,
 #' @return A data frame with `parameter`, `group`, `estimate`, `std.error`.
 #' @keywords internal
 #' @noRd
-tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk) {
+tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk,
+                           re_ct_terms = list()) {
   # Re-pin the objective at the MLE before reading the report: TMB::sdreport()
   # (run by the engine just before this) can leave the AD object at a non-optimal
   # parameter, and report() reads the current parameters. obj$fn(opt$par) restores
@@ -580,7 +772,7 @@ tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk) {
   #                              design columns, SE from the sdreport FIXED block.
   shape_rows <- function(natural, beta_name, X, rep_vals, beta_vals) {
     nc <- ncol(X)
-    if (nc == 1L) {
+    if (tls_is_constant_design(X)) {
       data.frame(parameter = natural, group = NA_character_,
                  estimate = as.numeric(rep_vals[1L]), .se_block = "report",
                  .se_name = natural, .idx = 1L, stringsAsFactors = FALSE)
@@ -622,11 +814,15 @@ tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk) {
   }
   # Random-intercept SDs, present only when the fit has the corresponding RE term.
   if (!is.null(rep$sigma_CT)) {
-    rows <- c(rows, list(
-      data.frame(parameter = "sigma_CTmax", group = NA_character_,
-                 estimate = rep$sigma_CT, .se_block = "report",
-                 .se_name = "sigma_CT", .idx = 1L, stringsAsFactors = FALSE)
-    ))
+    ct_terms <- tls_re_terms(re_ct_terms)
+    sigma_names <- if (length(ct_terms) <= 1L) "sigma_CTmax" else
+      paste0("sigma_CTmax:", vapply(ct_terms, `[[`, character(1), "group_var"))
+    rows <- c(rows, list(data.frame(
+      parameter = sigma_names, group = NA_character_,
+      estimate = as.numeric(rep$sigma_CT), .se_block = "report",
+      .se_name = "sigma_CT", .idx = seq_along(sigma_names),
+      stringsAsFactors = FALSE
+    )))
   }
   if (!is.null(rep$sigma_logz)) {
     rows <- c(rows, list(

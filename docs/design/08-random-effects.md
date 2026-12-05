@@ -2,30 +2,35 @@
 
 ## Scope
 
-freqTLS supports a single **random intercept** on `CTmax`, `log_z`
-(v0.3, "item 5"), and the shape coordinates `low` and `log_k` (v0.3), written
-`<param> ~ <fixed> + (1 | group)` in the formula interface. The `CTmax` intercept
+freqTLS supports random intercepts on `CTmax`, `log_z` ("item 5"), and the shape
+coordinates `low` and `log_k`, written
+`<param> ~ <fixed> + (1 | group)` in the formula interface. `CTmax` accepts
+multiple additive independent grouping terms, for example
+`CTmax ~ 1 + (1 | plant) + (1 | meas_day)`; each term has a separate variance.
+The other coordinates accept at most one grouping term each. The `CTmax` intercept
 matches the `bayesTLS` random-effects-on-the-midpoint configuration (between-group
-variation in thermal tolerance — colony, clutch, population); the `log_z` intercept
+variation in thermal tolerance across colonies, clutches, or populations); the `log_z` intercept
 models between-group variation in thermal **sensitivity** (the steepness); the
 `low` / `log_k` intercepts model between-group variation in the background-survival
 asymptote and the curve steepness. Each spends one variance hyperparameter instead
 of a fixed coefficient per group.
 
 Any subset may be used together, on the same grouping factor or on different ones.
-When two or more share a grouping factor they are fit as **independent** variances
-and a warning is emitted (see "Independent variances").
+Every term is independent, including multiple `CTmax` terms. When terms on
+different coordinates share a grouping factor, they are fit as independent
+variances and a warning is emitted (see "Independent variances"). The crossed
+plant/day design is an implementation and synthetic-recovery example. The pinned
+Snow-gum comparison remains plant-only because it omits the two-level day effect;
+it does not establish that a separate day variance is estimable.
 
 Deliberately **out of scope**, each rejected with a clear error:
 
-- a random effect on the upper asymptote `up` — the compiled objective has no
+- a random effect on the upper asymptote `up`; the compiled objective has no
   random-intercept term for `up` (under disjoint bounds
   `up = up_min + up_w * plogis(beta_up)` has its own fixed coordinate, but there is
   no `b_up` / `sd_up`); put the RE on `low` / `log_k`;
 - random slopes (`(temp | group)` and the like);
-- more than one grouping factor on a single sub-parameter / crossed or nested
-  random effects;
-- a **correlated** (multivariate) random effect across coordinates — only
+- a **correlated** (multivariate) random effect across coordinates; only
   independent intercepts are fit (use `bayesTLS` for a correlated random structure);
 - phylogenetic covariance syntax such as `(1 | gr(species, cov = tree))`.
   It is rejected before fitting rather than being reported as an optimizer
@@ -37,14 +42,15 @@ For observation `i` in group `g(i)`, the midpoint gains a group deviation on the
 `CTmax` coordinate:
 
 ```
-CTmax_i = X_CT[i,] %*% beta_CT + b_{g(i)},   b_g ~ N(0, sigma_CTmax^2)
+CTmax_i = X_CT[i,] %*% beta_CT + sum_j b_{j,g_j(i)},
+b_{j,g} ~ N(0, sigma_CTmax,j^2)
 mid_i   = log10(tref) - (temp_i - CTmax_i) / z_i
 ```
 
 with the rest of the 4PL unchanged. The `b_g` are integrated out by the Laplace
-approximation (TMB `random = "b_CT"`); `sigma_CTmax` is a fixed hyperparameter
-estimated by marginal maximum likelihood, and `beta_CT`, `beta_logz`, and the
-shape parameters are the usual fixed effects.
+approximation (TMB `random = "b_CT"`); each `sigma_CTmax,j` is a fixed
+hyperparameter estimated by marginal maximum likelihood, and `beta_CT`,
+`beta_logz`, and the shape parameters are the usual fixed effects.
 
 The **`log_z` random intercept** (item 5) adds a group deviation on the `log_z`
 coordinate, on the **log scale**, before the `exp()` that produces `z`:
@@ -87,17 +93,20 @@ value; there is no separate `up` random effect.
 
 ## Engine (`src/profile_tls.cpp`)
 
-Each block adds three engine objects, all appended at the **end** of the
-declarations so the existing free-parameter ordering is untouched. CTmax:
-`DATA_IVECTOR(re_index)`, `PARAMETER_VECTOR(b_CT)`, `PARAMETER(log_sd_CT)`. log_z:
+Each block adds engine objects. CTmax uses the flattened index matrix
+`DATA_IMATRIX(re_index_CT)`, a per-level SD-index vector
+`DATA_IVECTOR(re_sd_index_CT)`, `PARAMETER_VECTOR(b_CT)`, and
+`PARAMETER_VECTOR(log_sd_CT)` (one SD per grouping term). log_z:
 `DATA_IVECTOR(re_index_logz)`, `PARAMETER_VECTOR(b_logz)`, `PARAMETER(log_sd_logz)`.
 The shape coordinates (v0.3): `DATA_IVECTOR(re_index_low)`,
 `PARAMETER_VECTOR(b_low)`, `PARAMETER(log_sd_low)` and the `log_k` analogues
 `re_index_logk` / `b_logk` / `log_sd_logk`.
 
 In the per-observation loop each coordinate's deviation is added on its own
-internal scale, **only when the block is non-empty**: `CT_i` gains
-`+ b_CT(re_index(i))`; `logz_i` gains `+ b_logz(re_index_logz(i))` before
+internal scale, **only when the block is non-empty**: `CT_i` gains the sum of
+`b_CT` values indexed by each column of `re_index_CT`; each CTmax deviation
+uses the `log_sd_CT` entry selected by `re_sd_index_CT`. `logz_i` gains
+`+ b_logz(re_index_logz(i))` before
 `z_i = exp(logz_i)`; `low`'s logit gains `+ b_low(re_index_low(i))` before
 `inv_logit` (and `up_i` is then recomputed from the shifted `low_i`, leaving the
 `up_s` fast path only when there is no low RE); `log_k` gains
@@ -110,7 +119,8 @@ only when their block is present.
 The no-RE path must be **numerically identical** to the fixed-effects model, and
 adding the `log_z` block must not perturb the no-RE or `CTmax`-only paths. This is
 guaranteed structurally: when a block is absent its `b_*` vector is empty, so every
-term is skipped (`b_*.size() == 0`), its `log_sd_*` is mapped out (`factor(NA)`),
+term is skipped (`b_*.size() == 0`), its `log_sd_*` is mapped out (the empty
+CTmax vector receives an empty map; scalar blocks use `factor(NA)`),
 and `random` names only the active block(s) (`NULL` when there are none). The new
 declarations are appended at the end, so the free-parameter vector and its order,
 the negative log-likelihood, the optimiser path, and every REPORT/ADREPORT are
@@ -143,8 +153,8 @@ maps to which sub-parameter / group / `sigma_*`) is centralised in
   descriptor list consumed downstream. `sigma_CTmax` / `sigma_logz` are surfaced as
   rows in `fit$estimates` only for the corresponding RE fits.
 - **`simulate_tls(re_sd, re_sd_z, n_re_groups, re_group_name)`**: draws
-  group-level deviations on the requested coordinate(s) — `re_sd` on CTmax,
-  `re_sd_z` on log(z), `re_sd_low` on logit(low), `re_sd_logk` on log(k) — and
+  group-level deviations on the requested coordinates: `re_sd` on CTmax,
+  `re_sd_z` on log(z), `re_sd_low` on logit(low), `re_sd_logk` on log(k), and
   generates the grid per group with the shifted parameters (`up` tracking the
   shifted `low`). A coordinate that is not requested draws no RNG and stays exactly
   at its scalar value, so a call using a subset is bit-identical to the previous
@@ -178,9 +188,11 @@ estimates, so they are biased **low** with few groups (REML would reduce this bi
 the Laplace ML path does not). For `sigma_CTmax`, simulation with 30 groups and
 `re_sd = 1.5` gives a mean estimate ~1.28. `sigma_logz` is a SD on `log(z)`
 (≈ the between-group coefficient of variation of `z`), so it is multiplicative, not
-additive — read `exp(sigma_logz)` as the fold-spread. The fixed effects `CTmax`/`z`
+additive; read `exp(sigma_logz)` as the fold-spread. The fixed effects `CTmax`/`z`
 recover essentially unbiased in both cases. Treat the variance components
-cautiously with few groups; the parser warns below three levels.
+cautiously with few groups; the formula parser warns below eight levels. The
+warning says the variance component may be weakly identified and that coverage
+is still under evaluation; it does not recommend one interval method.
 
 ## Phase 2
 
@@ -223,6 +235,9 @@ every block's deviations. `sigma_logz` stays on Wald under `method = "profile"`
   equals the column-interface fit; scope errors (intercept only, single grouping,
   `up` RE rejected while `low`/`log_k` are accepted); `simulate_tls` RE-mode
   validation.
+- `tests/testthat/test-multiple-ctmax-random-intercepts.R`: crossed synthetic
+  plant/day recovery, separate CTmax SD estimates, Wald/profile routing, bootstrap
+  scale metadata, BLUP counts, and duplicate-group rejection.
 - `tests/testthat/test-formula.R`: a `gr(species, cov = tree)` grouping is
   rejected with a phylogenetic-covariance message before fitting.
 - `tests/testthat/test-random-effects-logz.R` (log_z, item 5): convergence +

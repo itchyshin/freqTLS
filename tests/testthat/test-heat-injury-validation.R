@@ -42,7 +42,7 @@ test_that("predict_heat_injury validates the object, trace, and optional argumen
   expect_error(predict_heat_injury(fit, tr, target_surv = c(0.3, 0.4)),
                "single survival probability")
   expect_error(predict_heat_injury(fit, tr, target_surv = "a"),
-               "single survival probability")
+               "Character .*target_surv.* must be")
   expect_error(predict_heat_injury(fit, tr, target_surv = NA_real_),
                "strictly between the fitted asymptotes")
   expect_error(predict_heat_injury(fit, tr, target_surv = 0.999),
@@ -188,7 +188,7 @@ test_that("plot_heat_injury returns a confidence-band plot and validates time_di
   expect_no_match(p$labels$caption, "posterior|credible")
 })
 
-test_that("shape-varying fits are rejected by heat-injury and survival-band functions", {
+test_that("heat injury uses the fitted group-specific shape", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3), low = 0.02, up = 0.98,
                     k = c(3, 9), seed = 4)
@@ -197,10 +197,11 @@ test_that("shape-varying fits are rejected by heat-injury and survival-band func
            CTmax ~ group, log_z ~ group, low ~ group, up ~ group, log_k ~ group),
     data = d, family = "binomial", tref = 1))
   tr <- hi_trace(temp = 38, n = 5, to = 0.2)
-  expect_error(predict_heat_injury(fit, tr, group = "A"),
-               "varying fixed-effect shape design")
-  expect_error(predict_survival_curves(fit, temps = 36, durations = 1, nboot = 5),
-               "varying fixed-effect shape design")
+  for (group in c("A", "B")) {
+    lt <- derive_lt(fit, temp = 38, p = 0.5, group = group)
+    injury <- predict_heat_injury(fit, tr, group = group, target_surv = 0.5)
+    expect_equal(injury$dose, tr$time / lt, tolerance = 1e-8)
+  }
 })
 
 test_that("predict_survival_curves returns ordered bootstrap bands around the fit", {

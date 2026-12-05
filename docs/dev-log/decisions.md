@@ -1,5 +1,27 @@
 # Design Decisions
 
+## 2026-11-30: Correctness scope for the 0.2.0 revision candidate
+
+- Decision: preserve the single-stage 4PL model and constant-shape benchmark
+  defaults while correcting the beta-binomial normalizer, Hessian diagnostics,
+  missing-predictor validation, duration units, one-hour `T_crit`, row-specific
+  shape predictions, grouped summaries, shape coefficient intervals, print
+  dispatch, and the displayed effective formulas.
+- Interface: `standardize_data()` requires an explicit input duration unit and
+  stores standardized durations in minutes. Reference times and heat-injury
+  trace times for `fit_4pl()` therefore use minutes. Legacy standardized data
+  with a recorded non-minute unit are converted at fit time with an
+  informational message.
+- Statistical reporting: contrast-coded CTmax/log_z coefficients are not
+  reported as group estimates by `tls()`. Both coordinates must use represented
+  cell-mean designs. Continuous shape coefficients and Wald limits share their
+  link scale; constant and cell-mean shape summaries stay on the response scale.
+- Scope boundary: Cursor draft PR #66 remains independent follow-up. Paper and
+  supplement review starts after package validation; no manuscript or related
+  files are to be uploaded online.
+- Status: this is an implementation decision, not evidence of a verified
+  release or CRAN submission. Exact-candidate checks remain pending.
+
 Durable design decisions for freqTLS, append-only. Each entry records what was
 decided, why, the alternatives, and what future work must respect. The canonical
 specification is `SPEC.md`; these entries record the decisions that shaped it.
@@ -439,3 +461,42 @@ specification is `SPEC.md`; these entries record the decisions that shaped it.
 - Consequence: every generated and reader-facing surface must be rebuilt and
   audited from this integration branch. No prior tarball hash or reviewer verdict
   is evidence for the replacement candidate.
+
+## 2026-11-30 -- Keep follow-up observation and CTmax random-effect extensions separate
+
+- Decision: support left-censored observations as an explicit observation
+  mechanism on the existing Beta family. Users must supply both a censor flag and
+  the assay's lower detection limit; the model never infers censoring from zeros.
+  The pinned Snow-gum comparator remains an ordinary Beta fit because its source
+  does not document a censoring limit.
+- Decision: allow multiple additive independent random-intercept terms on
+  `CTmax`, with one variance per grouping factor. Keep one grouping factor on each
+  of `log_z`, `low`, and `log_k`; correlated effects and random slopes remain
+  unsupported. Do not use Snow-gum's two-level measurement-day factor as evidence
+  that a separate day variance is estimable.
+- Boundary: both additions are follow-up work outside the frozen 0.2.0 candidate
+  at `549f026384cdab2039b76d6641da1f4e28e2c2df`. Keep the constant-shape
+  comparator unchanged and require independent numerical checks and synthetic
+  recovery tests before release claims.
+- Evidence: `R/fit_tls.R`, `R/formula.R`, `src/profile_tls.cpp`,
+  `src/profile_tls_numeric.h`, the censored-Beta and multiple-CTmax test files,
+  and `docs/design/02-family-registry.md`, `03-likelihoods.md`,
+  `08-random-effects.md`.
+
+
+## 2026-12-01: Clarify constant-shape defaults and empirical comparator formulas
+
+- Clarification: the `fit_4pl()` default and the controlled shared-shape
+  comparator remain constant-shape. The active empirical comparator manifest is
+  a paper-matched set of case-specific analyses; some use temperature-dependent
+  shape formulas (`k ~ temp_c` for aphids and `low`, `up`, and `k ~ temp_c` for
+  Drosophila). These are explicit fitted formulas, not the default benchmark
+  configuration.
+- Reason: the 2026-06-17 shape-extension entry described the entire `bayesTLS`
+  comparison as constant-shape, while the later canonical manifest preserved
+  case-specific paper formulas. The manifest and `docs/design/06` are the source
+  of truth for each empirical comparator; the package default remains
+  constant-shape.
+- Consequence: user-facing summaries should distinguish default model settings
+  from case-specific matched formulas and should not imply that every empirical
+  comparator uses constant shapes.

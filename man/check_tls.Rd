@@ -37,22 +37,32 @@ transition.
 per temperature, with times on both sides of the transition.
 \item \code{no_mortality}: extend to hotter or longer exposures until mortality occurs.
 \item \code{all_mortality}: add cooler or shorter exposures that retain survivors.
-\item \code{threshold}: extend the design until observed survival straddles 0.5.
+\item \code{all_left_censored}: lower the detection limit or improve assay sensitivity
+until at least some responses are observed exactly.
+\item \code{all_left_censored_group}: lower the detection limit or improve assay
+sensitivity in each listed fitted group until some responses are observed
+exactly.
+\item \code{threshold}: if absolute LT50 is the target, extend the design so that
+observed survival straddles 0.5 within each listed group. The relative
+4PL midpoint lies halfway between the fitted lower and upper asymptotes.
 \item \code{up_not_approached} / \code{low_not_approached}: add milder / harsher conditions
 approaching survival 1 / 0, or do not interpret that asymptote.
-\item \code{ctmax_extrapolated}: expand the assayed temperature range to bracket CTmax;
-otherwise report it explicitly as extrapolated.
+\item \code{ctmax_extrapolated}: expand the assayed temperature range to bracket CTmax
+within each listed group, or report the affected estimates as temperature
+extrapolations.
 \item \code{phi_binomial_limit}: consider the simpler binomial family.
 }
 
 After changing the design or family, refit and rerun \code{check_tls()}. For an
 existing data set that cannot be augmented, use the warning to limit the
 scientific claim; \code{vignette("profile-likelihood")} explains the strict
-\code{fallback = FALSE} diagnostic and the default bootstrap recovery attempt.
+\code{fallback = FALSE} diagnostic. Fixed-effects fits can use a bootstrap fallback;
+random-effects fits use Wald intervals when a profile does not close.
 }
 
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 codes <- check_tls(fit)

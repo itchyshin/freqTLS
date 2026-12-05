@@ -115,13 +115,14 @@ test_that("optional Sharpe-Schoolfield repair reduces injury and warns it is uni
 })
 
 test_that("heat-injury functions accept the freq_tls workflow, matching the engine fit", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    tref = 1, seed = 1)
   std <- standardize_data(d, temp = "temp", duration = "duration",
-                          n_total = "total", n_surv = "survived")
-  wf <- fit_4pl(std, family = "binomial", t_ref = 1, quiet = TRUE)  # freq_tls
+                          n_total = "total", n_surv = "survived", duration_unit = "hours")
+  wf <- fit_4pl(std, family = "binomial", t_ref = 60, quiet = TRUE)  # freq_tls
   expect_s3_class(wf, "freq_tls")
-  trace <- data.frame(time = seq(0, 2, by = 0.1),
-                      temp = 34 + 4 * sin(seq(0, 2, by = 0.1)))
+  trace <- data.frame(time = seq(0, 120, by = 5),
+                      temp = 34 + 4 * sin(seq(0, 2 * pi, length.out = 25)))
 
   # predict_heat_injury: the workflow object unwraps to its engine fit, so the
   # prediction is identical to calling it on $fit directly.
@@ -132,5 +133,52 @@ test_that("heat-injury functions accept the freq_tls workflow, matching the engi
   # the fit for both the point trajectory and the bootstrap replicates).
   env <- heat_injury_envelope(wf, trace, nboot = 50, seed = 1)
   expect_true(all(c("time", "survival", "conf.low", "conf.high") %in% names(env)))
-  expect_s3_class(plot_heat_injury(wf, trace, nboot = 50, seed = 1), "ggplot")
+  plot <- plot_heat_injury(wf, trace, nboot = 50, seed = 1)
+  expect_s3_class(plot, "ggplot")
+  expect_identical(plot$labels$x, "Time (minutes)")
+  plot_hours <- plot_heat_injury(wf, trace, nboot = 10, seed = 1,
+                                 time_div = 60)
+  expect_identical(plot_hours$labels$x, "Time (hours)")
+})
+
+test_that("heat-injury prediction evaluates temperature-varying shape at each step", {
+  d <- simulate_tls(family = "binomial", temps = c(34, 36, 38),
+                    times = c(1, 2, 4, 8), CTmax = 36, z = 4, seed = 19)
+  std <- standardize_data(d, temp = "temp", duration = "duration",
+                          n_total = "total", n_surv = "survived",
+                          duration_unit = "minutes")
+  fit <- suppressWarnings(fit_4pl(std, k = ~ temp_c, t_ref = 60,
+                                  family = "binomial", quiet = TRUE))
+  trace <- data.frame(time = seq(0, 1, length.out = 5),
+                      temp = seq(34, 38, length.out = 5))
+  pred <- predict_heat_injury(fit, trace)
+  expect_equal(nrow(pred), nrow(trace))
+  expect_true(all(is.finite(pred$survival)))
+  expect_true(all(diff(pred$survival) <= 0))
+})
+
+test_that("heat-injury repair uses the left-step upper asymptote", {
+  traj <- freqTLS:::tls_injury_traj(
+    low = 0, up = c(0.6, 0.9), k = 2, CTmax = 35, z = 4, tref = 1,
+    time = c(0, 1), temp = c(35, 35), q = 0,
+    rep_rate = c(0.5, 0.5), irreversible = TRUE
+  )
+  expect_equal(traj$dose[2], 0.5, tolerance = 1e-9)
+})
+
+test_that("heat-injury uses standardized minute durations and trace time", {
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 23)
+  d_hours <- d
+  d_hours$duration <- d_hours$duration / 60
+  std_minutes <- standardize_data(d, temp = "temp", duration = "duration",
+    n_total = "total", n_surv = "survived", duration_unit = "minutes")
+  std_hours <- standardize_data(d_hours, temp = "temp", duration = "duration",
+    n_total = "total", n_surv = "survived", duration_unit = "hours")
+  fit_minutes <- suppressWarnings(fit_4pl(std_minutes, t_ref = 60,
+    family = "binomial", quiet = TRUE))
+  fit_hours <- suppressWarnings(fit_4pl(std_hours, t_ref = 60,
+    family = "binomial", quiet = TRUE))
+  trace <- data.frame(time = seq(0, 5, by = 1), temp = rep(37, 6))
+  expect_equal(predict_heat_injury(fit_minutes, trace),
+               predict_heat_injury(fit_hours, trace), tolerance = 1e-8)
 })

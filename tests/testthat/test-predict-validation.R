@@ -122,10 +122,10 @@ test_that("predict_survival_surface slices a grouped fit by group", {
 test_that("derive_lt validates arguments and inverts the curve", {
   fit <- pv_fit()
   expect_error(derive_lt(list(), temp = 36), "profile_tls")
-  expect_error(derive_lt(fit, p = 0, temp = 36), "single number in \\(0, 1\\)")
+  expect_error(derive_lt(fit, p = 0, temp = 36), "one probability")
   expect_error(derive_lt(fit, p = c(0.2, 0.5), temp = 36),
-               "single number in \\(0, 1\\)")
-  expect_error(derive_lt(fit, p = "a", temp = 36), "single number in")
+               "one probability")
+  expect_error(derive_lt(fit, p = "a", temp = 36), "one probability")
   expect_error(derive_lt(fit, p = 0.5), "non-empty numeric")
   expect_error(derive_lt(fit, p = 0.5, temp = character()), "non-empty numeric")
   expect_error(derive_lt(fit, p = 0.5, temp = c(36, NA)), "missing values")
@@ -149,6 +149,7 @@ test_that("derive_lt resolves a group and rejects a vector of groups", {
                "single group level")
 })
 
+
 test_that("derive_ctmax validates arguments and resolves groups", {
   fit <- pv_fit()
   expect_error(derive_ctmax(list()), "profile_tls")
@@ -160,7 +161,7 @@ test_that("derive_ctmax validates arguments and resolves groups", {
   expect_error(derive_ctmax(fit, surv = "a"), "single number")
 
   g <- pv_grouped()
-  expect_error(derive_ctmax(g, group = c("A", "B")), "single group level")
+  expect_error(derive_ctmax(g, group = c("A", "B")), "one non-missing fitted group level")
   ct_A <- derive_ctmax(g, group = "A")
   ct_B <- derive_ctmax(g, group = "B")
   est <- stats::setNames(g$estimates$estimate, g$estimates$parameter)
@@ -168,11 +169,11 @@ test_that("derive_ctmax validates arguments and resolves groups", {
   expect_equal(ct_B, est[["CTmax:B"]], tolerance = 1e-6, ignore_attr = TRUE)
 })
 
-test_that("derive_tcrit equals CTmax + z * log10(rate / 100) and validates rate", {
+test_that("derive_tcrit uses one-hour CTmax and validates rate", {
   fit <- pv_fit()
   est <- stats::setNames(fit$estimates$estimate, fit$estimates$parameter)
   expect_message(tc <- derive_tcrit(fit, rate = c(0.1, 1)), "T_crit")
-  expect_equal(tc, est[["CTmax"]] + est[["z"]] * log10(c(0.1, 1) / 100),
+  expect_equal(tc, est[["CTmax"]] + est[["z"]] * (log10(c(0.1, 1) / 100) - log10(60 / fit$tref)),
                ignore_attr = TRUE)
   expect_lt(tc[1], tc[2])
   expect_lt(tc[2], est[["CTmax"]])
@@ -186,10 +187,10 @@ test_that("derive_tcrit equals CTmax + z * log10(rate / 100) and validates rate"
   g <- pv_grouped()
   gest <- stats::setNames(g$estimates$estimate, g$estimates$parameter)
   expect_message(tcb <- derive_tcrit(g, rate = 1, group = "B"), "T_crit")
-  expect_equal(tcb, gest[["CTmax:B"]] + gest[["z:B"]] * log10(1 / 100),
+  expect_equal(tcb, gest[["CTmax:B"]] + gest[["z:B"]] * (log10(1 / 100) - log10(60 / g$tref)),
                tolerance = 1e-6, ignore_attr = TRUE)
   expect_error(suppressMessages(derive_tcrit(g, group = c("A", "B"))),
-               "single group level")
+               "one non-missing fitted group level")
 })
 
 test_that("conditional prediction adds the fitted random intercept on low", {

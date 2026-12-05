@@ -86,7 +86,9 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #' row: a hollow point marks the estimate and the subtitle flags the open
 #' interval. The eye is never fabricated from an open profile. A
 #' `"wald_fallback"` interval (e.g. `up`) still gets a lens, with the source
-#' noted in the caption.
+#' noted in the caption. Rows from non-monotone, failed, or optimizer-mismatched
+#' profiles are shown in orange with a status note; inspect `conf.status` and the
+#' profile curve before interpreting them.
 #'
 #' ## Raw data
 #' With `raw_data = TRUE`, the observed assay temperatures are drawn as a rug
@@ -113,16 +115,17 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #'   retained.
 #' @param legend Logical; show the interval-status legend (default `FALSE`).
 #' @param fallback,nboot,boot_seed,cores Forwarded to [confint.profile_tls()]:
-#'   control the parametric-bootstrap fallback for non-closing profiles (so the
-#'   eye draws an honest bootstrap lens instead of only a hollow point), make it
-#'   reproducible, and parallelise the refits. Defaults `TRUE`, `1000`, `NULL`,
-#'   and `1`.
+#'   control the fit-specific fallback for non-closing profiles (bootstrap for
+#'   fixed-effects fits, Wald for random-effects fits), make bootstrap runs
+#'   reproducible, and parallelise their refits. Defaults `TRUE`, `1000`,
+#'   `NULL`, and `1`.
 #' @param ... Reserved; must be empty.
 #'
 #' @return A `ggplot` object.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' plot_confidence_eye(fit, parm = c("CTmax", "z"))
@@ -170,7 +173,7 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
     method <- "wald"
   }
   # An RE-fit eye drawn on Wald (whether forced above or requested) carries an
-  # on-figure note that the calibrated profile interval is one call away, so the
+  # on-figure note that the profile-likelihood interval is one call away, so the
   # narrower interval is never shown without that signpost.
   re_wald <- tls_has_re(fit) && identical(method, "wald")
   if (!is.character(parm) || length(parm) == 0L) {
@@ -211,21 +214,26 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
   rel[status %in% c("open_lower", "open_upper", "open_both")] <- "interval open"
   rel[status == "wald_fallback"] <- "Wald/delta interval"
   rel[status == "bootstrap"] <- "bootstrap interval"
-  rel[is.na(ci$conf.low) | is.na(ci$conf.high)] <- "interval open"
+  irregular <- status %in% c("invalid_center", "optimizer_mismatch",
+                             "optimization_failed", "non_monotone")
+  rel[irregular] <- "profile needs inspection"
+  missing_limits <- is.na(ci$conf.low) | is.na(ci$conf.high)
+  rel[missing_limits & !irregular] <- "interval open"
   ci$.reliability <- factor(
     rel,
     levels = c("interval open", "Wald/delta interval", "bootstrap interval",
-               "confidence interval")
+               "profile needs inspection", "confidence interval")
   )
   fill_pal <- c(
     "interval open"          = "#d6604d",
     "Wald/delta interval"    = "#377eb8",
     "bootstrap interval"     = "#8073ac",
+    "profile needs inspection" = "#e08214",
     "confidence interval" = "#1b7837"
   )
 
   drawable <- is.finite(ci$conf.low) & is.finite(ci$conf.high)
-  any_open <- any(!drawable)
+  any_open <- any(rel == "interval open")
   none_drawable <- !any(drawable)
 
   g <- ggplot2::ggplot(ci, ggplot2::aes(x = .data$estimate, y = .data$.row))
@@ -341,17 +349,34 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
     shape_lab, rug_lab
   )
   caption <- paste(strwrap(caption, width = 74L), collapse = "\n")
-  subtitle <- if (none_drawable) {
-    "Profile open: no finite interval; hollow points only."
+  subtitle_parts <- character(0)
+  if (none_drawable) {
+    if (any_open) {
+      subtitle_parts <- c(subtitle_parts,
+                          "Profile open: no finite interval; hollow points only.")
+    } else if (any(irregular)) {
+      subtitle_parts <- c(subtitle_parts,
+                          "Profile needs inspection: no interval is reported; hollow points only.")
+    } else {
+      subtitle_parts <- c(subtitle_parts,
+                          "No finite interval is available; hollow points only.")
+    }
   } else if (any_open) {
-    "Open intervals shown as hollow points without a lens (weakly identified)."
-  } else if (re_wald) {
-    "Wald intervals (random-effects fit); use method = \"profile\" for the profile interval."
-  } else {
-    NULL
+    subtitle_parts <- c(subtitle_parts,
+                        "Open intervals shown as hollow points without a lens (weakly identified).")
   }
+  if (re_wald) {
+    subtitle_parts <- c(subtitle_parts,
+                        "Wald intervals (random-effects fit); use method = \"profile\" for the profile interval.")
+  }
+  if (any(irregular)) {
+    subtitle_parts <- c(subtitle_parts,
+                        "Orange marks a non-success profile status; inspect conf.status and the profile curve.")
+  }
+  subtitle <- if (length(subtitle_parts)) paste(subtitle_parts, collapse = " ") else NULL
   title <- if (isTRUE(annotate)) "Confidence Eyes for headline parameters" else NULL
-  if (!isTRUE(annotate) && !any_open && !none_drawable && !re_wald) subtitle <- NULL
+  if (!isTRUE(annotate) && !any_open && !none_drawable && !re_wald &&
+      !any(irregular)) subtitle <- NULL
 
   g + ggplot2::labs(
     x = NULL, y = NULL,
@@ -373,7 +398,8 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
 #' observed survival proportions overlaid as points. For a grouped fit the
 #' curves are faceted by group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
+#'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
 #' @param temps Numeric vector of temperatures to draw curves for. Defaults to
 #'   the distinct observed temperatures (capped at a readable number).
 #' @param times Numeric vector of durations to evaluate the smooth curve over.
@@ -383,9 +409,12 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
 #' @return A `ggplot` object.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-#' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-#'                family = "binomial", tref = 60)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
+#' dat <- standardize_data(d, temp = "temp", duration = "duration",
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes")
+#' fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+#'   method = "wald", quiet = TRUE)
 #' plot_survival_curves(fit)
 #'
 #' @export
@@ -477,7 +506,8 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
       y = "Survival probability",
       title = "Fitted survival vs duration",
       caption = sprintf(
-        "Fitted 4PL survival; points are observed proportions. CTmax defined at tref = %s %s.",
+        "Fitted %s survival; points are observed proportions. CTmax defined at tref = %s %s.",
+        fit$curve %||% "log-logistic",
         format(fit$tref), duration_unit %||% "input units"
       )
     )
@@ -493,28 +523,58 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
 #' `plot_tdt_curve()` draws the duration at which survival crosses a target
 #' probability `p` against
 #' temperature -- the classic thermal-death-time line, here read directly off the
-#' fitted 4PL via [derive_lt()]. With the default `p = NULL`, each line uses its
+#' fitted curve via [derive_lt()]. With the default `p = NULL`, each line uses its
 #' fitted relative midpoint `(low + up) / 2`, not necessarily absolute 50%
 #' survival. Supply a numeric `p` for an absolute survival threshold. Time is
 #' shown on a log10 axis. For a grouped fit a line is drawn per group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
+#'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
 #' @param p `NULL` (default) for the fitted relative midpoint, or an absolute
 #'   target survival probability in `(0, 1)`.
 #' @param temps Numeric vector of temperatures. Defaults to a sequence over the
 #'   observed temperature range.
+#' @param panels Which duration scale to draw: "log" (default), "linear", or
+#'   "both". The log default preserves prior freqTLS behavior; bayesTLS defaults
+#'   to both panels.
+#' @param colour Optional fixed line colour. When NULL (default), grouped fits
+#'   use the group colour aesthetic.
+#' @param target_surv Alias for p. Accepts a numeric survival probability,
+#'   "relative", or "absolute" (which means 0.5).
 #' @param ... Reserved; must be empty.
 #'
-#' @return A `ggplot` object.
+#' @return A ggplot for one panel. For panels = both, returns a patchwork object
+#'   when patchwork is installed, or a named list of linear and log ggplots
+#'   otherwise.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-#' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-#'                family = "binomial", tref = 60)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
+#' dat <- standardize_data(d, temp = "temp", duration = "duration",
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes")
+#' fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+#'   method = "wald", quiet = TRUE)
 #' plot_tdt_curve(fit)
 #'
 #' @export
-plot_tdt_curve <- function(fit, p = NULL, temps = NULL, ...) {
+plot_tdt_curve <- function(fit, p = NULL, temps = NULL,
+                           panels = c("log", "linear", "both"),
+                           colour = NULL, target_surv = NULL, ...) {
+  panels <- match.arg(panels)
+  if (!is.null(target_surv)) {
+    if (!is.null(p)) {
+      cli::cli_abort("Supply {.arg p} or {.arg target_surv}, not both.")
+    }
+    if (is.character(target_surv)) {
+      if (length(target_surv) != 1L || is.na(target_surv) ||
+          !target_surv %in% c("relative", "absolute")) {
+        cli::cli_abort("Character {.arg target_surv} must be {.val relative} or {.val absolute}.")
+      }
+      p <- if (target_surv == "relative") NULL else 0.5
+    } else {
+      p <- target_surv
+    }
+  }
   dots <- list(...)
   if (length(dots) > 0L) {
     cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
@@ -546,10 +606,10 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL, ...) {
     grp <- if (grouped) lev else NULL
     target_p <- p
     if (is.null(target_p)) {
-      nd <- data.frame(temp = temps[1L])
+      nd <- data.frame(temp = temps)
       if (grouped) nd$group <- grp
       pars <- tls_predict_pars(fit, nd)
-      target_p <- (pars$low[1L] + pars$up[1L]) / 2
+      target_p <- (pars$low + pars$up) / 2
     }
     data.frame(
       temp = temps,
@@ -567,41 +627,60 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL, ...) {
 
   relative_default <- is.null(p)
   aes_line <- if (grouped) {
-    ggplot2::aes(x = .data$temp, y = .data$lt, colour = .data$group)
+    ggplot2::aes(x = .data$temp, y = .data$lt,
+                 group = .data$group, colour = .data$group)
   } else {
     ggplot2::aes(x = .data$temp, y = .data$lt)
   }
 
-  p_plot <- ggplot2::ggplot(line_df, aes_line) +
-    ggplot2::geom_line(linewidth = 0.9) +
-    ggplot2::scale_y_log10() +
-    ggplot2::theme_minimal() +
-    ggplot2::labs(
-      x = "Temperature (\u00b0C)",
-      y = if (relative_default) {
-        sprintf("Duration to relative midpoint (%s; log scale)", duration_unit %||% "input units")
-      } else {
-        sprintf("Duration to %d%% survival (%s; log scale)", round(100 * p),
-                duration_unit %||% "input units")
-      },
-      title = "Thermal death-time curve",
-      caption = paste(strwrap(if (relative_default) {
-        sprintf("Duration at each fitted relative midpoint (low + up) / 2, read off the 4PL midpoint at tref = %s %s.",
-                format(fit$tref), duration_unit %||% "input units")
-      } else {
-        sprintf("Duration at which fitted survival crosses %.2f (absolute threshold) at tref = %s %s.",
-                p, format(fit$tref), duration_unit %||% "input units")
-      }, width = 88L), collapse = "\n")
-    ) +
-    ggplot2::theme(
-      plot.caption = ggplot2::element_text(hjust = 0),
-      plot.margin = ggplot2::margin(5.5, 12, 16, 12)
-    )
-  if (grouped) {
-    p_plot <- p_plot +
-      ggplot2::scale_colour_viridis_d(name = NULL, option = "D", end = 0.85)
+  build_panel <- function(log_scale) {
+    line_layer <- if (is.null(colour) && grouped) {
+      ggplot2::geom_line(linewidth = 0.9)
+    } else {
+      ggplot2::geom_line(colour = colour %||% "#146C7C", linewidth = 0.9)
+    }
+    panel <- ggplot2::ggplot(line_df, aes_line) + line_layer +
+      ggplot2::theme_minimal() +
+      ggplot2::labs(
+        x = "Temperature (\u00b0C)",
+        y = if (relative_default) {
+          sprintf("Duration to relative midpoint (%s%s)",
+                  duration_unit %||% "input units",
+                  if (log_scale) "; log scale" else "")
+        } else {
+          sprintf("Duration to %d%% survival (%s%s)", round(100 * p),
+                  duration_unit %||% "input units",
+                  if (log_scale) "; log scale" else "")
+        },
+        title = "Thermal death-time curve",
+        caption = paste(strwrap(if (relative_default) {
+          sprintf("Duration at each fitted relative midpoint (low + up) / 2, read off the fitted curve midpoint at tref = %s %s.",
+                  format(fit$tref), duration_unit %||% "input units")
+        } else {
+          sprintf("Duration at which fitted survival crosses %.2f (absolute threshold) at tref = %s %s.",
+                  p, format(fit$tref), duration_unit %||% "input units")
+        }, width = 88L), collapse = "\n")
+      ) +
+      ggplot2::theme(
+        plot.caption = ggplot2::element_text(hjust = 0),
+        plot.margin = ggplot2::margin(5.5, 12, 16, 12)
+      )
+    if (grouped && is.null(colour)) {
+      panel <- panel +
+        ggplot2::scale_colour_viridis_d(name = NULL, option = "D", end = 0.85)
+    }
+    if (log_scale) panel <- panel + ggplot2::scale_y_log10()
+    panel
   }
-  p_plot
+  if (panels == "linear") return(build_panel(FALSE))
+  if (panels == "log") return(build_panel(TRUE))
+  linear <- build_panel(FALSE)
+  log <- build_panel(TRUE)
+  if (requireNamespace("patchwork", quietly = TRUE)) {
+    patchwork::wrap_plots(linear, log, ncol = 2)
+  } else {
+    list(linear = linear, log = log)
+  }
 }
 
 #' Plot the fitted survival surface over temperature and duration
@@ -611,7 +690,8 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL, ...) {
 #' [predict_survival_surface()]. Duration is on a log10 axis. For a grouped fit
 #' the surface is faceted by group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
+#'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
 #' @param temps,times Numeric grids passed to [predict_survival_surface()].
 #'   Defaults span the observed ranges.
 #' @param contour Logical; overlay contour lines (default `TRUE`).
@@ -620,9 +700,12 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL, ...) {
 #' @return A `ggplot` object.
 #'
 #' @examples
-#' d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
-#' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-#'                family = "binomial", tref = 60)
+#' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+#'                   CTmax = 36, z = 4, tref = 60, seed = 1)
+#' dat <- standardize_data(d, temp = "temp", duration = "duration",
+#'   n_total = "total", n_surv = "survived", duration_unit = "minutes")
+#' fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
+#'   method = "wald", quiet = TRUE)
 #' plot_survival_surface(fit)
 #'
 #' @export
@@ -661,7 +744,8 @@ plot_survival_surface <- function(fit, temps = NULL, times = NULL,
       x = "Temperature (\u00b0C)",
       y = sprintf("Exposure duration (%s; log scale)", duration_unit %||% "input units"),
       title = "Fitted survival surface",
-      caption = sprintf("Fitted 4PL survival probability. CTmax defined at tref = %s %s.",
+        caption = sprintf("Fitted %s survival probability. CTmax defined at tref = %s %s.",
+                          fit$curve %||% "log-logistic",
                         format(fit$tref), duration_unit %||% "input units")
     )
 

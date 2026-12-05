@@ -2,21 +2,30 @@
 
 > **For agentic workers:** This is the canonical SPEC + plan (doubles as repo `SPEC.md`). Every implementing agent reads this first. Use superpowers:subagent-driven-development / executing-plans; steps use checkbox (`- [ ]`) syntax. Definition of Done is in §2.
 
-**Current goal (0.1.0):** Deliver a focused, experimental
-maximum-likelihood / profile-likelihood R package whose empirical teaching
-cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14; commit
-`76510412e06c594c96894a1baba1f0e1a34a5aea`) as closely as the frequentist
-engine permits. Organisms, datasets, filters, endpoints, formulas, thresholds,
-reference times, and estimands match; inference and uncertainty language remain
-explicitly frequentist.
+**Current goal (0.2.0 candidate, not yet released):** Maintain a focused,
+experimental maximum-likelihood / profile-likelihood R package whose empirical
+teaching cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14;
+commit `76510412e06c594c96894a1baba1f0e1a34a5aea`). The canonical data,
+filters, endpoints, and estimands match the case manifest; formulas, thresholds,
+and reference times follow each case's explicit specification. Some comparisons
+use case-specific shape formulas while the package default remains
+constant-shape. Inference and uncertainty language remain explicitly
+frequentist.
+
+The design description below records the original 0.1.0 architecture and
+scope. The current implementation status, including 0.2.0 candidate additions
+and unsupported boundaries, is maintained in `docs/design/46-capability-matrix.md`
+and `docs/dev-log/known-limitations.md`.
 
 Brown shrimp and life-stage zebrafish are benchmark-only legacy fixtures, not
 active examples. Canonical cases are oxygen-gradient zebrafish, cereal aphids,
 Snow-gum PSII, and both supported *Drosophila suzukii* endpoints. Censored-time
 and hurdle-productivity analyses remain bayesTLS-only.
 
-**Architecture:** small purpose-built TMB C++ 4PL likelihood (binomial,
-beta-binomial, and beta; direct `CTmax`/`log_z` midpoint reparameterisation) +
+**Architecture:** small purpose-built TMB C++ likelihood with log-logistic
+(default), log-normal, and two midpoint-centred Weibull survival curves
+(binomial, beta-binomial, and beta responses; direct `CTmax`/`log_z`
+midpoint reparameterisation) +
 column and formula R interfaces + profile-likelihood machinery adapted from
 drmTMB's `confint`/`tmbprofile` patterns + a pinned canonical bayesTLS
 comparator cache + live freqTLS refits + Confidence-Eye visuals
@@ -78,10 +87,10 @@ Plus job-function agents to copy: `reviewer`, `documentation-writer`, `pkgdown-e
 drmTMB ships a reusable kit at `docs/agent-kit/` (`README.md`, `team-roles.md`, `bootstrap-checklist.md`, `project-memory-policy.md`, `templates/{AGENTS.md,CLAUDE.md,.agents/skills/*}`). **Phase 0 copies this kit and adapts it for freqTLS** rather than reinventing.
 
 Stand up:
-- **`.claude/agents/`** (13 named + 4 job-function `.md`) and **`.codex/agents/`** (`.toml` mirrors, 1-to-1) — adapt each agent body's context to freqTLS scope (4PL, direct CTmax/z, profile CIs, benchmark-vs-bayesTLS).
-- **`AGENTS.md`** — sections mirroring drmTMB: Core Scope (single-stage 4PL TLS; binomial and beta-binomial counts plus beta continuous proportions; direct CTmax/z; experimental-0.1.0 boundaries); Design Rules (every family needs simulation tests; every exported fn needs roxygen; parameterisation changes update `docs/design/01-…`; likelihood changes update `docs/design/03-…`; every change updates `check-log.md`; completed tasks write after-task reports; ported drmTMB code documents provenance in `inst/COPYRIGHTS`); Standard Commands; Recovery Checkpoints; **Definition of Done**; Writing Style; Multi-Agent Collaboration (name→agent map); Standing Review Roles; Team-Improvement loop; pkgdown policy.
+- **`.claude/agents/`** (13 named + 4 job-function `.md`) and **`.codex/agents/`** (`.toml` mirrors, 1-to-1) — adapt each agent body's context to freqTLS scope (default log-logistic 4PL plus optional midpoint-centered curves, direct CTmax/z, profile CIs, benchmark-vs-bayesTLS).
+- **`AGENTS.md`** — sections mirroring drmTMB: Core Scope (single-stage thermal-survival models with a default log-logistic 4PL and optional midpoint-centered log-normal and Weibull curves; binomial and beta-binomial counts plus beta continuous proportions; direct CTmax/z midpoint; experimental boundaries); Design Rules (every family needs simulation tests; every exported fn needs roxygen; parameterisation changes update `docs/design/01-…`; likelihood changes update `docs/design/03-…`; every change updates `check-log.md`; completed tasks write after-task reports; ported drmTMB code documents provenance in `inst/COPYRIGHTS`); Standard Commands; Recovery Checkpoints; **Definition of Done**; Writing Style; Multi-Agent Collaboration (name→agent map); Standing Review Roles; Team-Improvement loop; pkgdown policy.
 - **`CLAUDE.md`** — points to `AGENTS.md` as source of truth; sets freqTLS-specific invariants (stable names `CTmax`,`z`,`log_z`,`low`,`up`,`k`,`phi`; relative threshold default; "confidence" language, never "posterior"; sibling boundary vs bayesTLS & drmTMB).
-- **`.agents/skills/`** — adapt drmTMB skills: `tmb-likelihood-review` (Gauss), `figure-visual-audit` (Florence; Confidence Eye), `add-simulation-test`/`simulation-test-plan` (Curie), `after-task-audit` (Rose; with freqTLS `rg` patterns: `CTmax|log_z|tref|relative|absolute|beta_binomial`), `prose-style-review`, `release-readiness-review`. **New:** `profile-ci-review` (Fisher — equivariance `ci_z==exp(ci_log_z)`, χ² cutoff, open/boundary/multimodal handling) and `benchmark-vs-bayesTLS-audit` (Jason/Rose — fair config, cache provenance, R-SHRIMP).
+- **`.agents/skills/`** — adapt drmTMB skills: `tmb-likelihood-review` (Gauss), `figure-visual-audit` (Florence; Confidence Eye), `add-simulation-test`/`simulation-test-plan` (Curie), `after-task-audit` (Rose; with freqTLS `rg` patterns: `CTmax|log_z|tref|relative|absolute|beta_binomial`), `prose-style-review`, `release-readiness-review`. **New:** `profile-ci-review` (Fisher — equivariance `ci_z==exp(ci_log_z)`, profile-t cutoff, open/non-monotone handling) and `benchmark-vs-bayesTLS-audit` (Jason/Rose — fair config, cache provenance, R-SHRIMP).
 - **`.claude/hooks/session-start.sh`** — adapt drmTMB's idempotent R/TMB toolchain setup; `.claude/settings.json` (SessionStart hook).
 
 **Definition of Done (verbatim from drmTMB):** *"A feature is done only when implementation, tests, documentation, examples, check logs, after-task notes, and review are all present."*
@@ -111,10 +120,10 @@ docs/dev-log/
 ## 4. Project docs (vision / roadmap / status) + sync protocol
 
 - **`docs/design/00-vision.md`** — freqTLS identity: *the fast, prior-free, profile-likelihood complement to bayesTLS*. Core idea: direct CTmax/z parameterisation → directly profile-able headline quantities + honest identifiability diagnostics. Signature features: profile-likelihood confidence intervals (Confidence Eyes) for CTmax & z, and the 12-warning identifiability story. Audience: thermal-biology ecologists. Sibling boundary: bayesTLS (Bayesian, broad workflow, heat-injury) and drmTMB (general distributional regression).
-- **`ROADMAP.md`** — phases 0–N with status (initial/implemented/planned), version status line, release boundary, links to the capability matrix. Experimental `0.1.0` retains binomial and beta-binomial counts, beta continuous proportions, shared shape by default, grouped CTmax/z, profile/Wald/bootstrap CIs, and the canonical benchmark.
+- **`ROADMAP.md`** — phases 0–N with status (implemented/planned), current version status, release boundary, and links to the capability matrix. It records the 0.1.0 boundary and the 0.2.0 extensions, including optional midpoint-centred curves and broader paper-model coverage.
 - **`README.Rmd`** — "Start here" links · **Credit / origins** (TLS framework is bayesTLS's; Noble/Arnold/Pottier are co-authors) · preview status (intentionally bounded) · install · quick example · model equation · experimental lifecycle badge · data credits.
 - **`NEWS.md`** — version history.
-- **Design docs** (`docs/design/`, numbered like drmTMB): `00-vision`, `01-model-and-parameterisation` (4PL + direct CTmax/z + equivalence to bayesTLS), `02-family-registry` (binomial, beta-binomial, and the tested Beta family), `03-likelihoods` (symbolic + C++ notes), `04-profile-likelihood` (algorithm/targets/transforms/diagnostics), `05-testing-strategy`, `06-benchmark-protocol` (canonical parity, cache, diagnostics, legacy boundary), `07-collaboration-and-site`, `10-after-task-protocol`, `46-capability-matrix` (fitted-vs-planned = the missing-cell audit), `90-bayesTLS-critique` (the §5 balanced critique, cited, as a durable record).
+- **Design docs** (`docs/design/`, numbered like drmTMB): `00-vision`, `01-model-and-parameterisation` (default log-logistic 4PL, optional midpoint-centered curves, direct CTmax/z midpoint, and the restricted bayesTLS match), `02-family-registry` (binomial, beta-binomial, and the tested Beta family), `03-likelihoods` (symbolic + C++ notes), `04-profile-likelihood` (algorithm/targets/transforms/diagnostics), `05-testing-strategy`, `06-benchmark-protocol` (canonical parity, cache, diagnostics, legacy boundary), `07-collaboration-and-site`, `10-after-task-protocol`, `46-capability-matrix` (fitted-vs-planned = the missing-cell audit), `90-bayesTLS-critique` (the §5 balanced critique, cited, as a durable record).
 - **Consistency rule (one work ledger):** whenever capability is added/removed, update in the SAME commit — `README` + `ROADMAP` + `NEWS` + `docs/dev-log/known-limitations.md` + the relevant design doc; write an after-task report whose Consistency Review runs `rg` stale-wording scans; check PR overlap before editing shared files (`check-log.md`, `known-limitations.md`). GitHub Issues ↔ after-task ↔ ROADMAP kept in sync.
 
 ---
@@ -138,11 +147,11 @@ Directive: *"Dan's team checked a lot — critical but balanced, don't just acce
 
 ## 6. Locked model + equivalence (verified from bayesTLS source)
 
-4PL, `logd = log10(duration)`: `p = low + (up-low)/(1 + exp(k*(logd - mid)))`, `k = exp(logk)`.
+The default log-logistic 4PL, `logd = log10(duration)`: `p = low + (up-low)/(1 + exp(k*(logd - mid)))`, `k = exp(logk)`. Optional log-normal and two Weibull mean curves use the same `mid` but their own normalized kernels and steepness scales; they are not covered by the bayesTLS equivalence claim.
 bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_temp_c*(T-Tbar)`; `z=-1/b_mid_temp_c`; `CTmax(tref)=Tbar+(log10(tref)-b_mid_Intercept)/b_mid_temp_c` (`fit_4pl.R:88-94`, `extract_tdt.R:89-90,144-146`).
 
 **freqTLS direct reparam:** `z_i=exp(eta_logz_i)`, `CT_i=X_CT_i·beta_CT`, `mid_i=log10(tref)-(T_i-CT_i)/z_i`.
-**Equivalence:** expand → `β1=-1/z`, `β0=log10(tref)+(CT-Tbar)/z` ⇒ `z=-1/β1`, `CT=Tbar+(log10(tref)-β0)/β1` (exactly bayesTLS). Same `(low,up,k)`; smooth invertible reparam (Jacobian nonsingular while z finite) ⇒ **same likelihood/curve/MLE**, but CTmax,z are coordinates → directly profile-able. Profile likelihood is equivariant under monotone reparam ⇒ z-profile = `exp()` of log_z-profile.
+**Equivalence:** expand → `β1=-1/z`, `β0=log10(tref)+(CT-Tbar)/z` ⇒ `z=-1/β1`, `CT=Tbar+(log10(tref)-β0)/β1` (the bayesTLS map). With the same likelihood, bounds, and common slope domain `β1 < 0`, the smooth invertible reparameterisation gives the same curve and MLE for the log-logistic configuration. It does not imply equal Bayesian posteriors under independently specified priors. CTmax and z are freqTLS coordinates and can be profiled directly. Profile ordinates agree at corresponding `z` and `log_z` coordinates; the `z` interval is `exp()` of the `log_z` interval.
 
 ## 7. Key design decisions
 
@@ -152,16 +161,17 @@ bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_
 | **Authorship** | Shinichi Nakagawa (`aut`,`cre`) **+ Daniel W. A. Noble, Pieter A. Arnold, Patrice Pottier (`aut`)** | TLS framework is bayesTLS's, not ours alone. Confirm with them before release (a person should agree to being listed). |
 | **Midpoint param** | Direct `CTmax` + `log_z` | makes headline quantities profile-able (§6). |
 | **Asymptote reparam** | **Disjoint bounds** (bayesTLS `compute_4pl_bounds`) `low=low_min+low_w·plogis(beta_low)`, `up=up_min+up_w·plogis(beta_up)` | split `[lower,upper]` at the midpoint so `low<up` unconstrained; shares the bayesTLS contract; `up` is a direct coordinate. (P1 reversed the earlier nested gap.) Cost: `up` profile not yet wired → Wald/delta (§10). |
+| **2PL / custom asymptotes** | 0.2.0 candidate supports `bounds`, `fixed_low`, and `fixed_up` | default remains the 4PL with estimated asymptotes and `bounds=c(0,1)`; exact fixed values are constant and must preserve `low<up`; both fixed values give a 2PL. Candidate capability remains unreleased pending exact-source validation. |
 | **Families in experimental 0.1.0** | binomial, beta-binomial(`phi`), beta(`phi`) | counts plus continuous proportions in `(0, 1)`. |
 | **Temp effect** | midpoint-only by default; optional independent fixed designs on `low/up/log_k` | the default matches bayesTLS constant-shape for a fair benchmark. |
-| **Predictors / groups** | column + `tls_bf()` formula interfaces; fixed effects on direct coordinates; one independent random intercept on `CTmax`, `log_z`, `low`, or `log_k` | grouped headline parameters remain direct/profile-able; unsupported targets route honestly to Wald/bootstrap. |
+| **Predictors / groups** | column + `tls_bf()` formula interfaces; fixed effects on direct coordinates; multiple additive independent random intercepts on `CTmax`, one on `log_z`, `low`, or `log_k` | grouped headline parameters remain direct/profile-able; unsupported targets route honestly to Wald/bootstrap. |
 | **`y`,`n` in TMB** | `DATA_VECTOR` (Type) not IVECTOR | beta-binomial needs `lgamma(y+a)`, `a` a `Type`. |
 | **Uncertainty visuals** | **Confidence Eye, NOT posterior densities** (§13) | freqTLS yields *confidence* intervals; posterior visuals would mislead. Distinct identity vs bayesTLS; teaching contrast in the comparison vignette. Florence-owned gate. |
-| **Time unit** | data's native unit (hours); `tref` in same unit (CTmax@1h); pin matching `t_ref`/`time_multiplier` when calling bayesTLS | avoids unit mismatch (R-UNITS). |
+| **Time unit** | `standardize_data()` records the supplied unit and converts duration to minutes; `tref` is in minutes (CTmax@1h); pin matching `t_ref`/`time_multiplier` when calling bayesTLS | avoids unit mismatch (R-UNITS). |
 
 **Non-goals for experimental 0.1.0:** time-to-event and multi-trait responses; fitted
 heat-injury/repair dynamics; an absolute-threshold default; correlated,
-random-slope, crossed, nested, or `up` random effects; universal profiles for
+random-slope, nested, or `up` random effects; universal profiles for
 `up`, variance components, or continuous shape slopes; Bayesian/posterior
 inference.
 
@@ -227,23 +237,25 @@ PARAMETER(beta_low); PARAMETER(beta_up); PARAMETER(beta_logk);
 PARAMETER_VECTOR(beta_CT); PARAMETER_VECTOR(beta_logz); PARAMETER(log_phi);
 Type eps=1e-12, low=low_min+low_w*invlogit(beta_low), up=up_min+up_w*invlogit(beta_up),
      k=exp(beta_logk), phi=exp(log_phi);
+int curve_code=0; // log-logistic default; alternatives use their centered kernels
 vector<Type> CT=X_CT*beta_CT, logz=X_logz*beta_logz; Type nll=0;
 for(int i=0;i<y.size();++i){
   Type z_i=exp(logz(i)), mid=log10_tref-(temp(i)-CT(i))/z_i, eta=k*(log_time(i)-mid);
-  Type p=low+(up-low)*invlogit(-eta);
+  Type p=low+(up-low)*F_curve(eta, curve_code);
   p=CppAD::CondExpLt(p,eps,eps,CppAD::CondExpGt(p,Type(1)-eps,Type(1)-eps,p));
   if(family_code==0) nll-=dbinom(y(i),n(i),p,true);
-  else { Type a=p*phi,b=(Type(1)-p)*phi,yf=n(i)-y(i);
-    nll-=lgamma(n(i)+1)-lgamma(y(i)+1)-lgamma(yf+1)+lgamma(phi)-lgamma(n(i)+phi)
+  else { Type a=CppAD::CondExpLt(p*phi,Type(1e-8),Type(1e-8),p*phi);
+    Type b=CppAD::CondExpLt((Type(1)-p)*phi,Type(1e-8),Type(1e-8),(Type(1)-p)*phi),yf=n(i)-y(i);
+    nll-=lgamma(n(i)+1)-lgamma(y(i)+1)-lgamma(yf+1)+lgamma(a+b)-lgamma(n(i)+a+b)
         +lgamma(y(i)+a)-lgamma(a)+lgamma(yf+b)-lgamma(b); } }
 vector<Type> z_group=exp(beta_logz);
 REPORT(low);REPORT(up);REPORT(k);REPORT(phi);REPORT(beta_CT);REPORT(z_group);
 ADREPORT(low);ADREPORT(up);ADREPORT(k);ADREPORT(beta_CT);ADREPORT(beta_logz);ADREPORT(z_group);
 if(family_code==1) ADREPORT(phi); return nll;
 ```
-Stability: `invlogit(-eta)`; nested `CondExp` clamp; optional shape floor on `a,b`; log-scale `k,phi,z`. Include drmTMB's Boolean.h pre-include guard; `.h` headers.
+Stability: curve-specific stable kernels (including saturation-safe Weibull transforms); nested `CondExp` clamp; optional shape floor on `a,b`; log-scale `k,phi,z`. Include drmTMB's Boolean.h pre-include guard; `.h` headers.
 
-`fit_tls(data, y, n, time, temp, group=NULL, family=c("beta_binomial","binomial"), tref=1, start=NULL, control=list(), trace=FALSE)` — tidy-eval columns; starts `beta_low=qlogis((0.05−low_min)/low_w)`, `beta_up=qlogis((0.95−up_min)/up_w)`, `beta_logk=log(5)`, `beta_CT=median(temp)/group`, `beta_logz=log(3)`, `log_phi=log(100)`; map fixes `log_phi=factor(NA)` for binomial; S3 `class=c("profile_tls","tls_fit")` with call/family/tref/group_levels/data_summary/par/estimates/vcov/logLik/df/AIC/convergence{code,pdHess,message}/name_map/obj/opt/sdreport.
+`fit_tls(x, y, n, time, temp, group=NULL, family=c("beta_binomial","binomial","beta"), tref=NULL, start=NULL, control=list(), trace=FALSE, curve="loglogistic")` — tidy-eval columns; `tref=NULL` resolves to 60 minutes (one hour), and bare column/formula data must already use minutes; the curve selects log-logistic, log-normal, or either Weibull kernel; starts `beta_low=qlogis((0.05−low_min)/low_w)`, `beta_up=qlogis((0.95−up_min)/up_w)`, `beta_logk=log(5)`, `beta_CT=median(temp)/group`, `beta_logz=log(3)`, `log_phi=log(100)`; map fixes `log_phi=factor(NA)` for binomial; S3 `class=c("profile_tls","tls_fit")` with call/family/tref/group_levels/data_summary/par/estimates/vcov/logLik/df/AIC/convergence{code,pdHess,message}/name_map/obj/opt/sdreport.
 
 ## 10. Profile-likelihood strategy + diagnostics
 
@@ -259,7 +271,7 @@ Per scalar target ψ: fit MLE `θ̂,ℓ̂`; fix ψ's unconstrained coordinate, r
 | `up` | re-root `(up,low-frac)` native | identity (else Wald/delta) |
 | contrasts `ΔCTmax`,`Δlog_z` | reference+contrast recoding | identity (ratio z=`exp(Δlog_z)`) |
 
-**12 warnings (the bayesTLS gap-filler; emit, never silent):** 1 <3 temps; 2 <3 durations (overall+per-temp); 3 no mortality; 4 all mortality; 5 threshold never crossed; 6 asymptote not approached; 7 CTmax extrapolated; 8 phi→binomial limit; 9 profile not closing (open CI + "weakly identified — consider bayesTLS/bootstrap"); 10 MLE on boundary ("interval calibration unreliable"); 11 non-monotone/multimodal profile; 12 inner non-convergence (NA).
+**12 warnings (the bayesTLS gap-filler; emit, never silent):** 1 <3 temps; 2 <3 durations (overall+per-temp); 3 no mortality; 4 all mortality; 5 threshold never crossed; 6 asymptote not approached; 7 CTmax extrapolated; 8 phi→binomial limit; 9 profile not closing (open CI + "weakly identified — consider bayesTLS/bootstrap"); 10 profile deviance below zero away from the reported estimate (possible boundary/non-interior solution or optimizer mismatch; calibration may be unreliable); 11 non-monotone/multimodal profile; 12 inner non-convergence (NA).
 
 **Ship stance:** *profile gives fast, prior-free, asymmetry-respecting CIs when
 the MLE is interior and the data identify ψ; for boundary asymptotes, very sparse

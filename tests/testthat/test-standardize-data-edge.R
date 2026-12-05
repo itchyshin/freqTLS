@@ -12,7 +12,7 @@ sd_raw <- function() {
 }
 
 std <- function(data = sd_raw(), ...) {
-  standardize_data(data, temp = "temp", duration = "dur", ...)
+  standardize_data(data, temp = "temp", duration = "dur", duration_unit = "minutes", ...)
 }
 
 test_that("exactly one response encoding must be supplied", {

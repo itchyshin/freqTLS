@@ -74,7 +74,7 @@ test_that("tls() prints, returns flat summaries, and rejects non-fits", {
   expect_s3_class(res, "tls")
   expect_identical(res$meta$params, "z")
   out <- utils::capture.output(ret <- print(res))
-  expect_match(out[1], "<tls> relative threshold; quantities: z \\(wald intervals\\)")
+  expect_match(out[1], "<tls> z .*wald intervals")
   expect_identical(ret, res)
   est_z <- fit$estimates$estimate[fit$estimates$parameter == "z"]
   expect_equal(res$summary$median, est_z, tolerance = 1e-6)

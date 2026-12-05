@@ -77,7 +77,7 @@ test_that("print.freq_tls summarises the data, family, and convergence", {
   raw <- simulate_tls(family = "binomial", group = c("A", "B"),
                       CTmax = c(34, 38), z = c(3, 5), seed = 6)
   dat <- standardize_data(raw, temp = "temp", duration = "duration",
-                          n_total = "total", n_surv = "survived")
+                          n_total = "total", n_surv = "survived", duration_unit = "minutes")
   wf <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
   out <- utils::capture.output(res <- print(wf))
   expect_identical(out[1], "<freq_tls>")

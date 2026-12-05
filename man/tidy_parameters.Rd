@@ -22,16 +22,24 @@ tidy_parameters(
 \item{method}{Either \code{"wald"} (default) or \code{"profile"}.}
 }
 \value{
-A \link[tibble:tibble]{tibble} with one row per natural-scale parameter
-and the columns \code{parameter}, \code{group}, \code{estimate}, \code{std.error},
-\code{conf.low}, \code{conf.high}, \code{interval_type}, and \code{scale}. \code{scale} is the link
-on which the interval was constructed (\code{"identity"}, \code{"log"}, or
-\code{"logit"}); \code{interval_type} is \code{"wald"} or \code{"profile"}.
+A \link[tibble:tibble]{tibble} with one row per fitted parameter and
+columns \code{parameter}, \code{group}, \code{estimate}, \code{std.error},
+\code{conf.low}, \code{conf.high}, \code{interval_type}, and \code{scale}. \code{scale} describes
+displayed values: \code{"natural"} for response-scale parameters, or the fitted
+link (\code{"identity"}, \code{"log"}, or \code{"logit"}) for general coefficients.
+General \code{low}, \code{up}, and \code{k} coefficients and their Wald limits are both on
+the fitted link scale. Covariate-model \code{z} rows are exponentiated
+multipliers and are reported on the natural scale.
+\code{interval_type} is \code{"wald"}, \code{"profile"}, \code{"fixed"} for exact fitted
+asymptotes, or \code{"none"} when confidence intervals were not requested.
 }
 \description{
-\code{tidy_parameters()} returns a broom-style tibble of the natural-scale
-parameter estimates with optional Wald confidence intervals. The intervals
-are computed on the internal (unconstrained / link) scale as
+\code{tidy_parameters()} returns a broom-style tibble with one row for each
+fitted parameter or fixed-effect coefficient and optional Wald confidence
+intervals. Constant and one-hot shape designs report natural-scale shape
+estimates. General shape designs report their regression coefficients on the
+fitted link scale because a slope has no natural-scale back-transform. Wald
+intervals for natural-scale parameters are computed on the internal (link) scale as
 \verb{estimate +/- z * std.error} and then back-transformed to the natural scale,
 so they respect each parameter's bounds (for example \code{z > 0}, \verb{0 < low < up})
 and are equivariant under the link. For \code{CTmax} (identity link) this is the
@@ -40,12 +48,14 @@ usual symmetric Wald interval.
 \details{
 With \code{method = "profile"} the intervals are profile-likelihood confidence
 intervals (see \code{\link[=confint.profile_tls]{confint.profile_tls()}}); with \code{method = "wald"} (default) they
-are the back-transformed internal-link Wald intervals. The returned shape is
-identical; only \code{interval_type} and the interval values differ. A profile that
+are back-transformed for natural-scale parameters and remain on the fitted
+link scale for general shape coefficients. The returned shape is identical;
+only \code{interval_type} and the interval values differ. A profile that
 does not close returns \code{NA} on the open side (never a fabricated bound).
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 tidy_parameters(fit)

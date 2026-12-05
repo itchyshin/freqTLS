@@ -4,7 +4,7 @@
 \alias{derive_tcrit}
 \title{Derive the critical temperature at a damage-rate floor (T_crit)}
 \usage{
-derive_tcrit(object, rate = 1, group = NULL)
+derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
@@ -14,6 +14,14 @@ derive_tcrit(object, rate = 1, group = NULL)
 
 \item{group}{Optional single group level (grouped fits only; required when the
 fit is grouped).}
+
+\item{target_surv}{One survival probability strictly between the fitted
+asymptotes. \code{NULL} (default) selects the relative midpoint.}
+
+\item{cell}{Optional named list of one-row predictor values for a general
+formula design whose CTmax cells combine source columns. For an absolute
+inversion, omit \code{temp}, \code{temp_c}, and the source column named in \code{temp()};
+the inversion sets those from its candidate temperature.}
 }
 \value{
 A numeric vector of critical temperatures (degrees C), one per \code{rate}.
@@ -22,13 +30,17 @@ A numeric vector of critical temperatures (degrees C), one per \code{rate}.
 \code{derive_tcrit()} returns the rate-multiplier critical temperature \code{T_crit}: the
 temperature at which the thermal-damage rate falls to a chosen low floor
 \code{rate}. It is the maximum-likelihood analogue of the \code{bayesTLS}
-\code{extract_tdt()} absolute-family \code{T_crit}, and follows directly from the fitted
-\code{CTmax} and \code{z}:
-\deqn{T_{crit} = CTmax + z \, \log_{10}(rate / 100).}
-Because \code{rate < 100} makes \code{log10(rate / 100) < 0} and \code{z > 0}, \code{T_crit} sits
-below \code{CTmax}: it is the lower thermal threshold at which damage becomes
-negligible (the temperature cutoff a heat-injury accumulation model treats as
-"no damage").
+\code{extract_tdt()} absolute-family \code{T_crit}. It first expresses the requested
+survival threshold at one hour, then applies the rate floor:
+\code{T_crit = CTmax - z * log10(60 / tref) + z * eta_curve((target_surv - low) / (up - low)) / k + z * log10(rate / 100)}.
+The inverse uses the selected curve family, including the log-logistic default.
+At \code{rate = 100}, the result is the one-hour temperature at \code{target_surv}.
+Lower rates place \code{T_crit} below that one-hour threshold for constant shapes.
+For temperature-varying shapes, freqTLS instead solves for a unique crossing
+at the equivalent exposure \code{60 * 100 / rate} minutes inside the observed
+temperature range.
+It is the temperature cutoff that a heat-injury accumulation model treats as
+negligible damage.
 }
 \details{
 \code{rate} is a damage-rate floor expressed as a \strong{percentage of the lethal dose
@@ -36,9 +48,17 @@ per hour}; \code{bayesTLS} brackets observed breakpoints with a default range of
 \code{0.1}--\code{1} \%/hour. Unlike the Bayesian path, which samples \code{rate} to fold an
 operational choice into the posterior, freqTLS treats \code{rate} as a fixed
 input and returns the deterministic transform of the fitted \code{CTmax} and \code{z}.
-To propagate uncertainty, apply the delta method to the joint \code{vcov()} of
-\code{CTmax} and \code{z}; the separate \code{CTmax} and \code{z} confidence intervals do not
+\code{target_surv} defaults to the fitted relative midpoint \code{(low + up) / 2};
+supply one probability strictly between the fitted asymptotes for an absolute
+threshold.
+For the default relative target, uncertainty depends on \code{CTmax} and \code{z}. For
+an explicit absolute \code{target_surv}, it also depends on \code{low}, \code{up}, and \code{k}.
+Apply the delta method to the joint covariance matrix of every parameter in
+the selected expression; separate marginal confidence intervals do not
 combine into a valid interval for \code{T_crit}.
+Relative \code{T_crit} remains defined for temperature-varying shapes because the
+midpoint correction is zero. An explicit absolute target uses a bounded root
+search and errors when the observed range does not contain exactly one crossing.
 For a random-effects fit this is a population-level derived quantity; it does
 not add a group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
 
@@ -47,7 +67,8 @@ for sublethal endpoints (knockdown, photosynthetic failure) the steeper \code{z}
 drives it implausibly low. \code{derive_tcrit()} says so, once per call.
 }
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 derive_tcrit(fit, rate = c(0.1, 1)) # lower thermal thresholds

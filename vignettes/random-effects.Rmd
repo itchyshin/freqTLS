@@ -17,15 +17,16 @@ knitr::opts_chunk$set(
 )
 ```
 
-This vignette is for a thermal biologist whose survival assays are **grouped** —
-colonies, clutches, populations, tanks, broods — and who wants to model
+This vignette is for a thermal biologist whose survival assays are **grouped**:
+colonies, clutches, populations, tanks, or broods. It shows how to model
 between-group variation without spending a fixed coefficient on every group. That
 is exactly what a **random intercept** does: it treats the per-group deviations as
 draws from a Gaussian, estimates a single between-group standard deviation, and
 **shrinks** each group's estimate toward the overall mean (partial pooling). In
 `freqTLS` a random intercept is available on the thermal-tolerance midpoint
 `CTmax`, the thermal-sensitivity `log_z`, and the shape coordinates `low` and
-`log_k`.
+`log_k`. `CTmax` accepts multiple additive independent grouping terms, such as
+`CTmax ~ 1 + (1 | plant) + (1 | meas_day)`.
 
 ```{r setup}
 library(freqTLS)
@@ -34,8 +35,8 @@ library(freqTLS)
 ## Fixed groups vs. a random intercept
 
 With a handful of well-sampled groups you can give each its own **fixed** `CTmax`
-(`CTmax ~ group`, see `vignette("freqTLS")`). With many groups — or groups
-you regard as a sample from a population — a **random intercept**
+(`CTmax ~ group`, see `vignette("freqTLS")`). With many groups, or when you
+regard groups as a sample from a population, a **random intercept**
 `CTmax ~ 1 + (1 | group)` is the better tool: it costs one variance parameter
 instead of one coefficient per group, and the group estimates borrow strength from
 each other. The deviations `b_g ~ N(0, sigma_CTmax^2)` are integrated out by
@@ -44,10 +45,82 @@ likelihood. A formula without `(1 | group)` uses the ordinary fixed-effects
 objective. Adding `(1 | group)` is not a no-op: it adds and integrates a
 group-level Gaussian block, even when its fitted variance is near zero.
 
+## Crossed plant and measurement-day effects
+
+For assays that sample plants across measurement days, the scientific question
+may be whether thermal tolerance varies among plants and whether some days shift
+all observations. This simulated design includes both crossed grouping columns
+and fits additive independent random intercepts. `CTmax` is the critical thermal
+maximum at reference time `tref`. Here, exposure duration is in minutes and
+`tref = 60` gives a one-hour `CTmax`. Thermal sensitivity `z` is the change in
+temperature in degrees Celsius per tenfold change in exposure duration. The model idea comes from the bayesTLS framework
+introduced by Noble, Arnold, Nakagawa and Pottier; this example shows the
+crossed random-intercept extension in freqTLS.
+
+```{r crossed-data}
+set.seed(81)
+crossed <- expand.grid(
+  plant = factor(sprintf("P%02d", 1:12)),
+  meas_day = factor(sprintf("D%02d", 1:8)),
+  temp = c(33, 35, 37, 39),
+  duration = c(30, 60, 120, 240),
+  KEEP.OUT.ATTRS = FALSE
+)
+crossed$ctmax_i <- 36 + rnorm(12, 0, 0.8)[crossed$plant] +
+  rnorm(8, 0, 0.35)[crossed$meas_day]
+mid <- log10(60) - (crossed$temp - crossed$ctmax_i) / 4
+crossed$prob <- plogis(-5 * (log10(crossed$duration) - mid))
+crossed$total <- 12L
+crossed$survived <- rbinom(nrow(crossed), crossed$total, crossed$prob)
+
+crossed_fit <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | plant) + (1 | meas_day)),
+  data = crossed, family = "binomial", tref = 60, quiet = TRUE
+)
+crossed_fit$estimates[
+  crossed_fit$estimates$parameter %in% c("CTmax", "sigma_CTmax:plant",
+                                          "sigma_CTmax:meas_day"),
+  c("parameter", "estimate", "std.error")
+]
+```
+
+Population prediction sets both random intercepts to zero. Conditional
+prediction adds the fitted plant and day deviations, so `newdata` must contain
+both grouping columns:
+
+```{r crossed-prediction}
+new_crossed <- data.frame(
+  temp = 36, duration = 60,
+  plant = as.character(crossed$plant[1]),
+  meas_day = as.character(crossed$meas_day[1])
+)
+crossed_predictions <- data.frame(
+  prediction = c("population", "plant and day conditional"),
+  survival = c(
+    predict(crossed_fit, new_crossed, type = "survival", re.form = "population"),
+    predict(crossed_fit, new_crossed, type = "survival", re.form = "conditional")
+  )
+)
+crossed_predictions
+```
+
+At 36 °C for 60 minutes, the population curve predicts
+`r sprintf("%.0f%%", 100 * crossed_predictions$survival[1])` survival with both
+deviations set to zero. For plant `r new_crossed$plant` on day
+`r new_crossed$meas_day`, the two fitted deviations give a prediction of
+`r sprintf("%.0f%%", 100 * crossed_predictions$survival[2])` at the same
+temperature and duration.
+
+These terms assume independent plant and day deviations; they do not estimate a
+plant-by-day interaction or correlation between grouping factors. Real studies
+need enough independent plants and days to estimate both variance components.
+
 ## A random intercept on CTmax
 
-We simulate 14 colonies whose CTmax varies with a between-colony SD of 1.5 °C, then
-fit a single random intercept.
+We simulate 14 colonies whose `CTmax` varies with a between-colony SD of 1.5 °C,
+then fit a single random intercept. The simulated exposures span 0.5 to 8 minutes
+and `tref = 1` gives `CTmax` at one minute.
 
 ```{r ctmax-re}
 set.seed(1)
@@ -56,7 +129,7 @@ d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
 fit <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          CTmax ~ 1 + (1 | colony)),
-  data = d, family = "binomial", tref = 60, quiet = TRUE)
+  data = d, family = "binomial", tref = 1, quiet = TRUE)
 
 # The estimates table carries the population CTmax / z and the between-colony SD.
 est <- fit$estimates
@@ -64,14 +137,12 @@ est[est$parameter %in% c("CTmax", "z", "sigma_CTmax"),
     c("parameter", "estimate", "std.error")]
 ```
 
-`sigma_CTmax` is the estimated between-colony standard deviation of `CTmax`, in °C
-— directly interpretable on the thermal-tolerance scale. It is a maximum-likelihood
-variance component, so it is biased **low** when there are few groups: it is
-essentially unbiased by ~14 groups but increasingly shrunk toward zero below that.
-A focused recovery study makes the bias concrete and shows the fixed-effect
-`CTmax` interval losing coverage in step — the empirical basis for the advisory
-`fit_tls()` emits below ~8 groups. Repository maintainers can regenerate it with
-the source-only `data-raw/re-recovery-study.R` script, which is not installed:
+`sigma_CTmax` is the estimated between-colony standard deviation of `CTmax`, in °C;
+it is directly interpretable on the thermal-tolerance scale. It is a maximum-
+likelihood variance component and can be weakly identified with few groups.
+The table reports results from the package's earlier recovery study.
+Repository maintainers can regenerate that study with the source-only
+`data-raw/re-recovery-study.R` script, which is not installed:
 
 ```{r re-recovery, echo = FALSE}
 rr_path <- system.file("extdata", "re_recovery_results.rds", package = "freqTLS")
@@ -82,21 +153,21 @@ if (nzchar(rr_path) && file.exists(rr_path)) {
     col.names = c("n groups", "mean sigma_CTmax", "rel. bias", "CTmax 95% coverage"),
     caption = sprintf(
       paste("Random-intercept recovery vs number of groups (true sigma_CTmax = %.1f;",
-            "%d sims/cell). The ML SD is biased low and the fixed-effect CTmax",
-            "interval under-covers with few groups; both settle by ~14 groups."),
+            "%d sims/cell). The ML SD and fixed-effect CTmax Wald coverage are",
+            "shown for this simulation design."),
       rr$meta$truth_sigma, rr$meta$nsim),
     digits = 3)
 }
 ```
 
-So with only a handful of groups the reported `sigma_CTmax` understates the true
-spread and the `CTmax` interval is optimistic. Prefer `confint(method =
-"bootstrap")` (or `bayesTLS`) for the fixed effects, and describe the variance
-component as likely downward-biased rather than treating it as a precise estimate
-or a literal confidence bound.
+The table describes one simulation design and the Wald interval. A separate
+binomial random-intercept comparison found substantial undercoverage at three
+groups across the evaluated methods. Treat variance estimates and interval
+limits cautiously with few groups. The `sigma_CTmax` estimate is the model's
+between-group standard deviation.
 
-The conditional modes (BLUPs) — each colony's shrunken deviation from the
-population `CTmax` — come from `ranef()`:
+The conditional modes (BLUPs), each colony's shrunken deviation from the
+population `CTmax`, come from `ranef()`:
 
 ```{r ranef}
 head(ranef(fit), 4)
@@ -144,8 +215,9 @@ approximation at every grid point for every row. Use `confint(fit, method =
 for random-effects-aware bootstrap intervals. The eye remains a confidence-interval
 display, never a posterior.
 
-```{r eye, fig.alt = "Confidence Eye for the population CTmax of a random-intercept fit: a pale outlined confidence lens with a dark centre mark and hollow estimate near 36 degrees Celsius, drawn with a Wald interval; a freqTLS uncertainty display, not a posterior density."}
-suppressMessages(plot_confidence_eye(fit, parm = "CTmax"))
+```{r eye, fig.cap = "The lens spans the 95% Wald confidence interval for population CTmax at one minute. The hollow circle marks the estimate in degrees Celsius.", fig.alt = "A pale lens spans the population CTmax Wald confidence interval around a hollow estimate near 36 degrees Celsius."}
+suppressMessages(plot_confidence_eye(fit, parm = "CTmax")) +
+  ggplot2::labs(subtitle = "Population CTmax, Wald interval", caption = NULL)
 ```
 
 ## Random effects on sensitivity and curve shape
@@ -153,14 +225,16 @@ suppressMessages(plot_confidence_eye(fit, parm = "CTmax"))
 The same `(1 | group)` syntax works on `log_z` (thermal sensitivity) and on the
 shape coordinates `low` (the lower, long-exposure asymptote) and `log_k` (the
 steepness). One nuance matters: because `z`, `low`, and `k` are modelled on
-transformed scales, their variance components live on those scales —
+transformed scales, their variance components live on those scales:
 `sigma_logz` is a SD on `log(z)`, `sigma_low` on `logit(low)`, `sigma_logk` on
 `log(k)`. Read `sigma_logz` as an approximate *multiplicative* spread on `z`:
-`exp(sigma_logz)` is the fold-change across groups, not a z-unit SD.
+`exp(sigma_logz)` is the fold-change across groups; `sigma_logz` has no z-unit
+interpretation.
 
 ```{r logz-re}
 set.seed(2)
 dz <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                   times = c(30, 60, 120, 240, 480), tref = 60,
                    re_sd_z = 0.3, n_re_groups = 14, seed = 2)
 fit_z <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -174,7 +248,7 @@ c(sigma_logz = round(sg, 3),
 The upper asymptote `up` is the **one shape with no random effect**: under the
 disjoint-bounds parameterisation `up = up_min + up_w * plogis(beta_up)` it has its
 own coordinate `beta_up`, but the compiled objective carries no random-intercept
-term for `up` (and its profile path is not wired either — the same gap that leaves
+term for `up` (and its profile path is not wired, which also leaves
 `up` with a delta-method interval). Put the random intercept on `low` or `log_k`
 instead.
 
@@ -187,6 +261,7 @@ variances (all cross-correlations forced to zero) and warns:
 ```{r combined}
 set.seed(3)
 db <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                   times = c(30, 60, 120, 240, 480), tref = 60,
                    re_sd = 1.2, re_sd_z = 0.3, n_re_groups = 14, seed = 3)
 # Both random intercepts on the same `colony` grouping. This fits, but emits a
 # warning that the two variances are independent (no correlation term); we pass
@@ -201,10 +276,11 @@ fit_both$estimates$parameter[grepl("^sigma", fit_both$estimates$parameter)]
 In real data the group-level `CTmax` and `z` deviations are usually correlated; by
 forcing that correlation to zero, the independent-variance fit absorbs it into the
 marginal SDs and the fixed-effect intervals. If you need a **correlated** random
-effect — or crossed/nested grouping factors, or a random *slope* — use
+effect with estimated covariance, nested grouping syntax, or a random *slope*, use
 [`bayesTLS`](https://github.com/daniel1noble/bayesTLS), whose Stan back end fits
-the full covariance. `freqTLS` deliberately stops at independent random
-intercepts on `CTmax` / `log_z` / `low` / `log_k`.
+the covariance structure. `freqTLS` supports additive independent plant/day
+intercepts on `CTmax`, but it does not estimate their covariance. It supports
+one intercept on each of `log_z`, `low`, and `log_k`.
 
 ## The likelihood view of shrinkage
 

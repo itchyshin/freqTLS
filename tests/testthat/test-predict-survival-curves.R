@@ -4,7 +4,7 @@
 test_that("predict_survival_curves gives an ordered survival surface; forward map matches the engine", {
   s <- standardize_data(simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1),
                         temp = "temp", duration = "duration",
-                        n_total = "total", n_surv = "survived")
+                        n_total = "total", n_surv = "survived", duration_unit = "minutes")
   f <- fit_4pl(s, t_ref = 1, family = "binomial", quiet = TRUE)
   pc <- suppressWarnings(predict_survival_curves(
     f, temps = c(33, 36, 39), durations = c(0.5, 1, 2, 4), nboot = 40, seed = 1))
@@ -29,7 +29,7 @@ test_that("predict_survival_curves groups by the moderator", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(34, 38), z = c(3, 5), seed = 3)
   s <- standardize_data(d, temp = "temp", duration = "duration",
-                        n_total = "total", n_surv = "survived")
+                        n_total = "total", n_surv = "survived", duration_unit = "minutes")
   f <- suppressWarnings(fit_4pl(s, ctmax = ~ 0 + group, z = ~ 0 + group,
                                 t_ref = 1, family = "binomial", quiet = TRUE))
   pc <- suppressWarnings(predict_survival_curves(

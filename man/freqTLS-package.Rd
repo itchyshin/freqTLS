@@ -7,9 +7,10 @@
 \title{freqTLS: Frequentist Inference for Thermal Load Sensitivity Models}
 \description{
 \code{freqTLS} is a maximum-likelihood / profile-likelihood complement to the
-Bayesian \code{bayesTLS} package. It fits single-stage four-parameter logistic
-(4PL) thermal-load-sensitivity (thermal death-time) models via Template Model
-Builder (\code{TMB}), parameterised directly in \code{CTmax} and \code{z}
+Bayesian \code{bayesTLS} package. Its default is the single-stage log-logistic
+(4PL) thermal-load-sensitivity model; optional log-normal and midpoint-
+centred Weibull mean curves are also available through \code{fit_tls()}. TMB
+fits each model parameterised directly in \code{CTmax} and \code{z}
 (thermal sensitivity), so that both quantities can be profiled. It
 returns prior-free Wald, profile-likelihood, or parametric-bootstrap
 confidence intervals for binomial and beta-binomial survival counts and the
@@ -33,10 +34,12 @@ both packages agree.
 \section{Credit and origins}{
 
 The thermal-load-sensitivity modelling framework and the direct mapping from
-the 4PL midpoint slope to \code{z} and \code{CTmax} are from Noble, Arnold, Nakagawa
-and Pottier (the \code{bayesTLS} package). \code{freqTLS} contributes the TMB maximum-likelihood
-likelihood, the direct \code{CTmax}/\code{log_z} reparameterisation, and the
-profile-likelihood machinery. Engineering patterns are adapted from \code{drmTMB}
+the log-logistic midpoint slope to \code{z} and \code{CTmax} are from Noble, Arnold,
+Nakagawa and Pottier (\code{bayesTLS}). \code{freqTLS} contributes the TMB
+likelihood, the direct \code{CTmax}/\code{log_z} reparameterisation,
+alternative midpoint-centred mean curves, and the profile-likelihood
+machinery. Exact curve equivalence to \code{bayesTLS} applies to the log-logistic
+configuration. Engineering patterns are adapted from \code{drmTMB}
 (GPL-3) with attribution in the relevant source files.
 }
 

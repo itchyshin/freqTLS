@@ -155,7 +155,7 @@ test_that("fixed-effect designs reject missing and degenerate specifications", {
   d_na <- d
   d_na$grp[2] <- NA
   expect_error(ff_fit(base(CTmax ~ grp), d_na),
-               "grouping column must not contain missing values")
+               "CTmax.*design predictors must not contain missing values")
 
   d_x <- d
   d_x$x <- seq_len(nrow(d))
