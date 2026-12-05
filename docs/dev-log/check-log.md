@@ -3811,3 +3811,22 @@ and the current diagnostics and extraction contracts. A separate probe found
 that the bootstrap survival-band path with group-varying asymptotes can index
 a missing `low` column. The PR retains its tests-only scope and exercises
 group-varying heat-injury prediction and constant-shape survival bands.
+
+## 2026-12-05 Group-specific shape guard for bootstrap survival bands
+
+The survival-band API documents shared shape formulas. The old guard allowed
+one-hot group designs through, so bootstrap draws could lack scalar columns
+such as `low`. The guard now checks each of the three fitted shape designs
+before bootstrapping. The broader bootstrap helper still supports group-specific
+coefficients for other callers.
+
+- On base `4544103`, add the regression and run
+  `Rscript --vanilla -e 'testthat::test_local(filter="survival-band-shape",stop_on_failure=TRUE)'`.
+  Exit 1. The bootstrap sentinel fires before the expected input error.
+- After the guard, run
+  `NOT_CRAN=true Rscript --vanilla -e 'testthat::test_local(filter="survival-band-shape|heat-injury-validation",stop_on_failure=TRUE)'`.
+  Exit 0. The 81 assertions include the same regression and existing
+  constant-shape survival-band tests.
+- Run `NOT_CRAN=true Rscript --vanilla -e 'testthat::test_local(stop_on_failure=TRUE)'`.
+  Exit 0 on macOS arm64 with R 4.6.0. All 3,097 assertions passed with zero
+  failures, warnings, or skips.
