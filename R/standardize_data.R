@@ -71,6 +71,8 @@
 #'                       the `ctmax`, `z`, `low`, or `k` formula passed to
 #'                       [fit_4pl()]. Group names cannot collide with columns
 #'                       created by standardization.
+#' @param compat Defaults to `"freqTLS"`. The opt-in `"bayesTLS_1.3.0"`
+#'   treats an omitted `duration_unit` as hours. Explicit units still take precedence.
 #' @param duration_unit  Unit of the input `duration` column. A recognised value
 #'                       (`"seconds"`, `"minutes"`, `"hours"`, or `"days"`,
 #'                       with common abbreviations) is required. Durations are
@@ -128,7 +130,13 @@ standardize_data <- function(data,
                              duration_unit  = NULL,
                              temp_mean      = NULL,
                              left_censored  = NULL,
-                             censor_limit   = NULL) {
+                             censor_limit   = NULL,
+                             compat = c("freqTLS", "bayesTLS_1.3.0")) {
+
+  compat <- match.arg(compat)
+  if (missing(duration_unit) && identical(compat, "bayesTLS_1.3.0")) {
+    duration_unit <- "hours"
+  }
 
   response_args <- list(n_surv = n_surv, n_dead = n_dead, survival = survival,
                         mortality = mortality, proportion = proportion)

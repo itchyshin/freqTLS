@@ -103,12 +103,11 @@ plot_confidence_eye(fit0, parm = c("CTmax", "z"), method = "profile")
   (`<param> ~ <fixed> + (1 | group)`), with profile intervals for the fixed
   effects. `CTmax` accepts multiple additive independent grouping terms, such
   as `(1 | plant) + (1 | meas_day)`; the other coordinates accept one grouping
-  term each. Variances are independent, including when terms use the same
-  grouping factor. Correlated effects and random slopes are not implemented.
-  Phylogenetic covariance terms such as `gr(species, cov = tree)` are also
-  unsupported; use `bayesTLS` for that model. The crossed plant/day case is an
-  implementation example, not evidence that the two-level Snow-gum day effect
-  is separately identifiable.
+  term each. On `CTmax` and `log_z`, use `gr(species, cov = A)` and
+  `data2 = list(A = A)` to model relatedness among species. Each term has its
+  own variance multiplier. Covariance between different model coordinates
+  and random slopes remain outside the model. See
+  `vignette("random-effects")` for a worked example.
 - Derives critical temperatures with `derive_ctmax()` (absolute threshold) and
   `derive_tcrit()` (rate-multiplier), and predicts **heat injury** under a
   temperature trace (`predict_heat_injury()`) with a prior-free bootstrap
@@ -121,6 +120,11 @@ plot_confidence_eye(fit0, parm = c("CTmax", "z"), method = "profile")
   default preserves the existing freqTLS output, while bayesTLS defaults to
   both. See `vignette("frequentist-and-bayesian")` for how the likelihood and Bayesian
   paths compare.
+
+- The opt-in preset `compat = "bayesTLS_1.3.0"` assumes hours for input
+  durations when the unit is omitted and uses centered temperature for
+  unspecified shape formulas. For grouped or moderated models, specify the
+  shape formulas explicitly in both packages.
 
 ## Why not the two-stage workflow
 

@@ -155,3 +155,12 @@ factor(NA))`) so it is not estimated. Starting values: the asymptotes start at
 (`beta_low = qlogis((0.05 - low_min)/low_w)`,
 `beta_up = qlogis((0.95 - up_min)/up_w)`); `beta_logk = log(5)`,
 `beta_CT = median(temp)` (per group), `beta_logz = log(3)`, `log_phi = log(100)`.
+
+## Matrix-backed random intercepts
+
+For supplied covariance matrix `A = L L'`, the centered group deviations
+`b` have covariance `sigma^2 A`. The Gaussian penalty is
+`-sum(dnorm(forwardsolve(L, b), 0, sigma, log = TRUE)) + sum(log(diag(L)))`.
+TMB applies it to that grouping term before integrating the random effects.
+The response likelihood is the same conditional on `b`. With `A = I`, the
+existing independent Gaussian penalty applies.

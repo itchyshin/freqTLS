@@ -127,6 +127,13 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #' @param fixed_up Optional exact value for the constant upper asymptote. It
 #'   must lie in `bounds` and remain above the estimated lower band. Fix both to
 #'   fit a two-parameter logistic curve.
+#' @param data2 Named list containing known covariance matrices referenced by
+#'   `gr(group, cov = A)` in `ctmax` or `z`.
+#' @param compat Defaults to `"freqTLS"`. With `"bayesTLS_1.3.0"`, omitted
+#'   `low`, `up`, and `k` formulas default to `~ temp_c`, except that a fixed
+#'   asymptote remains constant. Explicit formulas take precedence. The default
+#'   reference time remains 60 minutes. In a matched comparison with group or
+#'   moderator effects, specify the shape formulas in both packages.
 #' @param lower,upper Optional bayesTLS-compatible aliases for the lower and
 #'   upper endpoints of `bounds`; omitted endpoints retain 0 and 1. These
 #'   aliases cannot be combined with a non-default `bounds` value.
@@ -190,7 +197,9 @@ fit_4pl <- function(data,
                     quiet = FALSE, ...,
                     fixed_low = NULL, fixed_up = NULL,
                     fix_asymptotes = NULL,
-                    lower = NULL, upper = NULL) {
+                    lower = NULL, upper = NULL, data2 = NULL,
+                    compat = c("freqTLS", "bayesTLS_1.3.0")) {
+  compat <- match.arg(compat)
   dots <- list(...)
   control <- tdt_validate_optimizer_control(control)
   trace <- tdt_validate_trace(trace)
@@ -200,7 +209,7 @@ fit_4pl <- function(data,
     recognised <- c("random_effects", "temp_effects", "prior", "chains",
                     "iter", "warmup", "cores",
                     "seed", "backend", "init", "file", "file_refit",
-                    "fit", "data2", "mid", "censored")
+                    "fit", "mid", "censored")
     supplied_recognised <- unique(dot_names[nzchar(dot_names) &
                                                dot_names %in% recognised])
     if (length(supplied_recognised)) {
@@ -311,6 +320,11 @@ fit_4pl <- function(data,
   left_censored_arg <- if (isTRUE(censoring_requested)) data$left_censored else NULL
   censor_limit_arg <- if (isTRUE(censoring_requested)) data$censor_limit else NULL
 
+  if (identical(compat, "bayesTLS_1.3.0")) {
+    if (missing(low) && is.null(fixed_low)) low <- ~ temp_c
+    if (missing(up) && is.null(fixed_up)) up <- ~ temp_c
+    if (missing(k)) k <- ~ temp_c
+  }
   ff <- make_4pl_formula(ctmax = ctmax, z = z, up = up, low = low, k = k,
                          by = by, family = fam_name)
   fit <- fit_tls(ff, data = data, family = fam_name, tref = t_ref,
@@ -318,7 +332,7 @@ fit_4pl <- function(data,
                  left_censored = left_censored_arg,
                  censor_limit = censor_limit_arg,
                  bounds = bounds, fixed_low = fixed_low,
-                 fixed_up = fixed_up)
+                 fixed_up = fixed_up, data2 = data2)
 
   moderators <- by
   if (is.null(moderators) && !is.null(ctmax)) {

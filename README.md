@@ -75,30 +75,33 @@ the visual deliberately avoids posterior-density iconography.
   **beta** proportions in `(0, 1)` (no trials column needed). The Beta
   family also accepts explicit left-censor flags and assay limits; it
   does not infer censoring from zeros.
+
 - Inverts the likelihood-ratio test to give **profile-likelihood
   confidence intervals** that respect asymmetry and carry no prior.
+
 - Surfaces **identifiability** honestly: when a profile does not close,
   it is flagged, never fabricated. Fixed-effects fits can fall back to a
   prior-free **parametric bootstrap**; random-effects fits use Wald
   intervals when a profile does not close. Unavailable intervals remain
   explicit. Set `fallback = FALSE` to keep the open profile, which the
   Confidence Eye marks with a hollow point and no lens.
+
 - Ships a tidy column interface (`fit_tls()`) and a
   `brms`/`drmTMB`-style **formula interface** (`tls_bf()`) with
   fixed-effect predictors on any sub-parameter (`CTmax`, `log_z`, `low`,
   `up`, `log_k`), plus prediction, lethal-time derivation, and plotting
   (survival curves, the survival surface, and the Confidence Eye).
+
 - Fits **random intercepts** on `CTmax`, `log_z`, `low`, and `log_k`
   (`<param> ~ <fixed> + (1 | group)`), with profile intervals for the
   fixed effects. `CTmax` accepts multiple additive independent grouping
   terms, such as `(1 | plant) + (1 | meas_day)`; the other coordinates
-  accept one grouping term each. Variances are independent, including
-  when terms use the same grouping factor. Correlated effects and random
-  slopes are not implemented. Phylogenetic covariance terms such as
-  `gr(species, cov = tree)` are also unsupported; use `bayesTLS` for
-  that model. The crossed plant/day case is an implementation example,
-  not evidence that the two-level Snow-gum day effect is separately
-  identifiable.
+  accept one grouping term each. On `CTmax` and `log_z`, use
+  `gr(species, cov = A)` and `data2 = list(A = A)` to model relatedness
+  among species. Each term has its own variance multiplier. Covariance
+  between different model coordinates and random slopes remain outside
+  the model. See `vignette("random-effects")` for a worked example.
+
 - Derives critical temperatures with `derive_ctmax()` (absolute
   threshold) and `derive_tcrit()` (rate-multiplier), and predicts **heat
   injury** under a temperature trace (`predict_heat_injury()`) with a
@@ -112,6 +115,11 @@ the visual deliberately avoids posterior-density iconography.
   default preserves the existing freqTLS output, while bayesTLS defaults
   to both. See `vignette("frequentist-and-bayesian")` for how the
   likelihood and Bayesian paths compare.
+
+- The opt-in preset `compat = "bayesTLS_1.3.0"` assumes hours for input
+  durations when the unit is omitted and uses centered temperature for
+  unspecified shape formulas. For grouped or moderated models, specify the
+  shape formulas explicitly in both packages.
 
 ## Why not the two-stage workflow
 

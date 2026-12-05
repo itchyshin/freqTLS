@@ -151,20 +151,19 @@ test_that("random intercepts on CTmax / log_z / low / log_k are parsed; up is re
   )
 })
 
-test_that("phylogenetic covariance syntax is rejected before fitting", {
+test_that("a phylogenetic intercept requires its named matrix before fitting", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 111)
   d$species <- factor(rep(letters[1:3], length.out = nrow(d)))
 
   expect_error(
-    freqTLS:::tls_parse_formula(
+    fit_tls(
       tls_bf(
         survived | trials(total) ~ time(duration) + temp(temp),
         CTmax ~ (1 | gr(species, cov = phylo_covariance))
       ),
-      d, quiet = TRUE
+      data = d, family = "binomial", quiet = TRUE, tref = 60
     ),
-    "Phylogenetic covariance random effects are not implemented",
-    fixed = TRUE
+    "phylo_covariance"
   )
 })
 

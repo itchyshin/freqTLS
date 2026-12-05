@@ -138,10 +138,14 @@ group-aware data-adequacy warnings, `diag_data`, and `plot_survival_curves()`
 match the column interface. A general multi-predictor design has no single
 grouping label, so it carries none.
 
-Phylogenetic covariance is not an independent grouping factor: a
-`gr(species, cov = tree)` term is rejected before fitting rather than being
-misreported as an optimizer failure. Use `bayesTLS` when the model needs that
-covariance structure.
+The 1.3.0 candidate supports one matrix-backed intercept on each of
+`CTmax` and `log_z`. Supply a named, positive-definite matrix through
+`data2` and reference it with `gr(species, cov = A)`. Each matrix describes
+covariance among levels of its grouping factor. Cross-coordinate covariance,
+random slopes, and conditional predictions for unobserved levels remain outside
+the model. The opt-in bayesTLS preset aligns omitted duration units and shape
+formulas while keeping the likelihood and uncertainty methods specific to
+freqTLS.
 
 ## Implemented core matrix
 

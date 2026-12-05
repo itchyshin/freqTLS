@@ -16,7 +16,7 @@ asymptote and the curve steepness. Each spends one variance hyperparameter inste
 of a fixed coefficient per group.
 
 Any subset may be used together, on the same grouping factor or on different ones.
-Every term is independent, including multiple `CTmax` terms. When terms on
+Different terms are independent, including multiple `CTmax` terms. When terms on
 different coordinates share a grouping factor, they are fit as independent
 variances and a warning is emitted (see "Independent variances"). The crossed
 plant/day design is an implementation and synthetic-recovery example. The pinned
@@ -30,16 +30,30 @@ Deliberately **out of scope**, each rejected with a clear error:
   `up = up_min + up_w * plogis(beta_up)` has its own fixed coordinate, but there is
   no `b_up` / `sd_up`); put the RE on `low` / `log_k`;
 - random slopes (`(temp | group)` and the like);
-- a **correlated** (multivariate) random effect across coordinates; only
-  independent intercepts are fit (use `bayesTLS` for a correlated random structure);
-- phylogenetic covariance syntax such as `(1 | gr(species, cov = tree))`.
-  It is rejected before fitting rather than being reported as an optimizer
-  failure; use `bayesTLS` for that model.
+- an estimated correlation between random-effect coordinates (use a
+  multivariate `bayesTLS` specification for that structure).
+## Matrix-backed intercepts in 1.3.0
+
+Use `(1 | gr(species, cov = A))` with `data2 = list(A = A)` on `CTmax` or
+`log_z`. Each coordinate accepts one matrix-backed term. The supplied
+positive-definite matrix has labeled rows and columns, and the fit selects
+and orders its submatrix to match the modeled groups. Each term has
+`b ~ N(0, sigma^2 A)`, independent of the other terms. The fitted multiplier
+is a group-level standard deviation when the matrix diagonal equals one.
+Otherwise, group `g` has standard deviation `sigma * sqrt(A[g, g])`.
+
+The engine uses the supplied matrix scale. For a lower Cholesky factor `L`
+with `A = L L'`, its Gaussian negative log likelihood is the sum of the
+univariate Gaussian terms for `solve(L, b)` with standard deviation `sigma`,
+plus `sum(log(diag(L)))`. TMB integrates the centered deviations `b` as before.
+The identity matrix uses the independent likelihood. The parametric bootstrap
+draws centered deviations as `L %*% rnorm(n, sd = sigma)`. Conditional
+predictions add the fitted deviations for observed groups.
 
 ## Model
 
-For observation `i` in group `g(i)`, the midpoint gains a group deviation on the
-`CTmax` coordinate:
+For observation `i` in group `g(i)`, the midpoint gains a group deviation on
+the `CTmax` coordinate. The equations below show independent levels (`A = I`).
 
 ```
 CTmax_i = X_CT[i,] %*% beta_CT + sum_j b_{j,g_j(i)},
@@ -65,23 +79,19 @@ the sub-parameter's own internal coordinate (identity for `CTmax`, `log` for `z`
 before it enters the 4PL. The `c_g` are integrated out by the Laplace
 approximation (TMB `random = "b_logz"`).
 
-**`sigma_logz` is a standard deviation on `log(z)`, not on `z`.** It is therefore
-*not* in z-units and is not comparable in kind to `sigma_CTmax` (a SD on `CTmax`
-in °C). The honest reading is multiplicative: a one-SD group sits at
-`z × exp(±sigma_logz)`, so `exp(sigma_logz)` is the approximate fold-spread of `z`
-across groups (e.g. `sigma_logz = 0.2` ⇒ roughly a ×1.22 / −18% spread), and for
-small `sigma_logz` it approximates the between-group coefficient of variation of
-`z`. `print()`/`summary()` therefore label `sigma_logz` as a log-scale SD.
-
-When both intercepts are present the deviations are independent draws,
-`b_g ~ N(0, sigma_CTmax^2)` and `c_g ~ N(0, sigma_logz^2)`, with no covariance
-term (see "Independent variances").
+The `sigma_logz` multiplier applies on the log scale. When the matrix has a
+unit diagonal, a one-standard-deviation shift multiplies `z` by
+`exp(sigma_logz)`. With a nonunit diagonal, the factor for group `g` is
+`exp(sigma_logz * sqrt(A[g, g]))`. This is separate from the `CTmax` multiplier
+on the temperature scale. When both intercepts are present, the two vectors of
+deviations are independent, even if they use the same supplied matrix.
 
 The **shape random intercepts** (v0.3) add a group deviation on a shape
 coordinate's own internal (link) scale before its inverse link:
 
 ```
-low_i = inv_logit(X_low[i,] %*% beta_low + d_{g(i)}),   d_g ~ N(0, sigma_low^2)
+low_i = low_min + low_w * inv_logit(X_low[i,] %*% beta_low + d_{g(i)}),
+d_g   ~ N(0, sigma_low^2)
 k_i   = exp(X_logk[i,] %*% beta_logk + e_{g(i)}),        e_g ~ N(0, sigma_logk^2)
 ```
 
@@ -108,11 +118,11 @@ internal scale, **only when the block is non-empty**: `CT_i` gains the sum of
 uses the `log_sd_CT` entry selected by `re_sd_index_CT`. `logz_i` gains
 `+ b_logz(re_index_logz(i))` before
 `z_i = exp(logz_i)`; `low`'s logit gains `+ b_low(re_index_low(i))` before
-`inv_logit` (and `up_i` is then recomputed from the shifted `low_i`, leaving the
-`up_s` fast path only when there is no low RE); `log_k` gains
-`+ b_logk(re_index_logk(i))` before `exp`. A `dnorm(b_*, 0, exp(log_sd_*))` prior
-is added under the same guard, and `sigma_*` and the BLUPs are REPORT/ADREPORTed
-only when their block is present.
+`inv_logit`; the disjoint bounds leave `up_i` independent of that shift.
+The `log_k` coordinate gains `b_logk(re_index_logk(i))` before `exp`. Independent
+blocks contribute scalar Gaussian densities. A matrix-backed block contributes
+the normalized Gaussian penalty described above. The variance multipliers and
+centered deviations are reported only for active blocks.
 
 ### The byte-identical invariant (the gate)
 
@@ -238,8 +248,9 @@ every block's deviations. `sigma_logz` stays on Wald under `method = "profile"`
 - `tests/testthat/test-multiple-ctmax-random-intercepts.R`: crossed synthetic
   plant/day recovery, separate CTmax SD estimates, Wald/profile routing, bootstrap
   scale metadata, BLUP counts, and duplicate-group rejection.
-- `tests/testthat/test-formula.R`: a `gr(species, cov = tree)` grouping is
-  rejected with a phylogenetic-covariance message before fitting.
+- `tests/testthat/test-covariance-contract.R` and
+  `tests/testthat/test-covariance-numerics.R`: matrix and formula validation,
+  likelihood comparison, and identity-matrix equivalence.
 - `tests/testthat/test-random-effects-logz.R` (log_z, item 5): convergence +
   fixed-effect recovery; averaged `sigma_logz` recovery; the no-RE fit is
   unchanged; `ranef()` `log_z` BLUPs and the `sigma_logz` Wald interval;

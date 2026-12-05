@@ -217,10 +217,9 @@ estimand. Bare formula/column data must already use minutes.
 - Random effects beyond additive independent intercepts on `CTmax` and a single
   intercept on `log_z` / `low` / `log_k` (random slopes, a RE on the upper
   asymptote `up`, multiple grouping terms on the other coordinates, and
-  correlated multivariate random effects across coordinates), including
-  phylogenetic covariance terms such as
-  `gr(species, cov = tree)`. These need a stacked-random-vector engine redesign;
-  `bayesTLS` is the path for a correlated or phylogenetic random structure. The single intercepts on `CTmax` /
+  correlated multivariate random effects across coordinates). The 1.3.0
+  candidate supports relatedness among levels within one `CTmax` or `log_z`
+  term via `gr(species, cov = A)` and a user-supplied matrix. The intercepts on `CTmax` /
   `log_z` / `low` / `log_k` -- with profile intervals for the fixed effects and a
   prior-free RE-aware bootstrap for the variance components -- are fitted.
 - Beta / continuous responses: **fitted** (`family = "beta"`). The

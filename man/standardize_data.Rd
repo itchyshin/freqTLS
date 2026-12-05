@@ -19,7 +19,8 @@ standardize_data(
   duration_unit = NULL,
   temp_mean = NULL,
   left_censored = NULL,
-  censor_limit = NULL
+  censor_limit = NULL,
+  compat = c("freqTLS", "bayesTLS_1.3.0")
 )
 }
 \arguments{
@@ -89,6 +90,9 @@ is allowed.}
 \item{censor_limit}{Optional numeric column name with one lower detection
 limit per observation. Values must be finite and
 strictly inside \verb{(0, 1)}.}
+
+\item{compat}{Defaults to \code{"freqTLS"}. The opt-in \code{"bayesTLS_1.3.0"}
+treats an omitted \code{duration_unit} as hours. Explicit units still take precedence.}
 }
 \value{
 A tibble with the standardised columns plus a \code{"tdt_meta"} attribute

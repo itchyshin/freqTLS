@@ -23,7 +23,8 @@ fit_tls(
   bounds = c(0, 1),
   fixed_low = NULL,
   fixed_up = NULL,
-  curve = "loglogistic"
+  curve = "loglogistic",
+  data2 = NULL
 )
 }
 \arguments{
@@ -111,6 +112,13 @@ asymptote. It must stay above the estimated lower band. Fix both for a 2PL.}
 \code{"weibull1"}, or \code{"weibull2"}. This selects the curve shape independently
 of the response family. All curves use \code{mid} for the halfway point between
 \code{low} and \code{up}, so \code{CTmax} and \code{z} retain their relative-midpoint meaning.}
+
+\item{data2}{Optional named list of known covariance matrices for formula
+terms such as \code{(1 | gr(species, cov = A))}. Supply each referenced matrix
+under its formula name, e.g. \code{list(A = A)}. Rows and columns must have
+matching names that cover all observed levels of the grouping factor.
+The fitted variance component multiplies the supplied covariance by
+\code{sigma^2}; the matrix scale is retained.}
 }
 \value{
 An object of class \code{c("profile_tls", "tls_fit")}: a list with the

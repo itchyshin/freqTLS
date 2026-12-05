@@ -282,6 +282,71 @@ the covariance structure. `freqTLS` supports additive independent plant/day
 intercepts on `CTmax`, but it does not estimate their covariance. It supports
 one intercept on each of `log_z`, `low`, and `log_k`.
 
+## Related species with a supplied covariance matrix
+
+Use a covariance matrix when the design gives you information about how the
+species are related. The fitted deviations then borrow information among
+species according to that matrix. Here we simulate a simple matrix whose
+entries decline with distance in a sequence of 12 species. For a real
+phylogenetic analysis, supply a matrix derived from the study tree with the
+species names used in the observations.
+
+```{r matrix-backed-intercepts}
+set.seed(812)
+species <- sprintf("species_%02d", seq_len(12))
+distance <- abs(outer(seq_along(species), seq_along(species), "-"))
+A <- 0.5 ^ distance
+dimnames(A) <- list(species, species)
+L <- t(chol(A))
+b_ct <- drop(L %*% rnorm(length(species), sd = 0.9))
+b_logz <- drop(L %*% rnorm(length(species), sd = 0.2))
+
+related <- expand.grid(
+  species = species, temp = seq(30, 42, by = 3),
+  duration = c(15, 30, 60, 120, 240, 480)
+)
+i <- match(related$species, species)
+ct <- 36 + b_ct[i]
+z <- 4 * exp(b_logz[i])
+eta <- 5 * (log10(related$duration / 60) + (related$temp - ct) / z)
+related$total <- 48L
+related$survived <- rbinom(nrow(related), related$total, 0.04 + 0.92 * plogis(-eta))
+
+related_fit <- fit_tls(
+  tls_bf(
+    survived | trials(total) ~ time(duration) + temp(temp),
+    CTmax ~ 1 + (1 | gr(species, cov = A)),
+    log_z ~ 1 + (1 | gr(species, cov = A))
+  ),
+  data = related, family = "binomial", tref = 60,
+  data2 = list(A = A), quiet = TRUE
+)
+check_tls(related_fit)
+```
+
+The matrix describes covariance **among species within each term**. The fit
+estimates one multiplier for `CTmax` and one for `log_z`. With a unit
+diagonal, each multiplier is the group-level standard deviation on its
+coordinate scale. With a different diagonal, the group standard deviation is
+the multiplier times the square root of its diagonal entry. Inspect the fit
+diagnostics before interpreting either estimate. The numerical example uses
+independent draws for the two coordinates, and the fitted model uses that
+same independence assumption.
+
+```{r conditional-related}
+scenarios <- data.frame(
+  species = species[1:3], temp = 36, duration = 60
+)
+data.frame(
+  species = scenarios$species,
+  population = predict(related_fit, scenarios, re.form = "population"),
+  conditional = predict(related_fit, scenarios, re.form = "conditional")
+)
+```
+
+Conditional predictions use fitted effects for species present in the model.
+Use population predictions for species without a fitted effect.
+
 ## The likelihood view of shrinkage
 
 A Gaussian random effect is a distributional model for the latent group deviations,

@@ -99,8 +99,12 @@ print.profile_tls <- function(x, digits = 4, ...) {
     cli::cli_text("{detail}")
   }
   for (blk in tls_re_blocks(x)) {
+    group_term <- blk$spec$group_var
+    if (!is.null(blk$spec$covariance_name)) {
+      group_term <- paste0("gr(", group_term, ", cov = ", blk$spec$covariance_name, ")")
+    }
     cli::cli_text(
-      "Random intercept on {blk$param}: (1 | {blk$spec$group_var}), {blk$spec$n} group{?s}"
+      "Random intercept on {blk$param}: (1 | {group_term}), {blk$spec$n} group{?s}"
     )
   }
 

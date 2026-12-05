@@ -1,3 +1,15 @@
+# freqTLS 1.3.0
+
+* Supply a named genetic or phylogenetic covariance matrix with
+  `(1 | gr(species, cov = A))` and `data2 = list(A = A)` for random intercepts on
+  `CTmax` and `log_z`. Conditional predictions and bootstrap refits use the
+  fitted covariance structure.
+* Request `compat = "bayesTLS_1.3.0"` in `standardize_data()` and `fit_4pl()` to
+  use hours for unspecified input units and temperature-dependent shape
+  formulas for unspecified shapes. Existing calls retain their current defaults.
+* Conditional prediction now uses the fitted deviations from each separate
+  crossed intercept on `CTmax`.
+
 # freqTLS 0.2.0
 
 ## Compatibility and paper-model follow-up

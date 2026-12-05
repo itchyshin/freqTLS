@@ -27,7 +27,9 @@ fit_4pl(
   fixed_up = NULL,
   fix_asymptotes = NULL,
   lower = NULL,
-  upper = NULL
+  upper = NULL,
+  data2 = NULL,
+  compat = c("freqTLS", "bayesTLS_1.3.0")
 )
 }
 \arguments{
@@ -103,6 +105,15 @@ and a named numeric vector fixes selected values within their bands.}
 \item{lower, upper}{Optional bayesTLS-compatible aliases for the lower and
 upper endpoints of \code{bounds}; omitted endpoints retain 0 and 1. These
 aliases cannot be combined with a non-default \code{bounds} value.}
+
+\item{data2}{Named list containing known covariance matrices referenced by
+\code{gr(group, cov = A)} in \code{ctmax} or \code{z}.}
+
+\item{compat}{Defaults to \code{"freqTLS"}. With \code{"bayesTLS_1.3.0"}, omitted
+\code{low}, \code{up}, and \code{k} formulas default to \code{~ temp_c}, except that a fixed
+asymptote remains constant. Explicit formulas take precedence. The default
+reference time remains 60 minutes. In a matched comparison with group or
+moderator effects, specify the shape formulas in both packages.}
 }
 \value{
 A \code{freq_tls} object: a list with \verb{$fit} (the engine fit), \verb{$data},

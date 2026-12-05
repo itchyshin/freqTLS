@@ -45,10 +45,10 @@ because only the sum of their variances is identifiable. \code{log_z},
 \code{low}, and \code{log_k} accept at most one grouping factor each. All random
 intercepts are independent; putting the same grouping factor on two or more
 coordinates fits separate variances (no correlation term) and warns. Random
-intercepts are not supported on the upper asymptote \code{up}. Phylogenetic
-covariance structures (for
-example, \code{gr(species, cov = tree)}) are not implemented; use \code{bayesTLS} for
-that model.
+intercepts are not supported on the upper asymptote \code{up}. A known covariance
+matrix may be supplied on \code{CTmax} or \code{log_z} using
+\code{(1 | gr(species, cov = A))} and \code{data2 = list(A = A)} in \code{\link[=fit_tls]{fit_tls()}}.
+At most one matrix-backed term is supported per coordinate.
 }
 \section{Parser provenance}{
 

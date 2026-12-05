@@ -466,7 +466,7 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
           i = "Use {.code re.form = \"population\"} for new groups."
         ))
       }
-      rows <- which(rownames(sm) == bk$b_name)
+      rows <- which(rownames(sm) == bk$b_name)[bk$b_idx]
       b <- stats::setNames(unname(sm[rows, "Estimate"]), bk$spec$group_levels)
       bi <- unname(b[g])
       if (identical(bk$param, "CTmax")) CTmax <- CTmax + bi

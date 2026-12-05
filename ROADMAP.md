@@ -9,9 +9,17 @@ The authoritative fitted/planned/unsupported boundary is
 `docs/dev-log/known-limitations.md` and `docs/design/46-capability-matrix.md`;
 the live phase board is `docs/dev-log/dashboard/`.
 
-Version status: 0.2.0 correctness candidate under validation; no release or CRAN submission has been made.
+Version status: 0.2.0 is published on CRAN. Version 1.3.0 is a candidate
+for private review.
 
-## 0.2.0 correctness and compatibility candidate (under validation)
+## 1.3.0 candidate
+
+Support supplied genetic or phylogenetic covariance on random intercepts
+for `CTmax` and `log_z`. Add an opt-in preset for the bayesTLS 1.3.0
+duration and shape defaults. Qualify the candidate with objective checks,
+simulation recovery, a matched comparison, and installed-package checks.
+
+## 0.2.0 correctness and compatibility release
 
 The candidate corrects likelihood diagnostics, duration-unit handling,
 one-hour threshold definitions, row-specific predictions, summary scales, and
@@ -22,8 +30,7 @@ intercepts, fixed-asymptote 2PL, varying-shape absolute inversion, and bounded
 `tls()` / plotting compatibility work. Optional log-normal and two
 midpoint-centred Weibull curves share the direct `CTmax`/`z` midpoint
 parameterisation; only the log-logistic configuration is matched to bayesTLS.
-These capabilities still need the
-candidate-level gates below; they are not released.
+The published 0.2.0 source contains these capabilities.
 
 ## Further work beyond the 0.2.0 candidate
 

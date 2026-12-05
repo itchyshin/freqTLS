@@ -68,6 +68,12 @@
 #'   asymptote. It must stay below the estimated upper band.
 #' @param fixed_up Optional exact natural-scale value for the constant upper
 #'   asymptote. It must stay above the estimated lower band. Fix both for a 2PL.
+#' @param data2 Optional named list of known covariance matrices for formula
+#'   terms such as `(1 | gr(species, cov = A))`. Supply each referenced matrix
+#'   under its formula name, e.g. `list(A = A)`. Rows and columns must have
+#'   matching names that cover all observed levels of the grouping factor.
+#'   The fitted variance component multiplies the supplied covariance by
+#'   `sigma^2`; the matrix scale is retained.
 #' @param family One of `"beta_binomial"` (default), `"binomial"`, or `"beta"`
 #'   (a continuous proportion in `(0, 1)`), or a `tls_family` object from
 #'   [beta_binomial_tls()] / [binomial_tls()] / [beta_tls()].
@@ -136,8 +142,14 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
                     trace = FALSE, quiet = FALSE, data = NULL,
                     left_censored = NULL, censor_limit = NULL,
                     bounds = c(0, 1), fixed_low = NULL, fixed_up = NULL,
-                    curve = "loglogistic") {
+                    curve = "loglogistic", data2 = NULL) {
   call <- match.call()
+  if (!is.null(data2) &&
+      (!is.list(data2) || is.data.frame(data2) ||
+       (length(data2) && (is.null(names(data2)) || anyNA(names(data2)) ||
+                          any(!nzchar(names(data2))))))) {
+    cli::cli_abort("{.arg data2} must be a named list.")
+  }
   control <- tdt_validate_optimizer_control(control)
   trace <- tdt_validate_trace(trace)
   left_censored_q <- rlang::enquo(left_censored)
@@ -402,9 +414,11 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # n_obs. When a block is absent its b vector is empty and its log_sd is mapped
   # out, so the fit is byte-identical to the fixed-effects model; `random` names
   # only the active blocks (NULL when there are none).
-  re_spec <- design$re
-  re_ct_terms <- tls_re_terms(re_spec)
-  re_logz_spec <- design$re_logz
+  re_ct_terms <- lapply(tls_re_terms(design$re), tls_resolve_re_covariance, data2 = data2)
+  re_spec <- if (length(re_ct_terms) <= 1L) {
+    if (length(re_ct_terms)) re_ct_terms[[1L]] else NULL
+  } else re_ct_terms
+  re_logz_spec <- tls_resolve_re_covariance(design$re_logz, data2)
   re_random <- character(0)
   re_index_CT <- matrix(-1L, nrow = n_obs, ncol = max(1L, length(re_ct_terms)))
   re_sd_index_CT <- integer(0)
@@ -509,6 +523,22 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     re_index_logk = re_index_logk
   )
 
+  structured_CT <- which(vapply(re_ct_terms, function(term) {
+    !is.null(term$covariance_chol)
+  }, logical(1)))
+  log_sd_logz_start <- 0
+  if (length(structured_CT)) {
+    tmb_data$re_covariance_chol_CT <- re_ct_terms[[structured_CT]]$covariance_chol
+    tmb_data$re_covariance_CT_term <- structured_CT - 1L
+    tmb_data$re_covariance_CT_offset <- match(structured_CT - 1L, re_sd_index_CT) - 1L
+    # Initialise on the scale of the group deviations for any matrix units.
+    log_sd_CT_start[structured_CT] <- -log(max(abs(tmb_data$re_covariance_chol_CT)))
+  }
+  if (!is.null(re_logz_spec$covariance_chol)) {
+    tmb_data$re_covariance_chol_logz <- re_logz_spec$covariance_chol
+    log_sd_logz_start <- -log(max(abs(tmb_data$re_covariance_chol_logz)))
+  }
+
   # ---- starting values ------------------------------------------------------
   parameters <- tls_default_start(
     temp_v,
@@ -542,7 +572,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   parameters$b_CT <- b_CT_start
   parameters$log_sd_CT <- log_sd_CT_start  # one log-SD per crossed CTmax grouping
   parameters$b_logz <- b_logz_start
-  parameters$log_sd_logz <- 0
+  parameters$log_sd_logz <- log_sd_logz_start
   parameters$b_low <- b_low_start
   parameters$log_sd_low <- 0
   parameters$b_logk <- b_logk_start

@@ -63,6 +63,14 @@ tls_apply_beta_censoring <- function(latent, censor_limit) {
   list(y = observed, left_censored = censored)
 }
 
+# Draw centered deviations in the fitted group's order. Keep the established
+# RNG stream for ordinary and identity-matrix intercepts.
+tls_bootstrap_re_draw <- function(n, sigma, covariance_chol) {
+  draws <- stats::rnorm(n, 0, sigma)
+  if (is.null(covariance_chol)) return(draws)
+  as.numeric(covariance_chol %*% draws)
+}
+
 #' Parametric bootstrap replicates matching the fitted parameter table
 #'
 #' Regenerates `y` at the observed design from the fitted survival probabilities
@@ -153,9 +161,8 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
   phi_hat <- if (fam_code >= 1L) rep0$phi else NULL
 
   # Random-effects fits are bootstrapped by redrawing the group deviations
-  # b_g ~ N(0, sigma_hat) for every active block (CTmax and/or log_z) through the
-  # compiled model (a parametric bootstrap of the hierarchical model), then
-  # refitting with the random block(s).
+  # from each block's fitted distribution before generating responses and
+  # refitting the same hierarchical model.
   re_blocks <- tls_re_blocks(fit)
   is_re <- length(re_blocks) > 0L
   if (is_re) {
@@ -167,7 +174,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
       idx <- all_idx[bk$b_idx]
       sigma_values <- as.numeric(rep0[[bk$sigma_report]])
       sigma <- if (length(sigma_values) == 1L) sigma_values else sigma_values[bk$sd_idx]
-      list(idx = idx, sigma = sigma)
+      list(idx = idx, sigma = sigma, covariance_chol = bk$spec$covariance_chol)
     })
   } else {
     re_random <- NULL
@@ -224,7 +231,9 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
       # model. Single-block draws keep the previous RNG stream exactly.
       fp <- full_par
       for (blk in re_draw) {
-        fp[blk$idx] <- stats::rnorm(length(blk$idx), 0, blk$sigma)
+        fp[blk$idx] <- tls_bootstrap_re_draw(
+          length(blk$idx), blk$sigma, blk$covariance_chol
+        )
       }
       draw_from_p(as.numeric(fit$obj$report(fp)$p_fitted))
     } else {
