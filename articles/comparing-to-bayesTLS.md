@@ -242,11 +242,11 @@ rownames(freq_diagnostics) <- NULL
 freq_diagnostics
 #>                case_id converged pd_hessian max_abs_gradient gradient_pass
 #> 1     zebrafish_oxygen      TRUE       TRUE     1.948692e-04          TRUE
-#> 2           aphid_age6      TRUE       TRUE     7.292838e-07          TRUE
-#> 3        aphid_all_age      TRUE       TRUE     1.734459e-05          TRUE
+#> 2           aphid_age6      TRUE       TRUE     1.787154e-09          TRUE
+#> 3        aphid_all_age      TRUE       TRUE     8.052170e-06          TRUE
 #> 4         snowgum_psii      TRUE       TRUE     2.898515e-04          TRUE
-#> 5 drosophila_mortality      TRUE       TRUE     6.869786e-05          TRUE
-#> 6     drosophila_awake      TRUE       TRUE     1.241526e-05          TRUE
+#> 5 drosophila_mortality      TRUE       TRUE     6.870346e-05          TRUE
+#> 6     drosophila_awake      TRUE       TRUE     1.241524e-05          TRUE
 #>                                                   interval_method
 #> 1                                    Wald 95% confidence interval
 #> 2                                    Wald 95% confidence interval
@@ -414,8 +414,8 @@ aggregate(
   FUN = max
 )
 #>   parameter abs(difference_freq_minus_bayes)
-#> 1     CTmax                       0.02725890
-#> 2         z                       0.02246849
+#> 1     CTmax                       0.02725888
+#> 2         z                       0.02246847
 ```
 
 Snow-gum is a paired refit of the locked shared-shape analogue. It is

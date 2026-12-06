@@ -240,8 +240,9 @@ ci_strict <- tryCatch(
   error = function(e) e
 )
 #> caught warning: NaNs produced
-#> caught warning: NA/NaN replaced by maximum positive value
-#> caught warning: NA/NaN replaced by maximum positive value
+#> caught warning: The profile deviance for "CTmax" is non-monotone (multiple local minima).
+#> ℹ The interval may not be a single connected region; inspect `plot(profile(fit,
+#>   "CTmax"))`.
 #> caught warning: NA/NaN replaced by maximum positive value
 #> caught warning: NA/NaN replaced by maximum positive value
 #> caught warning: NA/NaN replaced by maximum positive value

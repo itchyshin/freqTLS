@@ -59,7 +59,7 @@ diagnose_tdt_fit(aphid6_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer  logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>       <dbl>    <int>
-#> 1 TRUE      TRUE               4.55e-12 TRUE          nloptr_TN…  -760.       11
+#> 1 TRUE      TRUE          0.00000000878 TRUE          nloptr_TN…  -760.       11
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 ```
 
@@ -137,7 +137,7 @@ diagnose_tdt_fit(aphid_all_fit)
 #> # A tibble: 1 × 9
 #>   converged pd_hessian max_abs_gradient gradient_pass optimizer  logLik n_params
 #>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>       <dbl>    <int>
-#> 1 TRUE      TRUE              0.0000499 TRUE          nloptr_TN… -2303.       23
+#> 1 TRUE      TRUE             0.00000731 TRUE          nloptr_TN… -2303.       23
 #> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
 ```
 
@@ -165,7 +165,7 @@ cbind(aphid_cells[c("species", "age")],
 #> 5     Rhopalosiphum padi   6 37.17018 3.842124
 #> 6        Sitobion avenae   6 36.53607 3.564974
 #> 7 Metopolophium dirhodum  12 35.99535 3.999057
-#> 8     Rhopalosiphum padi  12 36.92917 3.890681
+#> 8     Rhopalosiphum padi  12 36.92917 3.890682
 #> 9        Sitobion avenae  12 36.58300 3.275348
 ```
 
