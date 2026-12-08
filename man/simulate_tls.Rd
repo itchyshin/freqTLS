@@ -25,7 +25,8 @@ simulate_tls(
   re_group_name = "colony",
   tref = 1,
   seed = NULL,
-  curve = "loglogistic"
+  curve = "loglogistic",
+  re_cor = 0
 )
 }
 \arguments{
@@ -104,6 +105,12 @@ random-effect mode (default \code{"colony"}).}
 
 \item{curve}{Mean-survival curve: \code{"loglogistic"} (default), \code{"lognormal"},
 \code{"weibull1"}, or \code{"weibull2"}.}
+
+\item{re_cor}{Correlation between the simulated group deviations on
+\code{CTmax} and \code{log(z)}. Defaults to zero (independent deviations).
+Supply a finite number strictly between -1 and 1. A nonzero value
+requires positive, finite \code{re_sd} and \code{re_sd_z} and is recorded in
+\code{attr(data, "truth")$re_cor}. This argument controls simulation only.}
 }
 \value{
 A base \code{data.frame} with columns \code{temp}, \code{duration}, the true

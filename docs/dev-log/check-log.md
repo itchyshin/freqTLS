@@ -3830,3 +3830,22 @@ coefficients for other callers.
 - Run `NOT_CRAN=true Rscript --vanilla -e 'testthat::test_local(stop_on_failure=TRUE)'`.
   Exit 0 on macOS arm64 with R 4.6.0. All 3,097 assertions passed with zero
   failures, warnings, or skips.
+
+## 2026-12-08 Optional CTmax and log_z correlation in simulation
+
+`simulate_tls(re_cor = rho)` draws independent standard normals U and V for
+each group. It scales U by re_sd for the CTmax deviation, and scales
+rho * U + sqrt(1 - rho^2) * V by re_sd_z for the log_z deviation. Each
+correlated pair has the requested marginal scales. This is a simulation
+option and the fitting engines and defaults are outside its scope.
+
+- On base `f53f910`, the new test failed because `re_cor` was unused.
+- `NOT_CRAN=true Rscript --vanilla -e 'testthat::test_local(filter="simulate|random-effects-logz",stop_on_failure=TRUE)'`
+  returned 0 with 155 passing assertions and zero failures, warnings, or
+  skips on macOS arm64. The test checks both signs of rho, both marginal
+  scales, invalid inputs, and the simulated probabilities against the 4PL.
+- Replayed a saved pre-change simulation at seed 271 and compared the
+  complete output, including truth metadata, with `identical()`. The
+  comparison passed. An explicit zero correlation also reproduces the
+  omitted-argument result.
+- Regenerated the simulator reference with the roxygen2 Rd roclet.
