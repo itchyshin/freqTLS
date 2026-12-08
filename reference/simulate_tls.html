@@ -100,7 +100,8 @@ counts. The simulating truth is attached as <code>attr(, "truth")</code>.</p>
 <span>  re_group_name <span class="op">=</span> <span class="st">"colony"</span>,</span>
 <span>  tref <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  curve <span class="op">=</span> <span class="st">"loglogistic"</span></span>
+<span>  curve <span class="op">=</span> <span class="st">"loglogistic"</span>,</span>
+<span>  re_cor <span class="op">=</span> <span class="fl">0</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -220,6 +221,14 @@ random-effect mode (default <code>"colony"</code>).</p></dd>
 <dt id="arg-curve">curve<a class="anchor" aria-label="anchor" href="#arg-curve"></a></dt>
 <dd><p>Mean-survival curve: <code>"loglogistic"</code> (default), <code>"lognormal"</code>,
 <code>"weibull1"</code>, or <code>"weibull2"</code>.</p></dd>
+
+
+<dt id="arg-re-cor">re_cor<a class="anchor" aria-label="anchor" href="#arg-re-cor"></a></dt>
+<dd><p>Correlation between the simulated group deviations on
+<code>CTmax</code> and <code>log(z)</code>. Defaults to zero (independent deviations).
+Supply a finite number strictly between -1 and 1. A nonzero value
+requires positive, finite <code>re_sd</code> and <code>re_sd_z</code> and is recorded in
+<code>attr(data, "truth")$re_cor</code>. This argument controls simulation only.</p></dd>
 
 </dl></div>
     <div class="section level2">

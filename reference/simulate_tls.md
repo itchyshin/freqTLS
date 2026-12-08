@@ -32,7 +32,8 @@ simulate_tls(
   re_group_name = "colony",
   tref = 1,
   seed = NULL,
-  curve = "loglogistic"
+  curve = "loglogistic",
+  re_cor = 0
 )
 ```
 
@@ -151,6 +152,14 @@ simulate_tls(
 
   Mean-survival curve: `"loglogistic"` (default), `"lognormal"`,
   `"weibull1"`, or `"weibull2"`.
+
+- re_cor:
+
+  Correlation between the simulated group deviations on `CTmax` and
+  `log(z)`. Defaults to zero (independent deviations). Supply a finite
+  number strictly between -1 and 1. A nonzero value requires positive,
+  finite `re_sd` and `re_sd_z` and is recorded in
+  `attr(data, "truth")$re_cor`. This argument controls simulation only.
 
 ## Value
 
