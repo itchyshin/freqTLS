@@ -58,6 +58,11 @@
 #'   engine. It may be combined with `re_sd` (both intercepts share the one
 #'   `re_group_name` grouping); the realised log-z deviations are returned in
 #'   `attr(, "truth")$b_logz`.
+#' @param re_cor Correlation between the simulated group deviations on
+#'   `CTmax` and `log(z)`. Defaults to zero (independent deviations).
+#'   Supply a finite number strictly between -1 and 1. A nonzero value
+#'   requires positive, finite `re_sd` and `re_sd_z` and is recorded in
+#'   `attr(data, "truth")$re_cor`. This argument controls simulation only.
 #' @param re_sd_low,re_sd_logk Optional standard deviations of **random
 #'   intercepts on the lower asymptote `low` (logit scale)** and on the steepness
 #'   **`log(k)`** — the shape-coordinate analogues of `re_sd` / `re_sd_z`
@@ -96,9 +101,22 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
                          re_sd_low = NULL, re_sd_logk = NULL,
                          n_re_groups = NULL,
                          re_group_name = "colony", tref = 1, seed = NULL,
-                         curve = "loglogistic") {
+                         curve = "loglogistic", re_cor = 0) {
   family <- match.arg(family)
   curve <- tls_validate_curve(curve)
+  if (!is.numeric(re_cor) || is.complex(re_cor) || length(re_cor) != 1L ||
+      !is.finite(re_cor) || abs(re_cor) >= 1) {
+    cli::cli_abort("{.arg re_cor} must be a finite number strictly between -1 and 1.")
+  }
+  if (re_cor != 0) {
+    positive_sd <- function(sd) {
+      is.numeric(sd) && !is.complex(sd) && length(sd) == 1L &&
+        is.finite(sd) && sd > 0
+    }
+    if (!positive_sd(re_sd) || !positive_sd(re_sd_z)) {
+      cli::cli_abort("Nonzero {.arg re_cor} requires {.arg re_sd} and {.arg re_sd_z} to be positive and finite.")
+    }
+  }
   if (!is.null(seed)) set.seed(seed)
 
   if (!all(low > 0 & up < 1 & low < up)) {
@@ -178,8 +196,17 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
     n_re_groups <- as.integer(n_re_groups)
     # Draw RNG only for the requested deviation(s) so a call using a subset keeps
     # the exact random stream of the previous implementation.
-    b_ct   <- if (!is.null(re_sd))      stats::rnorm(n_re_groups, 0, re_sd)      else rep(0, n_re_groups)
-    c_logz <- if (!is.null(re_sd_z))    stats::rnorm(n_re_groups, 0, re_sd_z)    else rep(0, n_re_groups)
+    if (re_cor == 0) {
+      b_ct <- if (!is.null(re_sd)) stats::rnorm(n_re_groups, 0, re_sd) else rep(0, n_re_groups)
+      c_logz <- if (!is.null(re_sd_z)) stats::rnorm(n_re_groups, 0, re_sd_z) else rep(0, n_re_groups)
+    } else {
+      # For independent standard normals U and V, rho * U + sqrt(1 - rho^2) * V
+      # has unit variance and correlation rho with U.
+      u <- stats::rnorm(n_re_groups)
+      v <- stats::rnorm(n_re_groups)
+      b_ct <- re_sd * u
+      c_logz <- re_sd_z * (re_cor * u + sqrt(1 - re_cor^2) * v)
+    }
     d_low  <- if (!is.null(re_sd_low))  stats::rnorm(n_re_groups, 0, re_sd_low)  else rep(0, n_re_groups)
     e_logk <- if (!is.null(re_sd_logk)) stats::rnorm(n_re_groups, 0, re_sd_logk) else rep(0, n_re_groups)
     gap_frac <- (up[1] - low[1]) / (1 - low[1])   # up tracks low by a fixed head-room fraction
@@ -232,6 +259,7 @@ simulate_tls <- function(temps = seq(30, 42, by = 2),
       re_group_name = re_group_name,
       grouped = FALSE, temps = temps, times = times, reps = reps, n = n
     )
+    if (re_cor != 0) attr(dat, "truth")$re_cor <- re_cor
     return(dat)
   }
 
