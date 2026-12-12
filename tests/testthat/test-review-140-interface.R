@@ -102,7 +102,6 @@ test_that("the parameter table reports evaluated shapes on the response scale", 
   k <- subset(table, parameter == "k")
   expected <- predict(fit, data.frame(temp = fit$meta$temp_mean), type = "parameters")$k
   expect_equal(k$median, expected)
-  expect_identical(k$scale, "natural")
   expect_true(k$lower > 0 && k$lower < k$median && k$median < k$upper)
   expect_false(any(startsWith(table$parameter, "k:")))
 })
@@ -136,6 +135,5 @@ test_that("general log_z coefficients are labelled on their fitted scale", {
                   startsWith(parameter, "log_z:"))
   expect_equal(nrow(coefficients), 2)
   expect_identical(coefficients$scale, c("log", "log"))
-  expect_identical(table$scale, coefficients$scale)
   expect_equal(table$median, coefficients$estimate)
 })

@@ -91,8 +91,8 @@ The default uses the fitted reference duration.}
 Supply either \code{probs} or \code{level}.}
 }
 \value{
-A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}. The threshold in \verb{$meta$mode} applies to CTmax and
-\code{Tcrit}. \verb{$meta$z_definition} identifies relative-midpoint sensitivity or
+A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}. The threshold mode and probability are stored in
+\verb{$meta$mode} and \verb{$meta$p} and apply to CTmax and \code{Tcrit}. \verb{$meta$z_definition} identifies relative-midpoint sensitivity or
 the mean local sensitivity of the absolute lethal-time curve. The explicit bootstrap extraction path also returns \verb{$draws}.
 When \code{\link[=confint.profile_tls]{confint.profile_tls()}} supplies intervals, \verb{$meta$methods} and
 \verb{$meta$conf.status} record each parameter's method and status. Printed

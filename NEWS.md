@@ -1,11 +1,13 @@
 # freqTLS 1.4.0
 
 - Formula and likelihood-profile objects now print complete summaries to standard
-  output. General `log_z` coefficients are labelled on the log scale, including
-  in the parameter table. Old positional column calls still work in the
+  output. General `log_z` coefficients carry the log-scale label in
+  `tidy_parameters()`. Old positional column calls still work in the
   log-normal and Weibull fitters.
 - Use `tls(method = "bootstrap")` and `get_tls_est()` for new extraction code.
   The nested `extract_tdt()` format and its accessors remain available.
+  In `tls()`, absolute thresholds now set `meta$mode = "absolute"` and
+  record the threshold probability in `meta$p`.
 
 ## Breaking changes
 

@@ -172,7 +172,8 @@ test_that("tls() accepts a bare profile_tls fit; absolute delegates to the boots
   expect_s3_class(tls(f4$fit, method = "wald"), "tls")     # bare engine fit
   ra <- suppressWarnings(tls(f4, target_surv = "absolute", nboot = 40, seed = 1))
   expect_s3_class(ra, "tls")
-  expect_match(ra$meta$mode, "p=0.500")
+  expect_identical(ra$meta$mode, "absolute")
+  expect_identical(ra$meta$p, 0.5)
   expect_identical(ra$meta$method, "bootstrap")
 })
 

@@ -92,8 +92,8 @@ tls_validate_summary_by <- function(by, fit, meta, object) {
 #' @param ... Recognized Bayesian-only arguments are rejected with guidance
 #'   when freqTLS cannot honor them. Unknown names also raise an explicit error.
 #' @return A `tls` object with `$summary` (`[<group>,] quantity, median, lower,
-#'   upper`) and `$meta`. The threshold in `$meta$mode` applies to CTmax and
-#'   `Tcrit`. `$meta$z_definition` identifies relative-midpoint sensitivity or
+#'   upper`) and `$meta`. The threshold mode and probability are stored in
+#'   `$meta$mode` and `$meta$p` and apply to CTmax and `Tcrit`. `$meta$z_definition` identifies relative-midpoint sensitivity or
 #'   the mean local sensitivity of the absolute lethal-time curve. The explicit bootstrap extraction path also returns `$draws`.
 #'   When [confint.profile_tls()] supplies intervals, `$meta$methods` and
 #'   `$meta$conf.status` record each parameter's method and status. Printed
@@ -303,7 +303,8 @@ tls <- function(object, by = NULL, params = "all",
       summary = summ,
       draws = draws,
       meta = list(params = c(qsel, if (include_tcrit) "Tcrit"),
-                  mode = et$meta$target_surv, threshold_mode = et$meta$mode,
+                  mode = et$meta$mode, threshold_mode = et$meta$mode,
+                  threshold_label = et$meta$target_surv,
                   p = et$meta$p, method = "bootstrap", level = level,
                   z_definition = et$meta$z_definition,
                   by = et$meta$by, tref = fitted_tref,
@@ -545,7 +546,7 @@ print.freq_tls_summary <- function(x, ...) {
     },
     if (length(threshold_params)) {
       sprintf("%s at %s threshold", paste(threshold_params, collapse = ", "),
-              x$meta$mode)
+              x$meta$threshold_label %||% x$meta$mode)
     }
   )
   cat(sprintf("<tls> %s (%s intervals, pdHess = %s)\n",
@@ -644,8 +645,8 @@ diagnose_tdt_fit <- function(object) {
 #' beta/beta-binomial precision
 #' or overdispersion. The `median` name is retained for table compatibility; for
 #' frequentist Wald or profile output it contains the maximum-likelihood point
-#' estimate. The `scale` column distinguishes response values from fitted
-#' coefficients such as `log_z` in models with general predictors.
+#' estimate. A `log_z:` row gives a fitted coefficient on the log scale.
+#' [tidy_parameters()] supplies a scale label for each coefficient.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
 #' @param method Interval method: `"wald"` or `"profile"`. With `NULL`, use
@@ -678,8 +679,7 @@ tdt_parameter_table <- function(object, method = NULL, level = 0.95, by = NULL) 
   tls_validate_summary_by(by, fit, meta, object)
   tp <- tidy_parameters(fit, conf.int = TRUE, conf.level = level, method = method)
   out <- tibble::tibble(parameter = tp$parameter, group = tp$group,
-                        median = tp$estimate, lower = tp$conf.low, upper = tp$conf.high,
-                        scale = tp$scale)
+                        median = tp$estimate, lower = tp$conf.low, upper = tp$conf.high)
   source_data <- if (inherits(object, "freq_tls")) object$data else NULL
   design <- fit$tmb_inputs$data
   specs <- list(
@@ -700,8 +700,8 @@ tdt_parameter_table <- function(object, method = NULL, level = 0.95, by = NULL) 
     values <- tls_centered_shape_rows(fit, spec, name, source_data, by, level)
     out <- tls_replace_shape_rows(out, values, name)
   }
-  label_cols <- setdiff(names(out), c("parameter", "group", "median", "lower", "upper", "scale"))
-  out[, c(label_cols, "parameter", "group", "median", "lower", "upper", "scale")]
+  label_cols <- setdiff(names(out), c("parameter", "group", "median", "lower", "upper"))
+  out[, c(label_cols, "parameter", "group", "median", "lower", "upper")]
 }
 
 tls_replace_shape_rows <- function(out, values, name) {
@@ -756,7 +756,7 @@ tls_centered_shape_rows <- function(fit, spec, name, source_data, by, level) {
   }
   if (!"group" %in% names(labels)) labels$group <- NA_character_
   tibble::as_tibble(data.frame(
-    labels, parameter = name, scale = "natural",
+    labels, parameter = name,
     median = backtransform(eta), lower = backtransform(eta - half_width),
     upper = backtransform(eta + half_width), check.names = FALSE
   ))

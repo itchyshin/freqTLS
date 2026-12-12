@@ -32,8 +32,8 @@ in degrees per order-of-magnitude change in duration, and \code{phi} is
 beta/beta-binomial precision
 or overdispersion. The \code{median} name is retained for table compatibility; for
 frequentist Wald or profile output it contains the maximum-likelihood point
-estimate. The \code{scale} column distinguishes response values from fitted
-coefficients such as \code{log_z} in models with general predictors.
+estimate. A \verb{log_z:} row gives a fitted coefficient on the log scale.
+\code{\link[=tidy_parameters]{tidy_parameters()}} supplies a scale label for each coefficient.
 }
 \examples{
 raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),

@@ -22,7 +22,7 @@ Preflight reported no foreign lane in the last 12 hours. Scoped lease granted.
   CHECK: Rscript --vanilla tools/build-site.R . && python3 tools/check-generated-site.py pkgdown-site
   EXPECT: PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK
 - [ ] G3-RIGHTS: The exact source archive inventory matches the rights ledger, with the retired materials absent.
-  CHECK: python3 .unlazy/freqtls-140/check-source-archive.py "$HOME/.codex/private/freqtls-140-review/review-final/freqTLS_1.4.0.tar.gz"
+  CHECK: python3 .unlazy/freqtls-140/check-source-archive.py "$HOME/.codex/private/freqtls-140-review/qualified/freqTLS_1.4.0.tar.gz"
   EXPECT: FREQTLS_ARCHIVE_INVENTORY_OK
 - [ ] G4-LOCAL: The frozen archive passes the full suite, CRAN-mode check, examples, vignettes and manuals.
 - [ ] G4-PLATFORMS: Required Windows, Linux and macOS checks verify the frozen archive SHA-256.
