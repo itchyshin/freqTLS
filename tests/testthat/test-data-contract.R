@@ -16,15 +16,8 @@ contract <- list(
                                    "duration_min", "n_total", "n_surv")),
   dsuzukii         = list(rows = 1407L, vars = 9L,
                           cols = c("temp", "time", "sex", "dead")),
-  shrimp_lethal    = list(rows = 148L,  vars = 6L,
-                          cols = c("Temperature_assay", "Duration_exposure_hours",
-                                   "N_individuals_after_trial",
-                                   "Mortality_after_trial")),
-  shrimp_sublethal = list(rows = 299L,  vars = 5L,
-                          cols = c("assay_temp", "time_to_event")),
-  zebrafish_lethal = list(rows = 323L,  vars = 7L,
-                          cols = c("assay_temp", "duration_h", "n_total",
-                                   "n_surv", "life_stage")),
+  snowgum_psii     = list(rows = 394L, vars = 8L,
+                          cols = c("Temp", "Time", "recovery", "plant", "fvfm_prop")),
   zebrafish_o2     = list(rows = 905L,  vars = 10L,
                           cols = c("oxygen", "temp", "duration_min",
                                    "n_total", "n_surv"))
@@ -56,21 +49,6 @@ test_that("each dataset matches its documented row/variable counts and key colum
 test_that("dsuzukii ships a 0/1 mortality indicator", {
   d <- get("dsuzukii", envir = asNamespace("freqTLS"))
   expect_true(all(d$dead %in% c(0L, 1L)))
-})
-
-test_that("R-SHRIMP mortality reconstruction follows the documented death rule", {
-  shrimp <- get("shrimp_lethal", envir = asNamespace("freqTLS"))
-  standardized <- standardize_data(
-    shrimp,
-    temp = "Temperature_assay", duration = "Duration_exposure_hours",
-    n_total = "N_individuals_after_trial", mortality = "Mortality_after_trial",
-    duration_unit = "hours"
-  )
-  expected_dead <- round(shrimp$Mortality_after_trial *
-                           shrimp$N_individuals_after_trial)
-  expect_identical(standardized$n_dead, as.integer(expected_dead))
-  expect_identical(range(standardized$n_dead), c(0L, 11L))
-  expect_identical(sum(standardized$n_dead), 738L)
 })
 
 # The genuine doc-vs-data tripwire: read the @format text in R/data.R and check
