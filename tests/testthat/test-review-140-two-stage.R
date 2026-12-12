@@ -17,8 +17,17 @@ test_that("the stage-two summary always labels the reference duration", {
 
   hour <- ts_stage2(stage1)$summary
   expect_identical(hour$t_ref, 60)
-  expect_identical(hour$CTmax_1hr, hour$CTmax)
+  expect_null(hour[["CTmax_1hr"]])
   expect_identical(hour$T_crit, s$T_crit)
+  for (reference in c(60, 240)) {
+    fitted <- ts_stage2(stage1, t_ref = reference)
+    delta <- ts_ci(fitted, "delta")
+    mvn <- ts_ci(fitted, "mvn", n_sim = 50)
+    expect_identical(delta$t_ref, reference)
+    expect_identical(mvn$summary_ci$t_ref, reference)
+    expect_equal(delta$CTmax$point, fitted$summary$CTmax)
+    expect_null(delta[["CTmax_1hr"]])
+  }
 
   short <- ts_stage2(stage1[1:2, ], t_ref = 90)$summary
   expect_identical(short$t_ref, 90)
@@ -33,7 +42,7 @@ test_that("seeded stage-two MVN draws are reproducible and restore the caller's 
   expect_identical(.Random.seed, rng)
   expected <- c(3.7962919729312, 4.35568400855872, 33.9540053905641,
                 34.1925629910563, 24.2058985120682, 25.0403913684626)
-  expect_equal(unname(unlist(first$summary_ci)), expected)
+  expect_equal(unname(unlist(first$summary_ci[names(first$summary_ci) != "t_ref"])), expected)
 
   rm(".Random.seed", envir = .GlobalEnv)
   second <- ts_ci(stage2, "mvn", seed = 81)

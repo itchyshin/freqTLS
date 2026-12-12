@@ -37,12 +37,9 @@ is local to this call. Use \code{NULL} to draw from the caller's random stream.}
 }
 \value{
 For \code{"delta"}, a list with \code{z} and \code{CTmax}, each
-\code{list(point, lower, upper, lower_t, upper_t, se)}, plus \code{df_resid}.
-When the recorded \code{t_ref} is exactly 60 minutes, the list also contains the
-compatibility alias \code{CTmax_1hr}, identical to \code{CTmax}; it is absent for
-other reference durations.
-For \code{"mvn"}, a list with \code{summary_ci} (z/CTmax/T_crit bounds) and
-\code{curve_ci} (per-\code{temp_grid} line band).
+\code{list(point, lower, upper, lower_t, upper_t, se)}, plus \code{t_ref} in minutes
+and \code{df_resid}. For \code{"mvn"}, a list with \code{summary_ci} (z, CTmax and T_crit
+bounds with \code{t_ref} in minutes) and \code{curve_ci} (per-\code{temp_grid} line band).
 }
 \description{
 Two propagation methods on the Stage-2 fit:

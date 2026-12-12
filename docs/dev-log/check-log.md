@@ -3866,3 +3866,10 @@ option and the fitting engines and defaults are outside its scope.
   the integration checkout. The frozen-source replay remains open.
 - Source change and regression details are in
   `docs/dev-log/after-task/2026-12-12-freqtls-140-review-implementation.md`.
+
+### Stage-two reference-time labels
+
+`Rscript --vanilla -e 'roxygen2::roxygenise(); testthat::test_local(filter="two-stage", stop_on_failure=TRUE)'`
+passed 139 assertions with no failures, warnings or skips. The tests cover
+60- and 240-minute references, both interval methods and the one-hour
+anchor used for `T_crit`.

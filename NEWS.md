@@ -11,6 +11,11 @@
 
 ## Breaking changes
 
+* Two-stage output uses `CTmax` at the reference duration recorded in
+  `t_ref` (minutes). Replace `CTmax_1hr` with `CTmax` and check that
+  `t_ref == 60` for a one-hour estimate. Both `ts_ci()` methods report
+  the reference duration alongside the corresponding estimate or bounds.
+
 * The unpublished brown-shrimp and life-stage zebrafish datasets and their
   legacy caches are no longer bundled. The oxygen-gradient zebrafish dataset
   remains available as `zebrafish_o2`.

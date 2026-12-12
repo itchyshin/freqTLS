@@ -32,15 +32,12 @@ Stage-1 estimates remain. \code{summary} has \code{intercept}, \code{slope_T}, \
 \code{CTmax}, \code{t_ref}, \code{T_crit}, \code{r_squared}, \code{n_stage1}, \code{n_excluded}. \verb{$settings}
 records \code{t_ref}, \code{time_multiplier}, and \code{TC_rate_range}; downstream
 \code{\link[=ts_ci]{ts_ci()}} and \code{\link[=ts_curve]{ts_curve()}} inherit these settings by default.
-For compatibility, when \code{t_ref = 60} exactly, \code{summary} also contains a
-truthful \code{CTmax_1hr} alias for \code{CTmax}; it is absent at every other
-reference duration.
 }
 \description{
 Regresses the valid Stage-1 \code{log10(LT50)} estimates on assay temperature by
 ordinary least squares and derives the classical quantities. \code{z = -1/slope};
 \code{CTmax(t_ref) = (log10(t_ref) - intercept) / slope}; \code{T_crit} follows the
-rate-multiplier definition, \code{CTmax_1hr + z * mean(log10(TC_rate_range/100))}.
+rate-multiplier definition, \code{CTmax(60) + z * mean(log10(TC_rate_range/100))}.
 The summary gives \code{t_ref} in minutes alongside \code{CTmax}. \code{T_crit} always uses
 the one-hour anchor. Stage 2 retains only rows chosen
 by \code{rows}; if fewer than three valid Stage-1 temperatures remain, it returns

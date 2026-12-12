@@ -46,6 +46,11 @@ identical:
 5. resolved reference-time unit;
 6. relative or absolute threshold and reported estimand.
 
+Compare `CTmax` estimates at the same reference exposure. In the freqTLS
+two-stage summary, `CTmax` is the estimate at the duration in `t_ref`,
+in minutes. Read `t_ref = 60` as one hour. Code that used `CTmax_1hr`
+should select `CTmax` with `t_ref == 60`.
+
 The grouped `by` shortcut fits a shape intercept and temperature slope in
 each group. To compare a grouped constant-shape model, use explicit group
 formulas and `low = ~ 1`, `up = ~ 1`, and `k = ~ 1` in both packages.

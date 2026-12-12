@@ -92,7 +92,7 @@ test_that("ts_stage2 recovers z and CTmax exactly from a noiseless TDT line", {
   expect_equal(s$z, 4, tolerance = 1e-2)
   expect_equal(s$slope_T, -0.25, tolerance = 1e-3)
   expect_equal(s$CTmax, ts_truth_ctmax(), tolerance = 1e-2)
-  expect_equal(s$CTmax_1hr, s$CTmax)
+  expect_null(s[["CTmax_1hr"]])
   expect_equal(s$n_stage1, 5L)
   expect_equal(s$n_excluded, 0L)
   expect_gt(s$r_squared, 0.9999)
@@ -170,7 +170,7 @@ test_that("ts_ci delta returns NA blocks when Stage 2 has no fit", {
   expect_true(all(is.na(unlist(ci$z))))
   expect_true(all(is.na(unlist(ci$CTmax))))
   expect_true(is.na(ci$df_resid))
-  expect_equal(ci$CTmax_1hr, ci$CTmax)
+  expect_null(ci[["CTmax_1hr"]])
 })
 
 test_that("ts_ci mvn gives z, CTmax, T_crit bounds and a monotone LT-vs-T band", {
@@ -214,7 +214,8 @@ test_that("ts_ci mvn returns NA summaries and an NA curve when Stage 2 has no fi
   st2 <- ts_stage2(ts_stage1(ts_truth_data(temps = c(30, 32)), "temp",
                              "duration", "survived", "total"), t_ref = 60)
   ci <- ts_ci(st2, method = "mvn", temp_grid = c(31, 33))
-  expect_true(all(is.na(unlist(ci$summary_ci))))
+  expect_identical(ci$summary_ci$t_ref, 60)
+  expect_true(all(is.na(unlist(ci$summary_ci[names(ci$summary_ci) != "t_ref"]))))
   expect_equal(ci$curve_ci$temp, c(31, 33))
   expect_true(all(is.na(ci$curve_ci$duration_lower)))
   expect_equal(nrow(ts_ci(st2, method = "mvn")$curve_ci), 0L)
