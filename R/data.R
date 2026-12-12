@@ -13,8 +13,8 @@
 #' Aggregate \code{dead} to mortality/survival counts for Case 4. For the
 #' supported awake/coma arm of Case 4.2, aggregate \code{is.na(t_coma)} to an
 #' awake count at each temperature x level x sex cell. freqTLS does not fit the
-#' censored time-to-coma response or the hurdle productivity response; those
-#' analyses remain in bayesTLS. \code{lvl} indexes the exposure-duration grid as a
+#' censored time-to-coma or the hurdle productivity response. The supplement
+#' fits those analyses with brms directly. \code{lvl} indexes the exposure-duration grid as a
 #' percentage of the estimated median time-to-coma from the authors' initial TDT
 #' curves; \code{time} is the realised duration in minutes.
 #'
@@ -35,8 +35,9 @@
 #' @source \enc{Ørsted}{Orsted} M, Willot Q, Olsen AK, Kongsgaard V, Overgaard J
 #'   (2024). Data for: Thermal limits of survival and reproduction depend on
 #'   stress duration: a case study of \emph{Drosophila suzukii}. Zenodo,
-#'   \doi{10.5281/zenodo.10602268} (distributed under CC BY 4.0). Associated
-#'   article: \doi{10.1111/ele.14421}. Raw file:
+#'   \doi{10.5281/zenodo.10821572} (\href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}).
+#'   The packaged R object standardizes names and converts exposure to minutes.
+#'   Associated article: \doi{10.1111/ele.14421}. Raw file:
 #'   \code{system.file("extdata", "data_multitrait_TDT_drosophila_suzukii.csv", package = "freqTLS")}.
 #' @examples
 #' # Lethal endpoint: aggregate per-individual deaths to cell counts, then
@@ -79,10 +80,11 @@
 #'   \item{n_total}{Number of larvae in the assay group.}
 #'   \item{n_surv}{Number surviving after exposure and recovery.}
 #' }
-#' @source Saruhashi S, Boerrigter JGJ, Hooymans MHL, Sinclair BJ, Verberk WCEP
+#' @source Saruhashi S
 #'   (2026). Data and code for: Oxygen availability and oxygen delivery but not
 #'   oxidative stress shape heat tolerance in diploid and triploid zebrafish
-#'   larvae. Zenodo, \doi{10.5281/zenodo.20075355} (distributed under CC BY 4.0).
+#'   larvae. Zenodo, \doi{10.5281/zenodo.20075355} (\href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}).
+#'   The packaged table standardizes names and durations and records survival counts.
 #'   Associated article: \emph{Journal of Experimental Biology} 229(10): jeb251548,
 #'   \doi{10.1242/jeb.251548}. Raw file:
 #'   \code{system.file("extdata", "data_lethal_TDT_zebrafish_oxygen.csv", package = "freqTLS")}.
@@ -152,6 +154,10 @@
 #' pre-exposure value. It is a continuous proportion, so the canonical model
 #' uses the experimental Beta family rather than a count likelihood.
 #'
+#' Plant and recovery condition are part of the split-plot design. The source
+#' excludes two incomplete or out-of-range observations. The example treats retained
+#' proportions below an illustrative ratio-scale threshold of 0.1 as censored.
+#'
 #' @format A data frame with 394 rows and 8 variables:
 #' \describe{
 #'   \item{Temp}{Assay temperature (degrees C).}
@@ -163,14 +169,15 @@
 #'   \item{final_fvfm}{Post-exposure Fv/Fm.}
 #'   \item{fvfm_prop}{Retained PSII proportion.}
 #' }
-#' @source Arnold et al. (2026), \doi{10.64898/2026.04.09.717599}.
+#' @source Arnold, Harris, Aitken, Hoek, Cook, Leigh, and Nicotra (2026), \doi{10.64898/2026.04.09.717599}.
 #'   The 394-row object is redistributed from the MIT-licensed data component
 #'   of bayesTLS 1.3.0. The authors' source data and code are archived at
 #'   \doi{10.5281/zenodo.21403347}. Retain the notice in \file{inst/COPYRIGHTS}.
 #' @examples
 #' \donttest{
 #' std <- standardize_data(snowgum_psii, temp = "Temp", duration = "Time",
-#'                         proportion = "fvfm_prop", duration_unit = "minutes")
+#'                         proportion = "fvfm_prop", duration_unit = "minutes",
+#'                         detection_limit = 0.1)
 #' wf <- fit_4pl(std, ctmax = ~ 0 + recovery + (1 | plant),
 #'               z = ~ 0 + recovery, low = ~ 1, up = ~ 1, k = ~ 1,
 #'               family = "beta", t_ref = 60, method = "wald", quiet = TRUE)

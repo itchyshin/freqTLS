@@ -25,3 +25,4 @@
 ^LICENSE\.md$
 ^codecov\.yml$
 ^\.codecov\.yml$
+^man/figures/logo\.png$

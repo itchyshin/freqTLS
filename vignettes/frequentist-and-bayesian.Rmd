@@ -228,7 +228,8 @@ Rabe-Hesketh, Dorie, Gelman & Liu, 2013).
 # Data-poor colonies (few assays each) so partial pooling has work to do.
 d_re <- simulate_tls(
   family = "binomial", temps = c(34, 36, 38), times = c(60, 240), reps = 1, n = 8,
-  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, tref = 60, seed = 42
+  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, re_group_name = "colony",
+  tref = 60, seed = 42
 )
 # Partial pooling: a random intercept shrinks the colony effects toward 0.
 fit_re <- suppressWarnings(fit_tls(

@@ -24,7 +24,7 @@ Median LT-vs-temperature line from a two-stage fit
 d <- simulate_tls(
   family = "binomial", temps = seq(30, 42, by = 2),
   times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-  reps = 4, n = 50, CTmax = 36, z = 4, seed = 42
+  reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = 42
 )
 s2 <- ts_stage2(ts_stage1(d, "temp", "duration", "survived", "total"),
                 t_ref = 60, time_multiplier = 60)

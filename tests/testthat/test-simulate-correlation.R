@@ -2,15 +2,15 @@ test_that("simulation draws correlated CTmax and log_z group effects", {
   for (rho in c(-0.65, 0.65)) {
     dat <- simulate_tls(
       temps = 36, times = 1, reps = 1, re_sd = 1.2,
-      re_sd_z = 0.25, re_cor = rho, n_re_groups = 1500, seed = 812
+      re_sd_z = 0.25, re_rho = rho, n_re_groups = 1500, tref = 1, seed = 812
     )
     truth <- attr(dat, "truth")
     expect_equal(stats::cor(truth$b, truth$b_logz), rho, tolerance = 0.06)
     expect_equal(stats::sd(truth$b), 1.2, tolerance = 0.07)
     expect_equal(stats::sd(truth$b_logz), 0.25, tolerance = 0.07)
-    expect_identical(truth$re_cor, rho)
-    ct <- truth$CTmax + truth$b[dat$colony]
-    z <- truth$z * exp(truth$b_logz[dat$colony])
+    expect_identical(truth$re_rho, rho)
+    ct <- truth$CTmax + truth$b[as.character(dat$group)]
+    z <- truth$z * exp(truth$b_logz[as.character(dat$group)])
     p <- truth$low + (truth$up - truth$low) *
       stats::plogis(-truth$k * (dat$temp - ct) / z)
     expect_equal(dat$p, unname(p), tolerance = 1e-12)
@@ -21,7 +21,7 @@ test_that("zero correlation leaves the seeded simulation unchanged", {
   args <- list(re_sd = 1, re_sd_z = 0.3, re_sd_low = 0.2,
                n_re_groups = 6, seed = 271)
   expect_identical(do.call(simulate_tls, args),
-                   do.call(simulate_tls, c(args, list(re_cor = 0))))
+                   do.call(simulate_tls, c(args, list(re_rho = 0))))
 })
 
 test_that("simulation validates the correlation and both marginal scales", {

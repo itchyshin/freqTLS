@@ -15,7 +15,8 @@ test_that("bootstrap random effects use the covariance matrix and existing RNG s
 })
 
 test_that("a failed covariance bootstrap refit retains its replicate", {
-  d <- simulate_tls(family = "binomial", re_sd = 0.8, n_re_groups = 10, seed = 552)
+  d <- simulate_tls(family = "binomial", re_sd = 0.8, n_re_groups = 10, tref = 1, times = c(0.5, 1, 2, 4, 8), z = 3, re_group_name = "colony",
+                    seed = 552)
   groups <- levels(factor(d$colony))
   A <- 0.5 ^ abs(outer(seq_along(groups), seq_along(groups), "-"))
   dimnames(A) <- list(groups, groups)

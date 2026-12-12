@@ -46,10 +46,11 @@ identical:
 5. resolved reference-time unit;
 6. relative or absolute threshold and reported estimand.
 
-The comparison uses the pinned
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/) rendered
+The comparison uses the
+[pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd) rendered
 2026-07-14 from commit
 [`76510412`](https://github.com/daniel1noble/bayesTLS/tree/76510412e06c594c96894a1baba1f0e1a34a5aea).
+The cached summaries were built on 2026-07-16 with bayesTLS 1.0.0.
 
 ## Reproducibility record
 
@@ -385,7 +386,7 @@ coordinates in the earlier table.
 
 ```{r mortality-absolute}
 mort_tdt <- extract_tdt(
-  mort_fit, target_surv = "absolute", nboot = 50, seed = 6203
+  mort_fit, target_surv = "absolute", nboot = 30, seed = 6203
 )
 mort_tdt$CTmax$summary
 mort_tdt$meta$inversion_counts
@@ -450,5 +451,6 @@ intercepts, and deterministic heat-injury scenarios remain separate extension
 pages; the heat-injury page uses a real zebrafish assay fit with a hypothetical
 temperature scenario.
 
-Censored-time, hurdle-productivity, posterior inference, and fitted repair
-dynamics remain bayesTLS-only.
+The supplement uses brms directly for censored time-to-event and hurdle
+productivity models. bayesTLS propagates uncertainty through heat-injury
+scenarios with repair parameters supplied by the user.

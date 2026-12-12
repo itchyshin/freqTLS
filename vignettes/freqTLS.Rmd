@@ -38,10 +38,10 @@ offline.
 
 ## Install freqTLS
 
-Install from CRAN in your R console. The examples use version 0.2.0 or later.
+These examples use freqTLS 1.4.0. Install the candidate source archive in R.
 
 ```{r install, eval = FALSE}
-install.packages("freqTLS")
+install.packages("freqTLS_1.4.0.tar.gz", repos = NULL, type = "source")
 ```
 
 ```{r setup}
@@ -304,7 +304,7 @@ fit_grp <- fit_tls(
   data = dat_grp, family = "beta_binomial", tref = 60
 )
 tidy_parameters(fit_grp)
-confint(fit_grp, c("CTmax:cool", "CTmax:warm", "z:cool", "z:warm"),
+confint(fit_grp, c("CTmax:cool", "z:cool"),
         method = "profile")
 ```
 
@@ -320,7 +320,7 @@ sub-parameter vary across groups drawn from a population — here `CTmax` varies
 dat_re <- simulate_tls(
   temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 2, n = 20,
   CTmax = 36, z = 4, phi = 50, family = "beta_binomial",
-  re_sd = 1.2, n_re_groups = 10, tref = 60, seed = 3
+  re_sd = 1.2, n_re_groups = 10, re_group_name = "colony", tref = 60, seed = 3
 )
 fit_re <- fit_tls(
   tls_bf(

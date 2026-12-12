@@ -2,8 +2,8 @@
 # critical value (small-sample correction), converging to the asymptotic
 # chi-square / normal as df grows, and preserving equivariance.
 
-std_sim <- function(seed = 1, ...) {
-  standardize_data(simulate_tls(family = "binomial", seed = seed, ...),
+std_sim <- function(seed = 1, times = c(0.5, 1, 2, 4, 8), ...) {
+  standardize_data(simulate_tls(family = "binomial", times = times, tref = 1, seed = seed, ...),
                    temp = "temp", duration = "duration",
                    n_total = "total", n_surv = "survived", duration_unit = "minutes")
 }

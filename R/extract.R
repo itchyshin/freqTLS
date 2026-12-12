@@ -6,7 +6,7 @@
 #' estimates. General shape designs report their regression coefficients on the
 #' fitted link scale because a slope has no natural-scale back-transform. Wald
 #' intervals for natural-scale parameters are computed on the internal (link) scale as
-#' `estimate +/- z * std.error` and then back-transformed to the natural scale,
+#' `estimate +/- t * std.error` and then back-transformed to the natural scale,
 #' so they respect each parameter's bounds (for example `z > 0`, `0 < low < up`)
 #' and are equivariant under the link. For `CTmax` (identity link) this is the
 #' usual symmetric Wald interval.
@@ -23,6 +23,9 @@
 #'   `TRUE`).
 #' @param conf.level Confidence level for the interval (default `0.95`).
 #' @param method Either `"wald"` (default) or `"profile"`.
+#' @param probs Optional symmetric probabilities for the lower limit, midpoint
+#'   probability (0.5), and upper limit. For example, `c(0.1, 0.5, 0.9)`
+#'   selects an 80% confidence interval. Supply either `probs` or `conf.level`.
 #'
 #' @return A [tibble][tibble::tibble] with one row per fitted parameter and
 #'   columns `parameter`, `group`, `estimate`, `std.error`,
@@ -45,12 +48,13 @@
 #'
 #' @export
 tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                            method = c("wald", "profile")) {
+                            method = c("wald", "profile"), probs = NULL) {
   if (inherits(fit, "freq_tls")) fit <- fit$fit
   if (!inherits(fit, "profile_tls")) {
     cli::cli_abort("{.arg fit} must be a {.cls profile_tls} object from {.fn fit_tls}.")
   }
-  if (!is.numeric(conf.level) || length(conf.level) != 1L ||
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
+  if (!is.numeric(conf.level) || length(conf.level) != 1L || !is.finite(conf.level) ||
       conf.level <= 0 || conf.level >= 1) {
     cli::cli_abort("{.arg conf.level} must be a single number in (0, 1).")
   }
@@ -100,6 +104,13 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
   )
 }
 
+tls_tidy_conf_level <- function(conf.level, probs, level_missing) {
+  if (!is.null(probs) && !level_missing) {
+    cli::cli_abort("Supply either {.arg conf.level} or {.arg probs}.")
+  }
+  tls_interval_probability(conf.level, probs, level_missing)
+}
+
 #' Extract the CTmax estimate(s)
 #'
 #' @param fit A `profile_tls` fit from [fit_tls()].
@@ -107,6 +118,7 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #'   `TRUE`).
 #' @param conf.level Confidence level for the interval (default `0.95`).
 #' @param method Either `"wald"` (default) or `"profile"`.
+#' @inheritParams tidy_parameters
 #' @return A [tibble][tibble::tibble] of the `CTmax` row(s) from
 #'   [tidy_parameters()].
 #' @examples
@@ -117,8 +129,9 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' get_ctmax(fit)
 #' @export
 get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                      method = c("wald", "profile")) {
+                      method = c("wald", "profile"), probs = NULL) {
   method <- match.arg(method)
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
                           method = method)
   tidy[startsWith(tidy$parameter, "CTmax"), , drop = FALSE]
@@ -137,8 +150,9 @@ get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' get_z(fit)
 #' @export
 get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                  method = c("wald", "profile")) {
+                  method = c("wald", "profile"), probs = NULL) {
   method <- match.arg(method)
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
                           method = method)
   tidy[startsWith(tidy$parameter, "z"), , drop = FALSE]
@@ -164,8 +178,9 @@ get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' get_shape(fit)
 #' @export
 get_shape <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                      method = c("wald", "profile")) {
+                      method = c("wald", "profile"), probs = NULL) {
   method <- match.arg(method)
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
                           method = method)
   keep <- tidy$parameter %in% c("low", "up", "k", "phi") |

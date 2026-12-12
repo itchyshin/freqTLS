@@ -12,7 +12,8 @@ test_that("the default surfaces the few-groups advisory; quiet = TRUE silences i
   bf <- tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
                CTmax ~ 1 + (1 | colony))
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.5, n_re_groups = 4, seed = 11)
+                    re_sd = 1.5, n_re_groups = 4, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 11)
   # quiet = FALSE (default): the advisory reaches the user.
   expect_warning(
     fit_tls(bf, data = d, family = "binomial", tref = 1),
@@ -30,9 +31,11 @@ test_that("the few-groups advisory fires below ~8 groups, not at or above", {
   bf <- tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
                CTmax ~ 1 + (1 | colony))
   d_small <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                          re_sd = 1.5, n_re_groups = 5, seed = 1)
+                          re_sd = 1.5, n_re_groups = 5, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                          seed = 1)
   d_big <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                        re_sd = 1.5, n_re_groups = 12, seed = 1)
+                        re_sd = 1.5, n_re_groups = 12, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                        seed = 1)
   expect_warning(
     fit_tls(bf, data = d_small, family = "binomial", tref = 1),
     "weakly identified"
@@ -46,7 +49,8 @@ test_that("quiet threads into the parser: tls_parse_formula(quiet = TRUE) is sil
   bf <- tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
                CTmax ~ 1 + (1 | colony))
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.5, n_re_groups = 4, seed = 3)
+                    re_sd = 1.5, n_re_groups = 4, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 3)
   expect_warning(
     freqTLS:::tls_parse_formula(bf, d),
     "fewer than|weakly identified"

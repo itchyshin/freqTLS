@@ -26,14 +26,7 @@ test_that("fit print identifies fixed asymptotes and censored Beta limits", {
   expect_true(all(is.na(summarized$coefficients$std.error[fixed_rows])))
   expect_true(all(is.na(summarized$coefficients$statistic[fixed_rows])))
   expect_true(all(is.na(summarized$coefficients$p.value[fixed_rows])))
-  summary_text <- character()
-  invisible(capture.output(withCallingHandlers(
-      print(summarized),
-      message = function(m) {
-        summary_text <<- c(summary_text, conditionMessage(m))
-        invokeRestart("muffleMessage")
-      }
-    )))
+  summary_text <- utils::capture.output(print(summarized))
   expect_match(paste(summary_text, collapse = "\n"),
                "Fixed asymptotes: low = 0.01; up = 0.99")
   expect_match(paste(summary_text, collapse = "\n"),

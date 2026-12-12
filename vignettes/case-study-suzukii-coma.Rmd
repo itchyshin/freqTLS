@@ -14,7 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 
 This example models the number of flies with no recorded coma within
 their exposure window. For the censored time-to-coma and hurdle productivity
-analyses, use Case 4.2 in the [`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/).
+analyses, use Case 4.2 in the [pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd).
 
 ```{r setup}
 library(freqTLS)

@@ -6,26 +6,22 @@
 # data, so the file stays fast.
 
 test_that("a grouped formula fit equals the matching column fit", {
-  data(zebrafish_lethal)
-  # The shipped dataset uses bayesTLS raw column names; alias them to the generic
-  # names these formula-mechanics tests reference (the real case-study workflow
-  # goes through standardize_data()).
-  zebrafish_lethal$survived <- zebrafish_lethal$n_surv
-  zebrafish_lethal$total    <- zebrafish_lethal$n_total
-  zebrafish_lethal$duration <- 60 * zebrafish_lethal$duration_h
-  zebrafish_lethal$temp     <- zebrafish_lethal$assay_temp
+  data(zebrafish_o2)
+  zebrafish_o2$survived <- zebrafish_o2$n_surv
+  zebrafish_o2$total <- zebrafish_o2$n_total
+  zebrafish_o2$duration <- zebrafish_o2$duration_min
 
   f_col <- suppressWarnings(fit_tls(
-    zebrafish_lethal,
+    zebrafish_o2,
     y = survived, n = total, time = duration, temp = temp,
-    group = life_stage, family = "beta_binomial", tref = 60
+    group = oxygen, family = "beta_binomial", tref = 60
   ))
   f_frm <- suppressWarnings(fit_tls(
     tls_bf(
       survived | trials(total) ~ time(duration) + temp(temp),
-      low ~ 1, up ~ 1, log_k ~ 1, CTmax ~ life_stage, log_z ~ life_stage
+      low ~ 1, up ~ 1, log_k ~ 1, CTmax ~ oxygen, log_z ~ oxygen
     ),
-    data = zebrafish_lethal, family = "beta_binomial", tref = 60
+    data = zebrafish_o2, family = "beta_binomial", tref = 60
   ))
 
   expect_equal(as.numeric(logLik(f_frm)), as.numeric(logLik(f_col)),
@@ -58,21 +54,19 @@ test_that("an ungrouped formula fit equals the ungrouped column fit", {
   expect_false(isTRUE(f_frm$data_summary$grouped))
 })
 
-test_that("CTmax and log_z reject mismatched fixed-effect columns", {
+test_that("CTmax and log_z retain their distinct fixed-effect columns", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 19)
   d$x <- seq_len(nrow(d)) / nrow(d)
 
-  expect_error(
-    freqTLS:::tls_parse_formula(
-      tls_bf(
-        survived | trials(total) ~ time(duration) + temp(temp),
-        CTmax ~ x, log_z ~ 1
-      ),
-      d, quiet = TRUE
+  spec <- freqTLS:::tls_parse_formula(
+    tls_bf(
+      survived | trials(total) ~ time(duration) + temp(temp),
+      CTmax ~ x, log_z ~ 1
     ),
-    "must use the same fixed-effect predictors",
-    fixed = TRUE
+    d, quiet = TRUE
   )
+  expect_identical(colnames(spec$X_CT), c("(Intercept)", "x"))
+  expect_identical(colnames(spec$X_logz), "all")
 })
 
 test_that("cbind() and successes | trials() responses agree", {
@@ -106,47 +100,43 @@ test_that("an independent continuous shape predictor is allowed", {
 })
 
 test_that("random intercepts on CTmax / log_z / low / log_k are parsed; up is rejected", {
-  data(zebrafish_lethal)
-  # The shipped dataset uses bayesTLS raw column names; alias them to the generic
-  # names these formula-mechanics tests reference (the real case-study workflow
-  # goes through standardize_data()).
-  zebrafish_lethal$survived <- zebrafish_lethal$n_surv
-  zebrafish_lethal$total    <- zebrafish_lethal$n_total
-  zebrafish_lethal$duration <- 60 * zebrafish_lethal$duration_h
-  zebrafish_lethal$temp     <- zebrafish_lethal$assay_temp
+  data(zebrafish_o2)
+  zebrafish_o2$survived <- zebrafish_o2$n_surv
+  zebrafish_o2$total <- zebrafish_o2$n_total
+  zebrafish_o2$duration <- zebrafish_o2$duration_min
   # `(1 | group)` on CTmax yields a CTmax RE spec ($re).
   spec <- freqTLS:::tls_parse_formula(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
-           CTmax ~ (1 | life_stage)),
-    zebrafish_lethal, quiet = TRUE)
+           CTmax ~ (1 | oxygen)),
+    zebrafish_o2, quiet = TRUE)
   expect_false(is.null(spec$re))
-  expect_identical(spec$re$group_var, "life_stage")
+  expect_identical(spec$re$group_var, "oxygen")
   # A bar on log_z yields a log_z RE spec ($re_logz) (item 5).
   spec_z <- freqTLS:::tls_parse_formula(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
-           log_z ~ (1 | life_stage)),
-    zebrafish_lethal, quiet = TRUE)
+           log_z ~ (1 | oxygen)),
+    zebrafish_o2, quiet = TRUE)
   expect_false(is.null(spec_z$re_logz))
   expect_true(is.null(spec_z$re))
-  expect_identical(spec_z$re_logz$group_var, "life_stage")
+  expect_identical(spec_z$re_logz$group_var, "oxygen")
   # Bars on the shape coordinates low / log_k yield re_low / re_logk specs.
   spec_low <- freqTLS:::tls_parse_formula(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
-           low ~ (1 | life_stage)),
-    zebrafish_lethal, quiet = TRUE)
+           low ~ (1 | oxygen)),
+    zebrafish_o2, quiet = TRUE)
   expect_false(is.null(spec_low$re_low))
-  expect_identical(spec_low$re_low$group_var, "life_stage")
+  expect_identical(spec_low$re_low$group_var, "oxygen")
   spec_logk <- freqTLS:::tls_parse_formula(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
-           log_k ~ (1 | life_stage)),
-    zebrafish_lethal, quiet = TRUE)
+           log_k ~ (1 | oxygen)),
+    zebrafish_o2, quiet = TRUE)
   expect_false(is.null(spec_logk$re_logk))
   # A bar on the upper asymptote `up` (nested gap, no single coordinate) is rejected.
   expect_error(
     freqTLS:::tls_parse_formula(
       tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
-             up ~ (1 | life_stage)),
-      zebrafish_lethal),
+             up ~ (1 | oxygen)),
+      zebrafish_o2),
     "up|CTmax|log_z|low|log_k"
   )
 })

@@ -105,7 +105,8 @@ test_that("grouped fits expand bare targets to one row per group", {
 
 test_that("random-effect fits use Wald intervals in the Confidence Eye and say so", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, re_sd = 1.5,
-                    n_re_groups = 10, seed = 42)
+                    n_re_groups = 10, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 42)
   fr <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ 1 + (1 | colony)),

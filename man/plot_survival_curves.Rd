@@ -4,11 +4,18 @@
 \alias{plot_survival_curves}
 \title{Plot fitted survival curves against duration}
 \usage{
-plot_survival_curves(fit, temps = NULL, times = NULL, ...)
+plot_survival_curves(
+  object,
+  temps = NULL,
+  times = NULL,
+  ...,
+  fit,
+  durations = NULL
+)
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
-\code{\link[=fit_4pl]{fit_4pl()}}. Workflow objects retain the standardized duration unit.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
+\code{\link[=fit_4pl]{fit_4pl()}}, or a band object from \code{\link[=predict_survival_curves]{predict_survival_curves()}}.}
 
 \item{temps}{Numeric vector of temperatures to draw curves for. Defaults to
 the distinct observed temperatures (capped at a readable number).}
@@ -17,6 +24,10 @@ the distinct observed temperatures (capped at a readable number).}
 Defaults to a log-spaced sequence over the observed duration range.}
 
 \item{...}{Reserved; must be empty.}
+
+\item{fit}{Deprecated name for \code{object}.}
+
+\item{durations}{Durations in minutes. Supply either \code{durations} or \code{times}.}
 }
 \value{
 A \code{ggplot} object.

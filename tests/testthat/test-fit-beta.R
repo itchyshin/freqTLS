@@ -4,7 +4,8 @@
 # and that a clean beta fit is silent. SPEC.md S11.
 
 test_that("beta fit recovers the simulating truth (CTmax, z, phi)", {
-  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20, seed = 7)
+  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 7)
   truth <- attr(d, "truth")
   fit <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta",
                  tref = 1)
@@ -22,12 +23,14 @@ test_that("beta fit recovers the simulating truth (CTmax, z, phi)", {
 })
 
 test_that("n (trials) is optional for beta and required for count families", {
-  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20, seed = 8)
+  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 8)
   fit <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta",
                  tref = 1)
   expect_identical(fit$convergence$code, 0L)
 
-  db <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 8)
+  db <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                     times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 8)
   expect_error(
     fit_tls(db, y = survived, time = duration, temp = temp,
             family = "binomial", tref = 1),
@@ -36,7 +39,8 @@ test_that("n (trials) is optional for beta and required for count families", {
 })
 
 test_that("beta response must be a proportion; boundary values clamp with a warning", {
-  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20, seed = 9)
+  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 9)
 
   bad <- d
   bad$prop[1] <- 1.5
@@ -57,7 +61,8 @@ test_that("beta response must be a proportion; boundary values clamp with a warn
 })
 
 test_that("the formula interface accepts a bare-name proportion response", {
-  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20, seed = 10)
+  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 10)
   fcol <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta",
                   tref = 1)
   ff <- fit_tls(
@@ -69,7 +74,8 @@ test_that("the formula interface accepts a bare-name proportion response", {
 })
 
 test_that("profile and bootstrap intervals are available for the beta family", {
-  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20, seed = 11)
+  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 11)
   fit <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta",
                  tref = 1)
 
@@ -89,7 +95,8 @@ test_that("profile and bootstrap intervals are available for the beta family", {
 
 test_that("the beta family supports grouped CTmax / z", {
   d <- simulate_tls(family = "beta", group = c("A", "B"),
-                    CTmax = c(34, 38), z = c(3, 5), phi = 20, seed = 13)
+                    CTmax = c(34, 38), z = c(3, 5), phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 13)
   fit <- fit_tls(d, y = prop, time = duration, temp = temp, group = group,
                  family = "beta", tref = 1)
   expect_identical(fit$convergence$code, 0L)
@@ -105,7 +112,8 @@ test_that("the beta family supports grouped CTmax / z", {
 })
 
 test_that("a clean beta fit is silent and reports phi with a standard error", {
-  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20, seed = 12)
+  d <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 20,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 12)
   expect_no_warning(
     fit <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta",
                    tref = 1)

@@ -7,7 +7,7 @@ test_that("grouped vector API recovers distinct per-group CTmax and z", {
                     group = c("A", "B"), CTmax = c(34, 38), z = c(3, 5),
                     seed = 2)
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-                 group = group, family = "binomial", tref = 1)
+                 group = group, family = "binomial", tref = 60)
 
   expect_identical(fit$convergence$code, 0L)
   expect_true(isTRUE(fit$convergence$pdHess))

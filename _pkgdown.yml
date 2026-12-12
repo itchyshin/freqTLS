@@ -82,7 +82,7 @@ articles:
       - profile-likelihood
       - random-effects
 reference:
-  - title: Fit and extract (shared-name workflow analogues)
+  - title: Fit and summarize thermal tolerance
     desc: >
       The primary frequentist workflow: standardise the same data, fit the
       default 4PL or an optional midpoint-centred curve by maximum likelihood,

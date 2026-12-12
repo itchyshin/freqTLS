@@ -197,7 +197,7 @@ test_that("conditional prediction adds the fitted random intercept on low", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, low = 0.1, up = 0.98,
                     temps = seq(33, 39, by = 1.5), times = c(1, 2, 4, 8, 16),
                     reps = 3, n = 30, re_sd_low = 0.6, n_re_groups = 8,
-                    seed = 101)
+                    tref = 1, re_group_name = "colony", seed = 101)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            low ~ 1 + (1 | colony)),
@@ -220,7 +220,7 @@ test_that("conditional prediction adds the fitted random intercept on log_k", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, k = 5,
                     temps = seq(33, 39, by = 1.5), times = c(1, 2, 4, 8, 16),
                     reps = 3, n = 30, re_sd_logk = 0.4, n_re_groups = 8,
-                    seed = 202)
+                    tref = 1, re_group_name = "colony", seed = 202)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            log_k ~ 1 + (1 | colony)),

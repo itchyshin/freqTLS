@@ -4,17 +4,23 @@
 \alias{tdt_parameter_table}
 \title{4PL parameter table (frequentist analogue of \code{tdt_parameter_table})}
 \usage{
-tdt_parameter_table(object, method = NULL, level = 0.95)
+tdt_parameter_table(object, method = NULL, level = 0.95, by = NULL)
 }
 \arguments{
 \item{object}{A \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}} (or a \code{profile_tls} fit).}
 
-\item{method}{Interval method: \code{"wald"} (default) or \code{"profile"}.}
+\item{method}{Interval method: \code{"wald"} or \code{"profile"}. With \code{NULL}, use
+the method stored by \code{\link[=fit_4pl]{fit_4pl()}} or Wald for a direct \code{\link[=fit_tls]{fit_tls()}} fit.
+For bootstrap intervals, use \code{\link[=tls]{tls()}} with \code{method = "bootstrap"}.}
 
 \item{level}{Confidence level (default 0.95).}
+
+\item{by}{Optional names of fitted grouping columns for evaluating shapes.}
 }
 \value{
 A tibble with \code{parameter}, \code{group}, \code{median}, \code{lower}, \code{upper}.
+Temperature-dependent shapes are evaluated on their response scale at
+the centering temperature, with Wald intervals for those derived values.
 }
 \description{
 Returns the fitted 4PL parameters (\code{low}, \code{up}, \code{k}, \code{CTmax}, \code{z}, and \code{phi}

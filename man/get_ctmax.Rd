@@ -8,7 +8,8 @@ get_ctmax(
   fit,
   conf.int = TRUE,
   conf.level = 0.95,
-  method = c("wald", "profile")
+  method = c("wald", "profile"),
+  probs = NULL
 )
 }
 \arguments{
@@ -20,6 +21,10 @@ get_ctmax(
 \item{conf.level}{Confidence level for the interval (default \code{0.95}).}
 
 \item{method}{Either \code{"wald"} (default) or \code{"profile"}.}
+
+\item{probs}{Optional symmetric probabilities for the lower limit, midpoint
+probability (0.5), and upper limit. For example, \code{c(0.1, 0.5, 0.9)}
+selects an 80\% confidence interval. Supply either \code{probs} or \code{conf.level}.}
 }
 \value{
 A \link[tibble:tibble]{tibble} of the \code{CTmax} row(s) from

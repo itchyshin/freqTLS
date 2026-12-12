@@ -1,3 +1,5 @@
+source("interval-coverage-checks.R", local = TRUE)
+
 test_that("finite failed intervals remain requested but unavailable", {
   failed <- data.frame(
     conf_low = -1.98,
@@ -18,16 +20,16 @@ test_that("finite failed intervals remain requested but unavailable", {
   incorrectly_available <- transform(failed, interval_available = TRUE)
   wrong_method_status <- transform(valid, conf_status = "bootstrap")
 
-  expect_true(freqTLS:::coverage_interval_status_valid(failed))
-  expect_true(freqTLS:::coverage_interval_status_valid(valid))
-  expect_false(freqTLS:::coverage_interval_status_available(
+  expect_true(coverage_interval_status_valid(failed))
+  expect_true(coverage_interval_status_valid(valid))
+  expect_false(coverage_interval_status_available(
     failed$conf_low, failed$conf_high, failed$conf_status
   ))
-  expect_true(freqTLS:::coverage_interval_status_available(
+  expect_true(coverage_interval_status_available(
     valid$conf_low, valid$conf_high, valid$conf_status
   ))
-  expect_false(freqTLS:::coverage_interval_status_valid(incorrectly_available))
-  expect_false(freqTLS:::coverage_interval_status_valid(wrong_method_status))
+  expect_false(coverage_interval_status_valid(incorrectly_available))
+  expect_false(coverage_interval_status_valid(wrong_method_status))
 })
 
 test_that("fit and interval status rows cannot contradict fit outcomes", {
@@ -37,16 +39,16 @@ test_that("fit and interval status rows cannot contradict fit outcomes", {
     conf_low = 35, conf_high = 37, interval_available = TRUE,
     method_returned = "profile", conf_status = "ok"
   )
-  expect_true(freqTLS:::coverage_fit_interval_consistency_valid(valid))
+  expect_true(coverage_fit_interval_consistency_valid(valid))
 
   no_hessian <- transform(valid, pd_hess = FALSE)
-  expect_true(freqTLS:::coverage_fit_interval_consistency_valid(no_hessian))
-  expect_false(freqTLS:::coverage_fit_interval_consistency_valid(
+  expect_true(coverage_fit_interval_consistency_valid(no_hessian))
+  expect_false(coverage_fit_interval_consistency_valid(
     transform(no_hessian, method_returned = "wald")
   ))
 
   failed_fit_with_interval <- transform(valid, fit_converged = FALSE)
-  expect_false(freqTLS:::coverage_fit_interval_consistency_valid(
+  expect_false(coverage_fit_interval_consistency_valid(
     failed_fit_with_interval
   ))
 
@@ -55,13 +57,13 @@ test_that("fit and interval status rows cannot contradict fit outcomes", {
     conf_low = NA_real_, conf_high = NA_real_, interval_available = FALSE,
     method_returned = NA_character_, conf_status = NA_character_
   )
-  expect_true(freqTLS:::coverage_fit_interval_consistency_valid(
+  expect_true(coverage_fit_interval_consistency_valid(
     unavailable_failure
   ))
 })
 
 test_that("the runner and verifier share one eight-field runtime identity", {
-  fields <- freqTLS:::coverage_runtime_identity_fields(
+  fields <- coverage_runtime_identity_fields(
     paste(rep("a", 40L), collapse = ""),
     paste(rep("b", 64L), collapse = ""), "/candidate",
     paste(rep("c", 64L), collapse = ""), "1.9.0", "4.6.0",
@@ -71,7 +73,7 @@ test_that("the runner and verifier share one eight-field runtime identity", {
   expect_identical(fields[[6L]], "4.6.0")
   expect_identical(fields[[7L]], "aarch64-apple-darwin23")
   expect_identical(fields[[8L]], "Mersenne-Twister/Inversion/Rejection")
-  expect_error(freqTLS:::coverage_runtime_identity_fields(
+  expect_error(coverage_runtime_identity_fields(
     "", paste(rep("b", 64L), collapse = ""), "/candidate",
     paste(rep("c", 64L), collapse = ""), "1.9.0", "4.6.0",
     "aarch64-apple-darwin23", "Mersenne-Twister/Inversion/Rejection"
@@ -86,8 +88,8 @@ test_that("available bootstrap intervals require 20 usable refits", {
     bootstrap_error = NA_character_, conf_low = 35, conf_high = 37,
     conf_status = "bootstrap"
   )
-  expect_true(freqTLS:::coverage_bootstrap_counts_valid(bootstrap, 199L))
+  expect_true(coverage_bootstrap_counts_valid(bootstrap, 199L))
   bootstrap$n_boot_converged <- 19L
   bootstrap$n_boot_failed <- 180L
-  expect_false(freqTLS:::coverage_bootstrap_counts_valid(bootstrap, 199L))
+  expect_false(coverage_bootstrap_counts_valid(bootstrap, 199L))
 })

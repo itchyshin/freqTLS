@@ -1,7 +1,8 @@
 # One-hour reference resolution is a safety contract, not merely display text.
 
 reference_sim <- function(unit = "hours", multiplier = 1) {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 318)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 318)
   d$duration <- d$duration * multiplier
   standardize_data(
     d, temp = "temp", duration = "duration",

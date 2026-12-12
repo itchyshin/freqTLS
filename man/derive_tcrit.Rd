@@ -4,24 +4,36 @@
 \alias{derive_tcrit}
 \title{Derive the critical temperature at a damage-rate floor (T_crit)}
 \usage{
-derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
+derive_tcrit(
+  object,
+  rate = sqrt(0.1 * 1),
+  group = NULL,
+  target_surv = NULL,
+  cell = NULL,
+  by = NULL
+)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
 
 \item{rate}{Damage-rate floor(s), a percentage of the lethal dose per hour
-(strictly positive). A scalar or a vector; default \code{1}.}
+(strictly positive). A scalar or a vector. The default is the geometric midpoint of
+0.1 and 1 percent per hour.}
 
 \item{group}{Optional single group level (grouped fits only; required when the
 fit is grouped).}
 
 \item{target_surv}{One survival probability strictly between the fitted
-asymptotes. \code{NULL} (default) selects the relative midpoint.}
+asymptotes. \code{NULL} (default) or \code{"relative"} selects the relative midpoint.
+\code{"absolute"} selects 0.5.}
 
 \item{cell}{Optional named list of one-row predictor values for a general
 formula design whose CTmax cells combine source columns. For an absolute
 inversion, omit \code{temp}, \code{temp_c}, and the source column named in \code{temp()};
 the inversion sets those from its candidate temperature.}
+
+\item{by}{Predictor-column names belong in grouped summaries such as
+\code{\link[=tls]{tls()}}. Use \code{group} to select a fitted level for this inverse.}
 }
 \value{
 A numeric vector of critical temperatures (degrees C), one per \code{rate}.
@@ -29,16 +41,15 @@ A numeric vector of critical temperatures (degrees C), one per \code{rate}.
 \description{
 \code{derive_tcrit()} returns the rate-multiplier critical temperature \code{T_crit}: the
 temperature at which the thermal-damage rate falls to a chosen low floor
-\code{rate}. It is the maximum-likelihood analogue of the \code{bayesTLS}
-\code{extract_tdt()} absolute-family \code{T_crit}. It first expresses the requested
+\code{rate}. It is the maximum-likelihood counterpart of \code{bayesTLS::tls_tcrit()}. It first expresses the requested
 survival threshold at one hour, then applies the rate floor:
 \code{T_crit = CTmax - z * log10(60 / tref) + z * eta_curve((target_surv - low) / (up - low)) / k + z * log10(rate / 100)}.
 The inverse uses the selected curve family, including the log-logistic default.
 At \code{rate = 100}, the result is the one-hour temperature at \code{target_surv}.
 Lower rates place \code{T_crit} below that one-hour threshold for constant shapes.
-For temperature-varying shapes, freqTLS instead solves for a unique crossing
-at the equivalent exposure \code{60 * 100 / rate} minutes inside the observed
-temperature range.
+For temperature-varying shapes and an absolute target, freqTLS finds the
+falling one-hour crossing in the observed temperature range. It uses the mean local
+thermal sensitivity of the absolute lethal-time curve for the rate adjustment.
 It is the temperature cutoff that a heat-injury accumulation model treats as
 negligible damage.
 }

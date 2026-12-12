@@ -19,9 +19,9 @@
 #' **own** design independently — a grouping factor (`low ~ group`), a
 #' continuous covariate (`log_k ~ body_size`), or an intercept — and need not
 #' share one factor or match the headline-parameter grouping. `CTmax` and `log_z`
-#' accept fixed-effect formulas but must produce the same model-matrix columns
-#' (for example, use `CTmax ~ group, log_z ~ group`); their supported random-
-#' intercept groupings may differ. `CTmax` accepts multiple additive independent
+#' also accept independent fixed-effect formulas (for example,
+#' `CTmax ~ group, log_z ~ 1`). Their supported random-intercept groupings may
+#' differ. `CTmax` accepts multiple additive independent
 #' intercepts, such as `CTmax ~ 1 + (1 | plant) + (1 | meas_day)`, when they
 #' encode distinct grouping partitions. Aliased grouping columns are rejected
 #' because only the sum of their variances is identifiable. `log_z`,
@@ -231,6 +231,12 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE,
     inner <- tls_re_bar_inner(bar)
     re_lhs <- inner[[2L]]
     re_group <- inner[[3L]]
+    if (tls_is_re_bar(re_lhs)) {
+      cli::cli_abort(c(
+        "Tagged random-effect terms such as {.code (1 | q | species)} request cross-coordinate correlation.",
+        i = "freqTLS estimates independent random intercepts with {.code (1 | species)}. Use {.pkg bayesTLS} to estimate correlated effects across coordinates."
+      ))
+    }
     if (!identical(deparse1(re_lhs), "1")) {
       cli::cli_abort(c(
         "Only a random intercept {.code (1 | group)} is supported on {.code {param}}.",
@@ -334,7 +340,7 @@ tls_same_partition <- function(x, y) {
 #' Resolves the response counts, the time / temperature axes, and the `CTmax` /
 #' `log_z` design matrices from a [tls_bf()] object. The returned spec carries
 #' exactly what [fit_tls()] needs to run the existing engine: the count vectors,
-#' the axis vectors, the (shared) design matrix and its column labels, and a
+#' the axis vectors, the design matrices and their column labels, and a
 #' `grouped` flag.
 #'
 #' Restrictions enforced here:
@@ -343,10 +349,6 @@ tls_same_partition <- function(x, y) {
 #' * random-effect bars (`(1 | group)`) are parsed on `CTmax`, `log_z`, `low`, and
 #'   `log_k` (upstream, by `tls_extract_re()`), one grouping factor each; a bar on
 #'   the upper asymptote `up` is rejected (no random-intercept term in the objective).
-#' * the `CTmax` and `log_z` FIXED designs must produce the same columns (the
-#'   engine accepts independent lengths, but the downstream profile / contrast /
-#'   print machinery is keyed on one shared label set); their RE groupings may
-#'   differ.
 #'
 #' @param formula A `tls_formula` from [tls_bf()].
 #' @param data A data frame to resolve columns against.
@@ -374,7 +376,7 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
 
   # CTmax may carry multiple additive random intercepts; log_z may carry one.
   # Their grouping factors may differ. The bars are stripped here, so the
-  # shared-design comparison below sees only the fixed parts.
+  # design comparison below sees only the fixed parts.
   ct_rhs_expr <- if (is.null(ct_f)) quote(1) else tls_formula_rhs(ct_f)
   lz_rhs_expr <- if (is.null(lz_f)) quote(1) else tls_formula_rhs(lz_f)
   ct_re <- tls_extract_re(ct_rhs_expr, data, "CTmax", quiet = quiet,
@@ -387,17 +389,13 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
   ct_design <- tls_design_from_rhs(ct_re$fixed_rhs, data, "CTmax")
   lz_design <- tls_design_from_rhs(lz_re$fixed_rhs, data, "log_z")
 
-  # CTmax and log_z share one fixed-effect label set downstream. The engine
-  # accepts different lengths, but the profile / contrast / print machinery does
-  # not. Only the FIXED parts must match here; the random-effect bars were stripped
-  # above, so the two RE groupings may differ.
-  if (!identical(colnames(ct_design$X), colnames(lz_design$X))) {
-    cli::cli_abort(c(
-      "{.code CTmax} and {.code log_z} must use the same fixed-effect predictors.",
-      x = "{.code CTmax} columns: {.val {colnames(ct_design$X)}}.",
-      x = "{.code log_z} columns: {.val {colnames(lz_design$X)}}.",
-      i = "Give them the same right-hand side; their random-effect groupings may still differ."
-    ))
+  shared <- tls_shared_midpoint_design(ct_design$X, lz_design$X)
+  grouping <- if (shared || tls_is_constant_design(lz_design$X)) {
+    ct_design
+  } else if (tls_is_constant_design(ct_design$X)) {
+    lz_design
+  } else {
+    list(X = matrix(1, nrow = nrow(data), dimnames = list(NULL, "all")))
   }
 
   # ---- shape sub-parameter designs (low, up via disjoint bounds, log_k) -----
@@ -462,11 +460,11 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
     X_low = low_design$X,
     X_up = gap_design$X,
     X_logk = logk_design$X,
-    levels = colnames(ct_design$X),
-    grouped = ct_design$grouped,
+    levels = colnames(grouping$X),
+    grouped = ct_design$grouped || lz_design$grouped,
     # `[[` (exact) not `$`: an ungrouped design has `grouped` but no `group` key,
     # and `$` would partial-match `group` to `grouped` (FALSE).
-    group = ct_design[["group"]],
+    group = grouping[["group"]],
     # Per-shape right-hand sides, so predict() can rebuild the shape designs from
     # newdata (NULL-safe: an intercept-only shape rebuilds to a column of ones).
     fixed_terms = list(CTmax = ct_re$fixed_rhs, log_z = lz_re$fixed_rhs),
@@ -637,6 +635,23 @@ tls_flatten_plus <- function(expr) {
   list(expr)
 }
 
+# Label jointly observed moderator levels without merging combinations whose
+# source values include the separator.
+tls_by_cells <- function(...) {
+  values <- list(...)
+  if (length(values) == 1L) return(droplevels(as.factor(values[[1L]])))
+  missing <- Reduce(`|`, lapply(values, is.na))
+  labels <- lapply(values, function(value) {
+    value <- as.character(value)
+    escaped <- !is.na(value) & grepl('[:"]', value)
+    value[escaped] <- encodeString(value[escaped], quote = '"')
+    value
+  })
+  cells <- do.call(paste, c(labels, sep = ":"))
+  cells[missing] <- NA_character_
+  factor(cells)
+}
+
 #' Build a CTmax / log_z design matrix from a sub-parameter right-hand side
 #'
 #' Mirrors the column-interface behaviour: the special case `~ group` for a
@@ -669,8 +684,10 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
   # defaults to na.omit and can silently discard rows when a transformation
   # (for example sqrt(x) for x < 0) creates NA/NaN values.
   mf <- tryCatch(
-    stats::model.frame(fitted_terms %||% rhs, data = data,
-                       na.action = stats::na.pass),
+    stats::model.frame(
+      fitted_terms %||% rhs, data = data, na.action = stats::na.pass,
+      xlev = attr(fitted_terms, "tls_factor_levels", exact = TRUE)
+    ),
     error = function(e) cli::cli_abort(c(
       "Could not evaluate the {.code {role}} predictor formula.",
       i = "Check predictor transformations and supply finite values for every row.",
@@ -687,6 +704,12 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
 
   terms_obj <- attr(mf, "terms")
   rhs_terms <- attr(terms_obj, "term.labels")
+  cell_columns <- grep("^tls_by_cells[(]", names(mf), value = TRUE)
+  cell_levels <- lapply(as.list(mf[cell_columns]), levels)
+  if (length(cell_levels)) {
+    attr(terms_obj, "tls_by_levels") <- cell_levels
+    attr(terms_obj, "tls_factor_levels") <- cell_levels
+  }
   has_intercept <- attr(terms_obj, "intercept") == 1L
 
   # Intercept-only: a single "(Intercept)" column, ungrouped.
@@ -707,8 +730,9 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
   # `<factorname><level>`). Continuous `~ 0 + x` terms are excluded by the
   # factor/character test and fall through to the general path below.
   single_factor <- length(rhs_terms) == 1L &&
-    rhs_terms[[1L]] %in% names(data) &&
-    (is.factor(data[[rhs_terms[[1L]]]]) || is.character(data[[rhs_terms[[1L]]]]))
+    ((rhs_terms[[1L]] %in% names(data) &&
+      (is.factor(data[[rhs_terms[[1L]]]]) || is.character(data[[rhs_terms[[1L]]]]))) ||
+      rhs_terms[[1L]] %in% cell_columns)
 
   if (single_factor) {
     value <- mf[[rhs_terms[[1L]]]]
@@ -720,14 +744,9 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
         i = "Supply values from the factor levels used to fit the model."
       ))
     }
-    mf[[rhs_terms[[1L]]]] <- g
-    X <- stats::model.matrix(
-      stats::reformulate(rhs_terms[[1L]], intercept = FALSE),
-      data = mf
-    )
-    colnames(X) <- levels(g)
-    attr(X, "assign") <- NULL
-    attr(X, "contrasts") <- NULL
+    X <- matrix(0, nrow = length(g), ncol = nlevels(g),
+                dimnames = list(rownames(mf), levels(g)))
+    X[cbind(seq_along(g), as.integer(g))] <- 1
     # Surface the per-row labels so the formula interface can carry a grouping
     # vector for diagnostics / diag_data, matching the column interface.
     return(list(X = X, grouped = TRUE, group = as.character(g),
@@ -736,6 +755,16 @@ tls_design_from_rhs <- function(rhs, data, role, fitted_terms = NULL,
 
   # General fixed-effect formula: keep the intercept, label by model-matrix
   # column names. Coefficients are surfaced downstream as CTmax:<colname>.
+  factors <- vapply(mf, function(col) is.factor(col) || is.character(col),
+                    logical(1))
+  factor_levels <- lapply(as.list(mf[factors]), function(col) {
+    if (is.factor(col)) levels(col) else levels(factor(col))
+  })
+  if (length(factor_levels)) attr(terms_obj, "tls_factor_levels") <- factor_levels
+  for (column in cell_columns[lengths(cell_levels) == 1L]) {
+    # One observed cell needs only its intercept and temperature slope.
+    mf[[column]] <- rep(1, nrow(mf))
+  }
   X <- stats::model.matrix(terms_obj, data = mf)
   if (nrow(X) != nrow(data) || anyNA(X) || any(!is.finite(X))) {
     cli::cli_abort(c(

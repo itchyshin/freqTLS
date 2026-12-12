@@ -13,7 +13,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 ```
 
 This article follows the mortality arm of Case 4 in the
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/), using the
+[pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd), using the
 same individual records, cell aggregation, beta-binomial response, four-hour
 reference time, and temperature at 50% absolute survival.
 

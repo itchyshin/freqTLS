@@ -20,7 +20,9 @@ tls(
   seed = NULL,
   mode = NULL,
   p = NULL,
-  ...
+  ...,
+  t_ref = NULL,
+  probs = NULL
 )
 
 tls_z(object, ...)
@@ -81,11 +83,17 @@ these aliases with target_surv.}
 
 \item{...}{Recognized Bayesian-only arguments are rejected with guidance
 when freqTLS cannot honor them. Unknown names also raise an explicit error.}
+
+\item{t_ref}{Reference duration in minutes for the reported CTmax.
+The default uses the fitted reference duration.}
+
+\item{probs}{Optional symmetric quantile probabilities (lower, 0.5, upper).
+Supply either \code{probs} or \code{level}.}
 }
 \value{
 A \code{tls} object with \verb{$summary} (\verb{[<group>,] quantity, median, lower, upper}) and \verb{$meta}. The threshold in \verb{$meta$mode} applies to CTmax and
-\code{T_crit}. \verb{$meta$z_definition} describes \code{z} as relative-midpoint thermal
-sensitivity. The explicit bootstrap extraction path also returns \verb{$draws}.
+\code{Tcrit}. \verb{$meta$z_definition} identifies relative-midpoint sensitivity or
+the mean local sensitivity of the absolute lethal-time curve. The explicit bootstrap extraction path also returns \verb{$draws}.
 When \code{\link[=confint.profile_tls]{confint.profile_tls()}} supplies intervals, \verb{$meta$methods} and
 \verb{$meta$conf.status} record each parameter's method and status. Printed
 summaries show those details when methods are mixed or a status is not

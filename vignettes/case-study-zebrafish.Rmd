@@ -15,7 +15,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 We compare the heat tolerance of diploid zebrafish larvae under the
 experiment's usual oxygen level (normoxia) and under elevated oxygen
 (hyperoxia). This frequentist analogue of Case 1 in the
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/) uses the
+[pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd) uses the
 same data filter, survival response, formulas, one-hour reference time,
 and relative threshold.
 

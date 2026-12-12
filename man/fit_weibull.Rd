@@ -4,10 +4,14 @@
 \alias{fit_weibull}
 \title{Fit a four-parameter Weibull thermal-survival curve}
 \usage{
-fit_weibull(..., type = 1, curve = NULL)
+fit_weibull(x, ..., type = 1, curve = NULL)
 }
 \arguments{
-\item{...}{Arguments forwarded to \code{\link[=fit_tls]{fit_tls()}}, including either its column or
+\item{x}{A standardized data frame from \code{\link[=standardize_data]{standardize_data()}}, raw data, or
+a \code{\link[=tls_bf]{tls_bf()}} formula.}
+
+\item{...}{Arguments forwarded to \code{\link[=fit_4pl]{fit_4pl()}} for standardized data, or to
+\code{\link[=fit_tls]{fit_tls()}} for its column or
 formula interface. The curve is fixed by \code{type}.}
 
 \item{type}{Integer \code{1} (default) for Weibull type 1 or \code{2} for Weibull type 2.}
@@ -15,7 +19,8 @@ formula interface. The curve is fixed by \code{type}.}
 \item{curve}{Do not supply. This fitter selects the curve from \code{type}.}
 }
 \value{
-A \code{profile_tls} maximum-likelihood fit from \code{\link[=fit_tls]{fit_tls()}}.
+A \code{freq_tls} workflow for standardized data, or a \code{profile_tls} fit
+for the \code{\link[=fit_tls]{fit_tls()}} interfaces.
 }
 \description{
 Fits the same response likelihoods, direct \code{CTmax}/\code{z} coordinates, and
@@ -30,7 +35,7 @@ d <- simulate_tls(family = "binomial", curve = "weibull2",
                   CTmax = 36, z = 4, seed = 1)
 fit <- fit_weibull(
   d, type = 2, y = survived, n = total, time = duration, temp = temp,
-  family = "binomial", tref = 1
+  family = "binomial", tref = 60
 )
 fit$curve
 }

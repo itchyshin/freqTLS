@@ -4,20 +4,26 @@
 \alias{derive_lt}
 \title{Derive the lethal / survival-threshold duration at a temperature}
 \usage{
-derive_lt(object, p = 0.5, temp, group = NULL)
+derive_lt(object, p = NULL, temp, group = NULL, target_surv = NULL, by = NULL)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{\link[=fit_4pl]{freq_tls}}
 workflow fit.}
 
-\item{p}{Absolute target survival probability in \verb{(low, up)} (default \code{0.5});
-either one value or one value per temperature.}
+\item{p}{Absolute target survival probability, a vector of probabilities,
+or \code{NULL} for the fitted relative midpoint (default).}
 
 \item{temp}{Numeric temperature(s) at which to solve. If \code{p} is a vector,
 it must have the same length as \code{temp}.}
 
 \item{group}{Optional single group level (grouped fits only). Required when
 the fit is grouped.}
+
+\item{target_surv}{Alias for \code{p}. Also accepts \code{"relative"} and \code{"absolute"}
+(absolute 50 percent survival).}
+
+\item{by}{Predictor-column names belong in grouped summaries such as
+\code{\link[=tls]{tls()}}. Use \code{group} to select a fitted level for this inverse.}
 }
 \value{
 A numeric vector of durations (same length as \code{temp}) in the fitted
@@ -27,8 +33,8 @@ duration unit; \code{standardize_data()} fits use minutes.
 \code{derive_lt()} solves the fitted four-parameter curve for the duration at which survival
 crosses a target probability \code{p} at each requested temperature (an "LT" / lethal-
 time-style quantity, e.g. \code{p = 0.5} gives the absolute 50\% survival time).
-To obtain the curve's relative midpoint, use \code{p = (low + up) / 2}; that
-crossing has \code{log10(duration) = mid} exactly.
+By default it solves for the curve's relative midpoint, \code{(low + up) / 2}.
+At that crossing, \code{log10(duration) = mid}.
 }
 \details{
 The selected curve maps the normalized fraction \code{(p - low) / (up - low)}

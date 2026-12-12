@@ -18,7 +18,7 @@ A data frame with 394 rows and 8 variables:
 }
 }
 \source{
-Arnold et al. (2026), \doi{10.64898/2026.04.09.717599}.
+Arnold, Harris, Aitken, Hoek, Cook, Leigh, and Nicotra (2026), \doi{10.64898/2026.04.09.717599}.
 The 394-row object is redistributed from the MIT-licensed data component
 of bayesTLS 1.3.0. The authors' source data and code are archived at
 \doi{10.5281/zenodo.21403347}. Retain the notice in \file{inst/COPYRIGHTS}.
@@ -33,10 +33,16 @@ Light recovery. \code{fvfm_prop} is post-exposure Fv/Fm divided by the
 pre-exposure value. It is a continuous proportion, so the canonical model
 uses the experimental Beta family rather than a count likelihood.
 }
+\details{
+Plant and recovery condition are part of the split-plot design. The source
+excludes two incomplete or out-of-range observations. The example treats retained
+proportions below an illustrative ratio-scale threshold of 0.1 as censored.
+}
 \examples{
 \donttest{
 std <- standardize_data(snowgum_psii, temp = "Temp", duration = "Time",
-                        proportion = "fvfm_prop", duration_unit = "minutes")
+                        proportion = "fvfm_prop", duration_unit = "minutes",
+                        detection_limit = 0.1)
 wf <- fit_4pl(std, ctmax = ~ 0 + recovery + (1 | plant),
               z = ~ 0 + recovery, low = ~ 1, up = ~ 1, k = ~ 1,
               family = "beta", t_ref = 60, method = "wald", quiet = TRUE)

@@ -24,8 +24,9 @@ recorded for that individual.}
 \enc{Ørsted}{Orsted} M, Willot Q, Olsen AK, Kongsgaard V, Overgaard J
 (2024). Data for: Thermal limits of survival and reproduction depend on
 stress duration: a case study of \emph{Drosophila suzukii}. Zenodo,
-\doi{10.5281/zenodo.10602268} (distributed under CC BY 4.0). Associated
-article: \doi{10.1111/ele.14421}. Raw file:
+\doi{10.5281/zenodo.10821572} (\href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}).
+The packaged R object standardizes names and converts exposure to minutes.
+Associated article: \doi{10.1111/ele.14421}. Raw file:
 \code{system.file("extdata", "data_multitrait_TDT_drosophila_suzukii.csv", package = "freqTLS")}.
 }
 \usage{
@@ -40,8 +41,8 @@ a lethal endpoint (\code{dead}), a sublethal knockdown time-to-event
 Aggregate \code{dead} to mortality/survival counts for Case 4. For the
 supported awake/coma arm of Case 4.2, aggregate \code{is.na(t_coma)} to an
 awake count at each temperature x level x sex cell. freqTLS does not fit the
-censored time-to-coma response or the hurdle productivity response; those
-analyses remain in bayesTLS. \code{lvl} indexes the exposure-duration grid as a
+censored time-to-coma or the hurdle productivity response. The supplement
+fits those analyses with brms directly. \code{lvl} indexes the exposure-duration grid as a
 percentage of the estimated median time-to-coma from the authors' initial TDT
 curves; \code{time} is the realised duration in minutes.
 }

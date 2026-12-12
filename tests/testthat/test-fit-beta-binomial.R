@@ -5,7 +5,7 @@
 
 test_that("beta-binomial fit recovers the simulating truth (wider tolerances)", {
   d <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 4, phi = 15,
-                    seed = 3)
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 3)
   truth <- attr(d, "truth")
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "beta_binomial", tref = 1)
@@ -28,7 +28,7 @@ test_that("beta-binomial fit recovers the simulating truth (wider tolerances)", 
 
 test_that("beta-binomial beats binomial on overdispersed data (logLik and AIC)", {
   d <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 4, phi = 8,
-                    seed = 10)
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 10)
   bb <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                 family = "beta_binomial", tref = 1)
   binom <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
@@ -43,7 +43,8 @@ test_that("beta-binomial beats binomial on overdispersed data (logLik and AIC)",
 })
 
 test_that("beta-binomial collapses to near-binomial on clean (binomial) data", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 11)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 11)
   # On truly binomial data phi runs to the binomial limit and is weakly
   # identified, so fit_tls() flags it (asserted in test-beta-binomial-phi.R); quiet here.
   bb <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,

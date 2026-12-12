@@ -12,7 +12,8 @@ re_z_formula <- function() {
 
 test_that("a random intercept on log_z fits, converges, and recovers fixed effects", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd_z = 0.3, n_re_groups = 30, seed = 101)
+                    re_sd_z = 0.3, n_re_groups = 30, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 101)
   fit <- suppressWarnings(fit_tls(re_z_formula(), data = d, family = "binomial",
                                   tref = 1))
   expect_identical(fit$convergence$code, 0L)
@@ -42,7 +43,8 @@ test_that("sigma_logz recovers the random-intercept SD on average (ML, mildly lo
   sigs <- ct <- z <- numeric(0)
   for (s in 301:305) {
     d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                      re_sd_z = 0.3, n_re_groups = 30, seed = s)
+                      re_sd_z = 0.3, n_re_groups = 30, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                      seed = s)
     fit <- tryCatch(
       suppressWarnings(fit_tls(re_z_formula(), data = d, family = "binomial", tref = 1)),
       error = function(e) NULL
@@ -63,7 +65,8 @@ test_that("sigma_logz recovers the random-intercept SD on average (ML, mildly lo
 })
 
 test_that("the no-RE formula fit is unchanged by the log_z RE machinery", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 7)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, tref = 1, times = c(0.5, 1, 2, 4, 8),
+                    seed = 7)
   f_col <- suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
                                     temp = temp, family = "binomial", tref = 1))
   f_form <- suppressWarnings(fit_tls(
@@ -77,7 +80,8 @@ test_that("the no-RE formula fit is unchanged by the log_z RE machinery", {
 
 test_that("ranef() returns log_z BLUPs and sigma_logz gets a Wald interval", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd_z = 0.3, n_re_groups = 12, seed = 42)
+                    re_sd_z = 0.3, n_re_groups = 12, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 42)
   fit <- suppressWarnings(fit_tls(re_z_formula(), data = d, family = "binomial",
                                   tref = 1))
   re <- ranef(fit)
@@ -98,7 +102,8 @@ test_that("ranef() returns log_z BLUPs and sigma_logz gets a Wald interval", {
 
 test_that("sigma_logz stays on Wald under method = profile (no profile coordinate)", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd_z = 0.3, n_re_groups = 8, seed = 5)
+                    re_sd_z = 0.3, n_re_groups = 8, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 5)
   fit <- suppressWarnings(fit_tls(re_z_formula(), data = d, family = "binomial",
                                   tref = 1))
   ci_s <- suppressMessages(confint(fit, "sigma_logz", method = "profile"))
@@ -110,7 +115,7 @@ test_that("a log_z RE profiles fixed effects under the Laplace (slow; skipped on
   skip_on_cran()
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                     temps = seq(32, 40, by = 2), times = c(1, 2, 4, 8), reps = 2,
-                    re_sd_z = 0.3, n_re_groups = 6, seed = 5)
+                    re_sd_z = 0.3, n_re_groups = 6, tref = 1, re_group_name = "colony", seed = 5)
   fit <- suppressWarnings(fit_tls(re_z_formula(), data = d, family = "binomial",
                                   tref = 1))
   ci_p <- suppressMessages(confint(fit, "z", method = "profile", npoints = 6))
@@ -126,7 +131,8 @@ test_that("the RE-aware bootstrap gives a prior-free sigma_logz interval (slow; 
   skip_on_cran()
   d <- simulate_tls(family = "binomial",
                     temps = c(34, 36, 38), times = c(1, 4), reps = 2, n = 12,
-                    CTmax = 36, z = 4, re_sd_z = 0.3, n_re_groups = 8, seed = 5)
+                    CTmax = 36, z = 4, re_sd_z = 0.3, n_re_groups = 8, tref = 1, re_group_name = "colony",
+                    seed = 5)
   fit <- suppressWarnings(fit_tls(re_z_formula(), data = d, family = "binomial",
                                   tref = 1))
   ci <- suppressMessages(
@@ -140,7 +146,8 @@ test_that("the RE-aware bootstrap gives a prior-free sigma_logz interval (slow; 
 
 test_that("RE scope on log_z is enforced (intercept only, single grouping)", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd_z = 0.3, n_re_groups = 6, seed = 3)
+                    re_sd_z = 0.3, n_re_groups = 6, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 3)
   d$other <- rep(letters[1:3], length.out = nrow(d))
 
   # Random slope on log_z is not allowed.
@@ -163,7 +170,8 @@ test_that("RE scope on log_z is enforced (intercept only, single grouping)", {
 
 test_that("REs on both CTmax and log_z with the same grouping warn but fit", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.0, re_sd_z = 0.3, n_re_groups = 14, seed = 9)
+                    re_sd = 1.0, re_sd_z = 0.3, n_re_groups = 14, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 9)
   # Same grouping factor on both -> independent variances, correlation forced to
   # zero; this is an honest hazard and must warn.
   expect_warning(
@@ -188,7 +196,8 @@ test_that("REs on both CTmax and log_z with the same grouping warn but fit", {
 
 test_that("REs on CTmax and log_z with DIFFERENT groupings coexist without the same-group warning", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd_z = 0.3, n_re_groups = 12, seed = 11)
+                    re_sd_z = 0.3, n_re_groups = 12, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 11)
   # A second, independent grouping factor for the CTmax RE.
   d$batch <- paste0("b", rep(1:4, length.out = nrow(d)))
   fit <- suppressWarnings(fit_tls(
@@ -212,14 +221,16 @@ test_that("simulate_tls re_sd_z mode validates its arguments", {
     simulate_tls(family = "binomial", re_sd_z = 0.3),  # missing n_re_groups
     "n_re_groups"
   )
-  d <- simulate_tls(family = "binomial", re_sd_z = 0.4, n_re_groups = 8, seed = 1)
+  d <- simulate_tls(family = "binomial", re_sd_z = 0.4, n_re_groups = 8, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 1)
   expect_true("colony" %in% names(d))
   expect_identical(length(unique(d$colony)), 8L)
   expect_identical(attr(d, "truth")$re_sd_z, 0.4)
 
   # Both REs together: one colony column, two sets of deviations recorded.
   d2 <- simulate_tls(family = "binomial", re_sd = 1, re_sd_z = 0.3,
-                     n_re_groups = 6, seed = 2)
+                     n_re_groups = 6, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                     seed = 2)
   expect_identical(length(unique(d2$colony)), 6L)
   expect_identical(attr(d2, "truth")$re_sd, 1)
   expect_identical(attr(d2, "truth")$re_sd_z, 0.3)

@@ -7,24 +7,33 @@
 #' curve-specific; its normalized midpoint slope magnitude is
 #' `k / sqrt(2 * pi)`.
 #'
-#' @param ... Arguments forwarded to [fit_tls()], including either its column or
+#' @param x A standardized data frame from [standardize_data()], raw data, or
+#'   a [tls_bf()] formula.
+#' @param ... Arguments forwarded to [fit_4pl()] for standardized data, or to
+#'   [fit_tls()] for its column or
 #'   formula interface. The curve is fixed to `"lognormal"`.
 #' @param curve Do not supply. This fitter fixes the curve to `"lognormal"`.
-#' @return A `profile_tls` maximum-likelihood fit from [fit_tls()].
+#' @return A `freq_tls` workflow for standardized data, or a `profile_tls` fit
+#'   for the [fit_tls()] interfaces.
 #' @examples
 #' d <- simulate_tls(family = "binomial", curve = "lognormal",
 #'                   CTmax = 36, z = 4, seed = 1)
 #' fit <- fit_lognormal(
 #'   d, y = survived, n = total, time = duration, temp = temp,
-#'   family = "binomial", tref = 1
+#'   family = "binomial", tref = 60
 #' )
 #' fit$curve
 #' @export
-fit_lognormal <- function(..., curve = NULL) {
+fit_lognormal <- function(x, ..., curve = NULL) {
   if (!is.null(curve)) {
     cli::cli_abort("{.arg curve} is fixed to {.val lognormal} in {.fn fit_lognormal}.")
   }
-  fit_tls(..., curve = "lognormal")
+  if (missing(x)) return(fit_tls(..., curve = "lognormal"))
+  raw_arguments <- intersect(names(match.call(expand.dots = FALSE)$...), c("y", "n", "time", "temp", "tref"))
+  if (!length(raw_arguments) && is.data.frame(x) && !is.null(attr(x, "tdt_meta"))) {
+    return(fit_4pl(x, ..., curve = "lognormal"))
+  }
+  fit_tls(x, ..., curve = "lognormal")
 }
 
 #' Fit a four-parameter Weibull thermal-survival curve
@@ -36,21 +45,25 @@ fit_lognormal <- function(..., curve = NULL) {
 #' midpoint slope magnitude is `k * log(2) / 2`, so the interpretation of `k` is
 #' curve-specific.
 #'
-#' @param ... Arguments forwarded to [fit_tls()], including either its column or
+#' @param x A standardized data frame from [standardize_data()], raw data, or
+#'   a [tls_bf()] formula.
+#' @param ... Arguments forwarded to [fit_4pl()] for standardized data, or to
+#'   [fit_tls()] for its column or
 #'   formula interface. The curve is fixed by `type`.
 #' @param type Integer `1` (default) for Weibull type 1 or `2` for Weibull type 2.
 #' @param curve Do not supply. This fitter selects the curve from `type`.
-#' @return A `profile_tls` maximum-likelihood fit from [fit_tls()].
+#' @return A `freq_tls` workflow for standardized data, or a `profile_tls` fit
+#'   for the [fit_tls()] interfaces.
 #' @examples
 #' d <- simulate_tls(family = "binomial", curve = "weibull2",
 #'                   CTmax = 36, z = 4, seed = 1)
 #' fit <- fit_weibull(
 #'   d, type = 2, y = survived, n = total, time = duration, temp = temp,
-#'   family = "binomial", tref = 1
+#'   family = "binomial", tref = 60
 #' )
 #' fit$curve
 #' @export
-fit_weibull <- function(..., type = 1, curve = NULL) {
+fit_weibull <- function(x, ..., type = 1, curve = NULL) {
   if (!is.null(curve)) {
     cli::cli_abort("{.arg curve} is fixed by {.arg type} in {.fn fit_weibull}.")
   }
@@ -58,5 +71,11 @@ fit_weibull <- function(..., type = 1, curve = NULL) {
       !is.finite(type) || !type %in% c(1, 2)) {
     cli::cli_abort("{.arg type} must be 1 (Weibull type 1) or 2 (Weibull type 2).")
   }
-  fit_tls(..., curve = if (type == 1) "weibull1" else "weibull2")
+  curve <- if (type == 1) "weibull1" else "weibull2"
+  if (missing(x)) return(fit_tls(..., curve = curve))
+  raw_arguments <- intersect(names(match.call(expand.dots = FALSE)$...), c("y", "n", "time", "temp", "tref"))
+  if (!length(raw_arguments) && is.data.frame(x) && !is.null(attr(x, "tdt_meta"))) {
+    return(fit_4pl(x, ..., curve = curve))
+  }
+  fit_tls(x, ..., curve = curve)
 }

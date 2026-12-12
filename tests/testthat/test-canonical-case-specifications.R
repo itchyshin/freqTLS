@@ -109,8 +109,9 @@ test_that("canonical case formulas fit and report only CTmax and z", {
     expect_setequal(unique(q), c("CTmax", "z"))
     expect_false("Tcrit" %in% q)
   }
-  expect_error(tls(aphid_all_fit, lethal = FALSE, method = "wald"),
-               "cell-mean designs")
+  aphid_summary <- tls(aphid_all_fit, lethal = FALSE, method = "wald")$summary
+  expect_equal(nrow(aphid_summary), 18L)
+  expect_setequal(unique(aphid_summary$quantity), c("CTmax", "z"))
   expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(aphid_all_fit)))
   expect_false("ctmax_extrapolated" %in% suppressWarnings(check_tls(aphid_all_fit$fit)))
   expect_true("sigma_CTmax" %in% leaf_fit$fit$estimates$parameter)

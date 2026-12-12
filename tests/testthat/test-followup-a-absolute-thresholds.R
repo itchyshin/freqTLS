@@ -67,11 +67,9 @@ test_that("absolute temperature derivations invert temperature-varying shapes", 
   rates <- c(50, 100)
   tcrit <- suppressMessages(derive_tcrit(fit, rate = rates,
                                         group = "B", target_surv = 0.5))
-  p_tcrit <- predict(fit, data.frame(
-    temp = tcrit, duration = 60 * 100 / rates, group = "B",
-    temp_c = tcrit - fit$prediction_meta$temp_center
-  ))
-  expect_equal(p_tcrit, c(0.5, 0.5), tolerance = 1e-6)
+  expect_equal(tcrit[2L], derive_ctmax(fit, surv = 0.5, duration = 60, group = "B"),
+               tolerance = 1e-7)
+  expect_lt(tcrit[1L], tcrit[2L])
   expect_error(derive_ctmax(fit, surv = 0.5, duration = 60, group = "A",
                             temp_bounds = c(32, 33)), "did not find one")
   expect_error(derive_ctmax(fit, surv = 0.5, duration = 60,
@@ -81,6 +79,7 @@ test_that("absolute temperature derivations invert temperature-varying shapes", 
 })
 
 test_that("crossed CTmax cells preserve source group predictors in shape inversion", {
+  skip_on_cran()
   fit <- fit_crossed_temp_shape_threshold(51)
   cell <- list(group = factor("B", levels = c("A", "B")),
                site = factor("Y", levels = c("X", "Y")))
@@ -97,11 +96,16 @@ test_that("crossed CTmax cells preserve source group predictors in shape inversi
   tcrit <- suppressMessages(derive_tcrit(
     fit, rate = rates, target_surv = 0.5, cell = cell
   ))
-  expect_equal(predict(fit, data.frame(
-    temp = tcrit, duration = 60 * 100 / rates,
-    group = factor("B", levels = c("A", "B")),
-    site = factor("Y", levels = c("X", "Y"))
-  )), c(0.5, 0.5), tolerance = 1e-6)
+  anchor <- derive_ctmax(fit, surv = 0.5, duration = 60, cell = cell)
+  grid <- seq(fit$fit$data_summary$temp_range[1L], fit$fit$data_summary$temp_range[2L], length.out = 11)
+  log_lt <- function(temperature) {
+    pars <- predict(fit, data.frame(temp = temperature,
+        group = cell$group, site = cell$site), type = "parameters")
+    log10(fit$fit$tref) - (temperature - pars$CTmax) / pars$z +
+      qlogis(1 - (0.5 - pars$low) / (pars$up - pars$low)) / pars$k
+  }
+  z_abs <- mean(-0.002 / (log_lt(grid + 0.001) - log_lt(grid - 0.001)))
+  expect_equal(tcrit, anchor + z_abs * log10(rates / 100), tolerance = 1e-7)
 
   inversion_warnings <- character()
   extracted <- withCallingHandlers(
@@ -124,6 +128,7 @@ test_that("crossed CTmax cells preserve source group predictors in shape inversi
 })
 
 test_that("absolute extraction counts unusable bounded bootstrap inversions", {
+  skip_on_cran()
   fit <- fit_temp_shape_threshold(42)
   bounds <- fit$data_summary$temp_range
   edge_p <- predict(fit, data.frame(

@@ -190,6 +190,36 @@ tls_re_blocks <- function(fit) {
   blocks
 }
 
+# Equal row designs preserve the historical paired midpoint labels.
+tls_shared_midpoint_predictors <- function(fixed_terms) {
+  a <- fixed_terms$CTmax
+  b <- fixed_terms$log_z
+  if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
+  identical(tls_formula_rhs(a), tls_formula_rhs(b))
+}
+
+tls_shared_midpoint_design <- function(X_CT, X_logz) {
+  identical(colnames(X_CT), colnames(X_logz)) &&
+    identical(unname(X_CT), unname(X_logz))
+}
+
+tls_midpoint_coordinates <- function(parameter, X, paired_levels = NULL) {
+  columns <- colnames(X)
+  grouped <- tls_is_onehot(X)
+  scalar <- tls_is_constant_design(X)
+  transformed_z <- parameter == "z" &&
+    (!is.null(paired_levels) || grouped || scalar)
+  label <- if (parameter == "z" && !transformed_z) "log_z" else parameter
+  suffix <- if (is.null(paired_levels)) !scalar else length(paired_levels) > 1L
+  group <- if (!is.null(paired_levels)) paired_levels else
+    if (grouped && !scalar) columns else rep(NA_character_, ncol(X))
+  list(
+    parameter = if (suffix) paste0(label, ":", columns) else label,
+    group = group,
+    transformed_z = transformed_z
+  )
+}
+
 #' Build the parameter name map for a fitted model
 #'
 #' Connects each internal parameter coordinate to a natural-scale name, its
@@ -201,8 +231,9 @@ tls_re_blocks <- function(fit) {
 #' @return A `data.frame` with one row per internal coordinate.
 #' @keywords internal
 #' @noRd
-tls_name_map <- function(group_levels, family, X_low, X_up, X_logk) {
-  ng <- length(group_levels)
+tls_name_map <- function(group_levels, family, X_low, X_up, X_logk,
+                         X_CT, X_logz) {
+  paired_levels <- if (tls_shared_midpoint_design(X_CT, X_logz)) group_levels
 
   # Shape coordinates. Each shape design is classified by its own columns:
   #   constant 1 column       -> the scalar shared `low` / `k`;
@@ -238,22 +269,21 @@ tls_name_map <- function(group_levels, family, X_low, X_up, X_logk) {
     shape_block("beta_logk", "k", "log", X_logk)
   )
 
-  ct <- data.frame(
-    internal = paste0("beta_CT[", seq_len(ng), "]"),
-    natural = if (ng == 1L) "CTmax" else paste0("CTmax:", group_levels),
-    link = "identity",
-    group = group_levels,
-    stringsAsFactors = FALSE
+  midpoint_block <- function(parameter, beta_name, X) {
+    coordinates <- tls_midpoint_coordinates(parameter, X, paired_levels)
+    data.frame(
+      internal = paste0(beta_name, "[", seq_len(ncol(X)), "]"),
+      natural = coordinates$parameter,
+      link = if (coordinates$transformed_z) "log" else "identity",
+      group = coordinates$group,
+      stringsAsFactors = FALSE
+    )
+  }
+  out <- rbind(
+    scalar,
+    midpoint_block("CTmax", "beta_CT", X_CT),
+    midpoint_block("z", "beta_logz", X_logz)
   )
-  logz <- data.frame(
-    internal = paste0("beta_logz[", seq_len(ng), "]"),
-    natural = if (ng == 1L) "z" else paste0("z:", group_levels),
-    link = "log",
-    group = group_levels,
-    stringsAsFactors = FALSE
-  )
-
-  out <- rbind(scalar, ct, logz)
   if (family$family_code >= 1L) {
     out <- rbind(
       out,

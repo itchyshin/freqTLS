@@ -12,7 +12,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 The active freqTLS case-study sequence mirrors the pinned
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/). The table
+[pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd). The table
 links to each walkthrough and shows the endpoint, response family,
 threshold, and reference time needed to interpret each `CTmax`.
 
@@ -54,8 +54,8 @@ knitr::kable(cases, format = "html", escape = FALSE)
   and estimates the temperature at 50% absolute survival after four hours.
 - *D. suzukii* awake/coma uses the first cell duration and excludes duration
   zero because `log10(duration)` cannot represent it; those controls are not
-  evidence against `up`. Censored time-to-coma and hurdle productivity remain
-  bayesTLS-only.
+  evidence against `up`. The supplement analyzes censored time-to-coma and hurdle
+  productivity directly with brms.
 
 ## Reading estimates across cases
 

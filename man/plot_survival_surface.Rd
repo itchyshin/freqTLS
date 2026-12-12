@@ -4,7 +4,14 @@
 \alias{plot_survival_surface}
 \title{Plot the fitted survival surface over temperature and duration}
 \usage{
-plot_survival_surface(fit, temps = NULL, times = NULL, contour = TRUE, ...)
+plot_survival_surface(
+  fit,
+  temps = NULL,
+  times = NULL,
+  contour = TRUE,
+  ...,
+  durations = NULL
+)
 }
 \arguments{
 \item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
@@ -16,6 +23,8 @@ Defaults span the observed ranges.}
 \item{contour}{Logical; overlay contour lines (default \code{TRUE}).}
 
 \item{...}{Reserved; must be empty.}
+
+\item{durations}{Durations in minutes. Supply either \code{durations} or \code{times}.}
 }
 \value{
 A \code{ggplot} object.

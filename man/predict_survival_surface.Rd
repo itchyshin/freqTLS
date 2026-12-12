@@ -4,7 +4,14 @@
 \alias{predict_survival_surface}
 \title{Predict a survival surface over a temperature-by-duration grid}
 \usage{
-predict_survival_surface(object, temps = NULL, times = NULL, group = NULL)
+predict_survival_surface(
+  object,
+  temps = NULL,
+  times = NULL,
+  group = NULL,
+  durations = NULL,
+  by = NULL
+)
 }
 \arguments{
 \item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
@@ -18,6 +25,13 @@ length-60 log-spaced sequence spanning the fit's observed duration range.}
 \item{group}{Optional single group level (grouped fits only). When \code{NULL}
 (default) the surface is built for every group level and the result
 carries a \code{group} column.}
+
+\item{durations}{Alias for \code{times}. Supply either \code{durations} or \code{times}.}
+
+\item{by}{Optional name of the fitted grouping column for a single-factor
+grouped fit. The surface returns one row per grid point and group level.
+Use \code{group} to select one level. For a general design, supply the
+predictor columns in \code{\link[=predict]{predict()}}'s \code{newdata}.}
 }
 \value{
 A long \code{data.frame} with columns \code{temp}, \code{duration}, \code{survival}

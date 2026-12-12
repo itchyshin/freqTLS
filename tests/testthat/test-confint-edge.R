@@ -55,17 +55,17 @@ test_that("a wider confidence level gives a wider Wald interval", {
 })
 
 test_that("make_4pl_formula rejects malformed by and shape arguments", {
-  expect_error(make_4pl_formula(by = c("a", "b")), "one non-missing column name")
-  expect_error(make_4pl_formula(by = NA_character_), "one non-missing column name")
-  expect_error(make_4pl_formula(by = ""), "one non-missing column name")
-  expect_error(make_4pl_formula(by = 1), "one non-missing column name")
+  expect_s3_class(make_4pl_formula(by = c("a", "b")), "tls_formula")
+  expect_error(make_4pl_formula(by = NA_character_), "one or more distinct")
+  expect_error(make_4pl_formula(by = ""), "one or more distinct")
+  expect_error(make_4pl_formula(by = 1), "one or more distinct")
   expect_error(make_4pl_formula(low = "group"), "one-sided formulas")
   expect_error(make_4pl_formula(k = 3), "one-sided formulas")
 
   f <- make_4pl_formula(by = "pop", family = "binomial")
   expect_s3_class(f, "tls_formula")
-  expect_identical(deparse1(f$sub_formulas$CTmax), "CTmax ~ 0 + pop")
-  expect_identical(deparse1(f$sub_formulas$log_z), "log_z ~ 0 + pop")
+  expect_identical(deparse1(f$sub_formulas$CTmax), "CTmax ~ 0 + tls_by_cells(pop)")
+  expect_identical(deparse1(f$sub_formulas$log_z), "log_z ~ 0 + tls_by_cells(pop)")
   expect_identical(deparse1(f$response),
                    "n_surv | trials(n_total) ~ time(duration) + temp(temp)")
   beta <- make_4pl_formula(family = "beta")

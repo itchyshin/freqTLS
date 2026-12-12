@@ -142,7 +142,7 @@ test_that("heat_injury_envelope validates conf.level and brackets the point traj
                "single number in \\(0, 1\\)")
   env <- heat_injury_envelope(fit, tr, nboot = 30, seed = 4)
   expect_s3_class(env, "tbl_df")
-  expect_named(env, c("time", "temp", "survival", "conf.low", "conf.high"))
+  expect_named(env, c("time_min", "time", "temp", "survival", "conf.low", "conf.high"))
   expect_equal(env$survival, predict_heat_injury(fit, tr)$survival)
   expect_true(all(env$conf.low <= env$conf.high))
   expect_true(all(env$conf.low >= 0 & env$conf.high <= 1))

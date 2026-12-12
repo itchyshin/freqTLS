@@ -3,12 +3,12 @@
 # Maintainer-run performance study for freqTLS.  No Stan, no bayesTLS.
 # Measures speed, accuracy (bias/RMSE), and interval calibration (empirical
 # coverage) for freqTLS's own estimator, and saves a compact summary to
-# inst/extdata/performance_results.rds for use in vignettes and reports.
+# data-raw/results/performance_results.rds for use in vignettes and reports.
 #
 # Run with:  Rscript data-raw/performance-study.R
 #
 # ---------------------------------------------------------------------------
-# Output: inst/extdata/performance_results.rds -- a list with
+# Output: data-raw/results/performance_results.rds -- a list with
 #   $meta      list(nsim, seeds, truth, date, note)
 #   $speed     tibble(family, design, n_obs, median_fit_ms, median_profile_ms)
 #   $accuracy  tibble(family, truth_setting, parameter, bias, rel_bias, rmse,
@@ -369,8 +369,8 @@ out <- list(meta = meta, speed = speed_tbl, accuracy = accuracy_tbl,
             coverage = coverage_tbl)
 
 dir.create("inst/extdata", recursive = TRUE, showWarnings = FALSE)
-saveRDS(out, "inst/extdata/performance_results.rds")
-cat("saved inst/extdata/performance_results.rds\n")
+saveRDS(out, "data-raw/results/performance_results.rds")
+cat("saved data-raw/results/performance_results.rds\n")
 
 # ============================================================
 # 5. SUMMARY PRINT

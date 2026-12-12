@@ -4,16 +4,21 @@
 \alias{fit_lognormal}
 \title{Fit a four-parameter log-normal thermal-survival curve}
 \usage{
-fit_lognormal(..., curve = NULL)
+fit_lognormal(x, ..., curve = NULL)
 }
 \arguments{
-\item{...}{Arguments forwarded to \code{\link[=fit_tls]{fit_tls()}}, including either its column or
+\item{x}{A standardized data frame from \code{\link[=standardize_data]{standardize_data()}}, raw data, or
+a \code{\link[=tls_bf]{tls_bf()}} formula.}
+
+\item{...}{Arguments forwarded to \code{\link[=fit_4pl]{fit_4pl()}} for standardized data, or to
+\code{\link[=fit_tls]{fit_tls()}} for its column or
 formula interface. The curve is fixed to \code{"lognormal"}.}
 
 \item{curve}{Do not supply. This fitter fixes the curve to \code{"lognormal"}.}
 }
 \value{
-A \code{profile_tls} maximum-likelihood fit from \code{\link[=fit_tls]{fit_tls()}}.
+A \code{freq_tls} workflow for standardized data, or a \code{profile_tls} fit
+for the \code{\link[=fit_tls]{fit_tls()}} interfaces.
 }
 \description{
 Fits the same response likelihoods, direct \code{CTmax}/\code{z} coordinates, and
@@ -28,7 +33,7 @@ d <- simulate_tls(family = "binomial", curve = "lognormal",
                   CTmax = 36, z = 4, seed = 1)
 fit <- fit_lognormal(
   d, y = survived, n = total, time = duration, temp = temp,
-  family = "binomial", tref = 1
+  family = "binomial", tref = 60
 )
 fit$curve
 }

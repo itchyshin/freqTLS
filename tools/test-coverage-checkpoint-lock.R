@@ -1,18 +1,4 @@
-coverage_acquire_run_lock <- freqTLS:::coverage_acquire_run_lock
-coverage_canonical_output_path <- freqTLS:::coverage_canonical_output_path
-coverage_write_checkpoint <- freqTLS:::coverage_write_checkpoint
-coverage_checkpoint_metadata_matches <-
-  freqTLS:::coverage_checkpoint_metadata_matches
-coverage_failure_counts <- freqTLS:::coverage_failure_counts
-coverage_interval_available <- freqTLS:::coverage_interval_available
-coverage_bootstrap_counts_valid <- freqTLS:::coverage_bootstrap_counts_valid
-coverage_shard_grid <- freqTLS:::coverage_shard_grid
-coverage_parse_shard_args <- freqTLS:::coverage_parse_shard_args
-coverage_shard_output_path <- freqTLS:::coverage_shard_output_path
-coverage_merge_shard_rows <- freqTLS:::coverage_merge_shard_rows
-coverage_checkpoint_rows_valid <- freqTLS:::coverage_checkpoint_rows_valid
-coverage_summarize_results <- freqTLS:::coverage_summarize_results
-coverage_prebuild_receipt_valid <- freqTLS:::coverage_prebuild_receipt_valid
+source("interval-coverage-checks.R", local = TRUE)
 
 test_that("coverage output locks have one explicit owner", {
   out <- file.path(tempdir(), paste0("coverage-lock-", Sys.getpid(), ".rds"))

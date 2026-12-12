@@ -1,10 +1,10 @@
-source("R/coverage_checks.R")
+source("tools/interval-coverage-checks.R")
 source("tools/coverage-helper-path.R")
-stopifnot(identical(coverage_helper_relative_path("."), "R/coverage_checks.R"))
+stopifnot(identical(coverage_helper_relative_path("."), "tools/interval-coverage-checks.R"))
 legacy_root <- "/Users/z3437171/.codex/worktrees/freqtls-g7-3051484/freqTLS"
-if (file.exists(file.path(legacy_root, "tools", "interval-coverage-checks.R"))) {
+if (file.exists(file.path(legacy_root, "R", "coverage_checks.R"))) {
   stopifnot(identical(coverage_helper_relative_path(legacy_root),
-                      "tools/interval-coverage-checks.R"))
+                      "R/coverage_checks.R"))
 }
 
 valid <- coverage_interval_available(

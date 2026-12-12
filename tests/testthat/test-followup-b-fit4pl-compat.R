@@ -3,14 +3,6 @@ test_that("fit_4pl explains recognized Bayesian-only fitting arguments", {
     fit_4pl(NULL, chains = 2),
     "bayesTLS fitting arguments are not used by freqTLS.*chains"
   )
-  expect_error(
-    fit_4pl(NULL, random_effects = "plant"),
-    "bayesTLS fitting arguments are not used by freqTLS.*random_effects"
-  )
-  expect_error(
-    fit_4pl(NULL, temp_effects = c("low", "up")),
-    "bayesTLS fitting arguments are not used by freqTLS.*temp_effects"
-  )
 })
 
 test_that("fit_4pl rejects Bayesian HMC controls and keeps optimizer controls", {
@@ -114,7 +106,7 @@ test_that("fit_4pl translates grouped count and fixed-asymptote controls exactly
   )
   bounds <- c(0.01, 0.99)
   facade <- suppressWarnings(fit_4pl(
-    data, by = "group", family = "beta_binomial", t_ref = 60,
+    data, by = "group", k = ~1, family = "beta_binomial", t_ref = 60,
     bounds = bounds, fixed_low = 0.02, fixed_up = 0.98,
     method = "wald", quiet = TRUE
   ))

@@ -89,8 +89,7 @@ tls_bootstrap_re_draw <- function(n, sigma, covariance_chol) {
 #'   `cores > 1` the replicates are refitted in parallel via process forking
 #'   (`parallel::mclapply`). The responses are pre-drawn sequentially under
 #'   `seed`, so results are identical for a given seed regardless of `cores`.
-#'   At most two cores are used, as required by CRAN. Requests above two emit a
-#'   warning and are capped. Forking is unavailable on Windows, where this
+#'   On Windows, where process forking is unavailable, the bootstrap
 #'   falls back to sequential.
 #' @param trace Logical; print inner-optimisation progress.
 #' @return A list with `replicates` (an `nboot`-by-parameter numeric matrix whose
@@ -117,13 +116,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     cli::cli_abort("{.arg cores} must be a single positive integer.")
   }
   cores <- as.integer(cores)
-  if (cores > 2L) {
-    cli::cli_warn(c(
-      "!" = "Bootstrap parallelism is limited to 2 cores for CRAN safety.",
-      "i" = "Using {.code cores = 2} instead of the requested {cores}."
-    ))
-    cores <- 2L
-  }
+
 
   if (!is.null(seed)) {
     if (!is.numeric(seed) || length(seed) != 1L) {
@@ -182,10 +175,11 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
 
   est <- fit$estimates
   param_names <- est$parameter
-  glevels <- fit$group_levels
-  ng <- length(glevels)
-  ct_names <- if (ng == 1L) "CTmax" else paste0("CTmax:", glevels)
-  z_names <- if (ng == 1L) "z" else paste0("z:", glevels)
+  shared <- tls_shared_midpoint_design(base_data$X_CT, base_data$X_logz)
+  paired <- if (shared) fit$group_levels
+  ct_names <- tls_midpoint_coordinates("CTmax", base_data$X_CT, paired)$parameter
+  z_coordinates <- tls_midpoint_coordinates("z", base_data$X_logz, paired)
+  z_names <- z_coordinates$parameter
   # Each shape owns its design. The public estimate names are the bootstrap
   # column contract; a continuous design is retained on its link scale, while a
   # shared/one-hot design is retained on its natural scale, exactly as
@@ -291,7 +285,8 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     vals[k_names] <- shape_values(rp$k, "beta_logk", base_data$X_logk, opt)
     if (fam_code >= 1L && "phi" %in% param_names) vals["phi"] <- rp$phi
     vals[ct_names] <- as.numeric(rp$beta_CT)
-    vals[z_names] <- as.numeric(rp$z_group)
+    vals[z_names] <- if (z_coordinates$transformed_z) as.numeric(rp$z_group) else
+      as.numeric(opt$par[names(opt$par) == "beta_logz"])
     for (bk in Filter(function(bk) identical(bk$param, "CTmax"), re_blocks)) {
       if (bk$sigma_label %in% param_names) {
         vals[bk$sigma_label] <- as.numeric(rp$sigma_CT)[bk$sd_idx]

@@ -2,12 +2,12 @@ make_censored_beta_data <- function(grouped = FALSE, seed = 130) {
   if (grouped) {
     dat <- simulate_tls(
       family = "beta", CTmax = c(35, 37), z = c(4, 4), phi = 40,
-      group = c("A", "B"), reps = 3, seed = seed
+      group = c("A", "B"), reps = 3, times = c(0.5, 1, 2, 4, 8), tref = 1, seed = seed
     )
   } else {
     dat <- simulate_tls(
       family = "beta", CTmax = 36, z = 4, phi = 40,
-      reps = 3, seed = seed
+      reps = 3, times = c(0.5, 1, 2, 4, 8), tref = 1, seed = seed
     )
   }
   dat$censor_limit <- 0.2
@@ -247,15 +247,7 @@ test_that("censored Beta print labels exact rows and excludes placeholders", {
   dat <- make_censored_beta_data(seed = 127)
   fit <- fit_censored_beta(dat, left_censored = left_censored,
                            censor_limit = censor_limit)
-  cli_output <- character()
-  withCallingHandlers(
-    print(fit),
-    message = function(cnd) {
-      cli_output <<- c(cli_output, conditionMessage(cnd))
-      invokeRestart("muffleMessage")
-    }
-  )
-  output <- paste(cli_output, collapse = "\n")
+  output <- paste(utils::capture.output(print(fit)), collapse = "\n")
   exact_mean <- mean(dat$prop[!dat$left_censored])
   expect_match(output, "Exact-row mean proportion")
   expect_match(output, paste0("from ", sum(!dat$left_censored), " rows"))
@@ -266,21 +258,13 @@ test_that("censored Beta print labels exact rows and excludes placeholders", {
   all_censored$data_summary$n_exact <- 0L
   all_censored$data_summary$n_left_censored <- all_censored$data_summary$n_obs
   all_censored$data_summary$mean_exact_proportion <- NA_real_
-  all_cli_output <- character()
-  withCallingHandlers(
-    print(all_censored),
-    message = function(cnd) {
-      all_cli_output <<- c(all_cli_output, conditionMessage(cnd))
-      invokeRestart("muffleMessage")
-    }
-  )
-  all_output <- paste(all_cli_output, collapse = "\n")
+  all_output <- paste(utils::capture.output(print(all_censored)), collapse = "\n")
   expect_match(all_output, "no exact-row mean proportion")
 })
 
 test_that("uncensored Beta remains identical and both interfaces agree", {
   dat <- simulate_tls(family = "beta", CTmax = 36, z = 4, phi = 40,
-                      reps = 3, seed = 131)
+                      reps = 3, times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 131)
   ordinary <- fit_censored_beta(dat)
   explicit_uncensored <- fit_censored_beta(
     dat, left_censored = rep(FALSE, nrow(dat)),
@@ -323,7 +307,8 @@ test_that("censored Beta inputs are explicit and validated", {
                                  censor_limit = censor_limit),
                "must not contain missing values")
 
-  count <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 133)
+  count <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                        times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 133)
   expect_error(
     fit_tls(count, y = survived, n = total, time = duration, temp = temp,
             family = "binomial", tref = 1, quiet = TRUE,

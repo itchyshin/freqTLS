@@ -1,6 +1,6 @@
 Package: freqTLS
 Title: Frequentist Inference for Thermal Load Sensitivity Models
-Version: 1.3.0
+Version: 1.4.0
 Authors@R: c(
     person("Shinichi", "Nakagawa", email = "itchyshin@gmail.com",
            role = c("aut", "cre", "cph"),
@@ -16,20 +16,18 @@ Authors@R: c(
            comment = c(ORCID = "0000-0001-9460-8743",
                        "senior author of the bayesTLS thermal-load-sensitivity framework")))
 Description: Fits frequentist thermal-load-sensitivity models using the
-    framework introduced by Noble, Arnold, Nakagawa, and Pottier
-    in 'bayesTLS'. The default log-logistic four-parameter
-    logistic (4PL) model uses a Template Model Builder (TMB) likelihood with
+    framework introduced by Noble, Arnold, Nakagawa, and Pottier (2026)
+    <doi:10.64898/2026.07.16.738378>. The default four-parameter log-logistic
+    (4PL) model uses a 'Template Model Builder' ('TMB') likelihood with
     the midpoint parameterized directly by critical thermal maximum (CTmax)
     and thermal sensitivity (z). Optional log-normal and two midpoint-centered
     Weibull curves share those midpoint coordinates but use curve-specific
     steepness scales. The package fits binomial and beta-binomial survival
-    counts and beta-distributed proportions, and reports Wald, profile-
-    likelihood, and parametric-bootstrap confidence intervals. Column and
+    counts and beta-distributed proportions, and reports Wald, profile-likelihood,
+    and parametric-bootstrap confidence intervals. Column and
     formula interfaces support fixed effects and random intercepts, including
     supplied covariance matrices for CTmax and log(z). Prediction includes
-    survival curves and deterministic
-    heat-injury scenarios. Equivalence claims apply only to the matched
-    relative-threshold, constant-shape log-logistic configuration.
+    survival curves and deterministic heat-injury scenarios.
 License: GPL (>= 3)
 Copyright: See file inst/COPYRIGHTS.
 URL: https://github.com/itchyshin/freqTLS, https://itchyshin.github.io/freqTLS/
@@ -39,9 +37,10 @@ Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.2)
 Imports:
-    cli,
-    ggplot2,
+    cli (>= 3.0.0),
+    ggplot2 (>= 3.4.0),
     MASS,
+    nlme,
     nloptr,
     parallel,
     rlang,

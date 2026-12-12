@@ -4,6 +4,36 @@
 # group x quantity, plus `$meta`). Shared names express a common scientific
 # step, not drop-in object or uncertainty compatibility.
 
+tls_validate_summary_by <- function(by, fit, meta, object) {
+  if (is.null(by)) return(invisible(NULL))
+  if (!is.character(by) || !length(by) || anyNA(by) ||
+      any(!nzchar(by)) || anyDuplicated(by)) {
+    cli::cli_abort("{.arg by} must name one or more distinct source-data columns.")
+  }
+
+  random_groups <- vapply(tls_re_blocks(fit), function(block) {
+    block$spec$group_var
+  }, character(1))
+  random_by <- intersect(by, random_groups)
+  if (length(random_by)) {
+    cli::cli_abort(c(
+      "{.arg by} requests random-effect groups {.val {random_by}}.",
+      i = "Use {.fn ranef} for deviations or {.code predict(object, newdata, type = \"parameters\", re.form = \"conditional\")} for conditional point predictions."
+    ))
+  }
+
+  design <- fit$tmb_inputs$data
+  grouped <- ncol(design$X_CT) > 1L || ncol(design$X_logz) > 1L
+  known <- if (grouped) {
+    if (inherits(object, "freq_tls")) names(object$data) else meta$moderators %||% "group"
+  }
+  unknown <- setdiff(by, known)
+  if (length(unknown)) {
+    cli::cli_abort("{.arg by} names columns outside the fitted grouping design: {.val {unknown}}.")
+  }
+  invisible(NULL)
+}
+
 #' Thermal-load-sensitivity quantities (z, CTmax) with confidence intervals
 #'
 #' The frequentist analogue of `bayesTLS::tls()`. Reads a [fit_4pl()] (`freq_tls`)
@@ -43,7 +73,11 @@
 #'   from the fit's stored default), `"wald"`, or `"bootstrap"`. Absolute
 #'   targets and requested `T_crit` use bootstrap; a relative request for other
 #'   quantities follows `method`.
+#' @param t_ref Reference duration in minutes for the reported CTmax.
+#'   The default uses the fitted reference duration.
 #' @param level Confidence level (default 0.95).
+#' @param probs Optional symmetric quantile probabilities (lower, 0.5, upper).
+#'   Supply either `probs` or `level`.
 #' @param nboot,seed Number of bootstrap replicates and optional random seed.
 #'   Used for draw-level extraction and bootstrap interval calculations.
 #'   Percentile limits are reported only with at least 20 usable refits. The
@@ -59,8 +93,8 @@
 #'   when freqTLS cannot honor them. Unknown names also raise an explicit error.
 #' @return A `tls` object with `$summary` (`[<group>,] quantity, median, lower,
 #'   upper`) and `$meta`. The threshold in `$meta$mode` applies to CTmax and
-#'   `T_crit`. `$meta$z_definition` describes `z` as relative-midpoint thermal
-#'   sensitivity. The explicit bootstrap extraction path also returns `$draws`.
+#'   `Tcrit`. `$meta$z_definition` identifies relative-midpoint sensitivity or
+#'   the mean local sensitivity of the absolute lethal-time curve. The explicit bootstrap extraction path also returns `$draws`.
 #'   When [confint.profile_tls()] supplies intervals, `$meta$methods` and
 #'   `$meta$conf.status` record each parameter's method and status. Printed
 #'   summaries show those details when methods are mixed or a status is not
@@ -84,18 +118,19 @@
 tls <- function(object, by = NULL, params = "all",
                 target_surv = "relative", lethal = FALSE, method = NULL,
                 level = 0.95, nboot = 1000L, TC_rate_range = c(0.1, 1),
-                seed = NULL, mode = NULL, p = NULL, ...) {
+                seed = NULL, mode = NULL, p = NULL, ..., t_ref = NULL, probs = NULL) {
   if (!is.logical(lethal) || length(lethal) != 1L || is.na(lethal)) {
     cli::cli_abort("{.arg lethal} must be a single non-missing logical value.")
   }
+  level <- tls_interval_probability(level, probs, missing(level))
   target_surv_missing <- missing(target_surv)
   dots <- list(...)
   if (length(dots)) {
     dot_names <- names(dots)
     if (is.null(dot_names)) dot_names <- rep("", length(dots))
-    recognised <- c("t_ref", "time_multiplier", "temp", "temp_mean",
+    recognised <- c("time_multiplier", "temp", "temp_mean",
                     "temp_grid", "re_formula", "lower", "upper", "nlpars",
-                    "ndraws", "newdata", "probs")
+                    "ndraws", "newdata")
     supplied_recognised <- unique(dot_names[nzchar(dot_names) &
                                                dot_names %in% recognised])
     if (length(supplied_recognised)) {
@@ -129,6 +164,8 @@ tls <- function(object, by = NULL, params = "all",
   } else {
     cli::cli_abort("{.arg object} must be a {.cls freq_tls} fit from {.fn fit_4pl} (or a {.cls profile_tls} fit).")
   }
+  t_ref <- tls_summary_reference(t_ref, fit)
+  tls_validate_summary_by(by, fit, meta, object)
   if (!is.character(params) || !length(params) || anyNA(params) ||
       any(!nzchar(params))) {
     cli::cli_abort("{.arg params} must be a non-empty character vector.")
@@ -176,7 +213,7 @@ tls <- function(object, by = NULL, params = "all",
   X_logz <- fit$tmb_inputs$data$X_logz
   by_name <- by %||% meta$moderators %||% "group"
   source_data <- if (inherits(object, "freq_tls")) object$data else NULL
-  cellmeans <- tls_is_onehot(X_CT) && tls_is_onehot(X_logz) &&
+  cellmeans <- tls_shared_midpoint_predictors(fit$fixed_terms) && tls_is_onehot(X_CT) && tls_is_onehot(X_logz) &&
     identical(colnames(X_CT), colnames(X_logz)) &&
     identical(unname(X_CT), unname(X_logz)) &&
     all(colSums(abs(X_CT)) > 0)
@@ -189,8 +226,32 @@ tls <- function(object, by = NULL, params = "all",
                               stringsAsFactors = FALSE)
     cell_labels[[by_name]] <- as.character(fit$group_levels)
   }
-  has_group_coefficients <- any(grepl("^(CTmax|z):", fit$estimates$parameter))
-  if (has_group_coefficients && (!cellmeans || is.null(cell_labels))) {
+  has_group_coefficients <- any(grepl("^(CTmax|z|log_z):", fit$estimates$parameter))
+  if (has_group_coefficients && !cellmeans && identical(target_surv, "relative") &&
+      !include_tcrit && !identical(method, "bootstrap")) {
+    cells <- tls_observed_cell_design(fit, source_data, by)
+    if (!is.null(cells)) {
+      if (identical(method, "profile")) {
+        cli::cli_inform("Observed-cell summaries use Wald intervals for this design.")
+      }
+      out <- list(
+        summary = tls_order_quantity_rows(
+          tls_wald_observed_cells(fit, cells, qsel, t_ref, level), cells$by),
+        draws = NULL,
+        meta = list(params = qsel, mode = target_surv, method = "wald",
+                    z_definition = "relative-midpoint thermal sensitivity",
+                    pdHess = pd_hessian, level = level, by = cells$by,
+                    tref = fit$tref, t_ref = t_ref,
+                    duration_unit = meta$duration_unit, temp_mean = meta$temp_mean)
+      )
+      class(out) <- c("freq_tls_summary", "tls", "list")
+      return(out)
+    }
+  }
+  projected_bootstrap <- !cellmeans &&
+    (!identical(target_surv, "relative") || include_tcrit || identical(method, "bootstrap")) &&
+    !is.null(tls_observed_cell_design(fit, source_data, by))
+  if (has_group_coefficients && (!cellmeans || is.null(cell_labels)) && !projected_bootstrap) {
     cli::cli_abort(c(
       "Grouped {.fn tls} summaries require matching represented cell-mean designs for {.code CTmax} and {.code log_z}.",
       i = "The two designs must assign the same rows to each cell, and the requested source columns must identify each fitted cell uniquely.",
@@ -207,9 +268,9 @@ tls <- function(object, by = NULL, params = "all",
   if (use_bootstrap) {
     et <- extract_tdt(object, target_surv = target_surv, lethal = include_tcrit,
                       TC_rate_range = TC_rate_range, nboot = nboot,
-                      level = level, seed = seed, by = by)
-    summ <- tls_flatten_tdt(et, qsel, include_tcrit)
-    draws <- tls_flatten_tdt_draws(et, qsel, include_tcrit)
+                      level = level, seed = seed, by = by, t_ref = t_ref)
+    summ <- tls_order_quantity_rows(tls_flatten_tdt(et, qsel, include_tcrit), et$meta$by)
+    draws <- tls_order_quantity_rows(tls_flatten_tdt_draws(et, qsel, include_tcrit), et$meta$by)
     requested_interval_quantities <- c(
       qsel, if (include_tcrit) "T_crit"
     )
@@ -231,11 +292,18 @@ tls <- function(object, by = NULL, params = "all",
         , drop = FALSE
       ]
     }
+    if (!is.null(interval_counts)) {
+      interval_counts$quantity[interval_counts$quantity == "T_crit"] <- "Tcrit"
+    }
+    if (!is.null(inversion_counts)) {
+      inversion_counts$quantity[inversion_counts$quantity == "T_crit"] <- "Tcrit"
+    }
     out <- list(
       summary = summ,
       draws = draws,
       meta = list(params = c(qsel, if (include_tcrit) "Tcrit"),
-                  mode = et$meta$target_surv, method = "bootstrap", level = level,
+                  mode = et$meta$target_surv, threshold_mode = et$meta$mode,
+                  p = et$meta$p, method = "bootstrap", level = level,
                   z_definition = et$meta$z_definition,
                   by = et$meta$by, tref = fit$tref,
                   pdHess = pd_hessian,
@@ -245,7 +313,7 @@ tls <- function(object, by = NULL, params = "all",
                   min_usable_bootstrap = et$meta$min_usable_bootstrap,
                   interval_counts = interval_counts,
                   inversion_counts = inversion_counts,
-                  t_ref = meta$t_ref %||% fit$tref,
+                  t_ref = t_ref,
                   duration_unit = et$meta$duration_unit %||% meta$duration_unit,
                   temp_mean = meta$temp_mean)
     )
@@ -263,8 +331,26 @@ tls <- function(object, by = NULL, params = "all",
       i = "Use matching no-intercept formulas such as {.code CTmax ~ 0 + group} and {.code log_z ~ 0 + group}; contrast-coded interactions do not identify the requested group means."
     ))
   }
+  shifted <- t_ref != fit$tref && "CTmax" %in% qsel
+  if (shifted && identical(method, "profile")) {
+    fit <- tls_refit_at_reference(fit, t_ref)
+    rows$estimate <- fit$estimates$estimate[match(rows$parameter, fit$estimates$parameter)]
+  }
   ci <- confint(fit, parm = rows$parameter, level = level, method = method,
                 nboot = nboot, boot_seed = seed)
+  if (shifted && identical(method, "wald")) {
+    shift <- log10(t_ref / fit$tref)
+    ct <- which(grepl("^CTmax(:|$)", rows$parameter))
+    for (j in ct) {
+      level_id <- match(rows$parameter[j], est$parameter[grepl("^CTmax(:|$)", est$parameter)])
+      z <- est$estimate[grepl("^z(:|$)", est$parameter)][level_id]
+      rows$estimate[j] <- rows$estimate[j] - shift * z
+      limits <- tls_reference_wald(fit, level_id, z, shift, rows$estimate[j], level)
+      k <- match(rows$parameter[j], ci$parameter)
+      ci$conf.low[k] <- limits[1L]
+      ci$conf.high[k] <- limits[2L]
+    }
+  }
   idx <- match(rows$parameter, ci$parameter)
 
   quantity <- sub(":.*$", "", rows$parameter)
@@ -286,6 +372,7 @@ tls <- function(object, by = NULL, params = "all",
                            lower = ci$conf.low[idx], upper = ci$conf.high[idx])
   }
 
+  summ <- tls_order_quantity_rows(summ, if (grouped) by_name else NULL)
   methods <- stats::setNames(as.character(ci$method[idx]), rows$parameter)
   methods_used <- unique(methods)
   method_used <- if (length(methods_used) == 1L) methods_used else "mixed"
@@ -298,7 +385,7 @@ tls <- function(object, by = NULL, params = "all",
                 conf.status = stats::setNames(ci$conf.status[idx], rows$parameter),
                 level = level, by = if (grouped) by_name else NULL,
                 pdHess = pd_hessian,
-                tref = fit$tref, t_ref = meta$t_ref %||% fit$tref,
+                tref = fit$tref, t_ref = t_ref,
                 duration_unit = meta$duration_unit %||% NULL,
                 temp_mean = meta$temp_mean)
   )
@@ -325,15 +412,21 @@ tls_tcrit <- function(object, ...) {
   r$meta$params <- "Tcrit"
   if (!is.null(r$meta$interval_counts)) {
     r$meta$interval_counts <- r$meta$interval_counts[
-      r$meta$interval_counts$quantity == "T_crit", , drop = FALSE
+      r$meta$interval_counts$quantity == "Tcrit", , drop = FALSE
     ]
   }
   if (!is.null(r$meta$inversion_counts)) {
     r$meta$inversion_counts <- r$meta$inversion_counts[
-      r$meta$inversion_counts$quantity == "T_crit", , drop = FALSE
+      r$meta$inversion_counts$quantity == "Tcrit", , drop = FALSE
     ]
   }
   r
+}
+
+tls_order_quantity_rows <- function(data, by) {
+  keys <- c(as.list(data[by %||% character()]),
+            list(match(data$quantity, c("z", "CTmax", "Tcrit"))))
+  data[do.call(order, keys), , drop = FALSE]
 }
 
 # Flatten an extract_tdt() result into the flat tls() $summary shape
@@ -365,9 +458,9 @@ tls_flatten_tdt_draws <- function(et, qsel, lethal) {
   one <- function(d, label, column) {
     cols <- lapply(group_cols, function(nm) d[[nm]])
     names(cols) <- group_cols
+    cols$quantity <- label
     cols$.draw <- d$.draw
     cols$value <- d[[column]]
-    cols$quantity <- label
     if (has_valid) {
       cols$.valid <- if (".valid" %in% names(d)) d$.valid else rep(TRUE, nrow(d))
     }
@@ -457,6 +550,9 @@ print.freq_tls_summary <- function(x, ...) {
   cat(sprintf("<tls> %s (%s intervals, pdHess = %s)\n",
               paste(labels, collapse = ", "), x$meta$method,
               x$meta$pdHess %||% NA))
+  if ("CTmax" %in% params && !is.null(x$meta$t_ref)) {
+    cat(sprintf("CTmax reference duration: %g minutes\n", x$meta$t_ref))
+  }
   print(x$summary)
   if (!is.null(x$meta$nboot_requested)) {
     cat(sprintf("Bootstrap refits: %d of %d converged; %d failed.\n",
@@ -550,9 +646,14 @@ diagnose_tdt_fit <- function(object) {
 #' estimate, not a posterior median.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
-#' @param method Interval method: `"wald"` (default) or `"profile"`.
+#' @param method Interval method: `"wald"` or `"profile"`. With `NULL`, use
+#'   the method stored by [fit_4pl()] or Wald for a direct [fit_tls()] fit.
+#'   For bootstrap intervals, use [tls()] with `method = "bootstrap"`.
 #' @param level Confidence level (default 0.95).
+#' @param by Optional names of fitted grouping columns for evaluating shapes.
 #' @return A tibble with `parameter`, `group`, `median`, `lower`, `upper`.
+#'   Temperature-dependent shapes are evaluated on their response scale at
+#'   the centering temperature, with Wald intervals for those derived values.
 #' @seealso [tls()], [tidy_parameters()]
 #' @examples
 #' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
@@ -564,12 +665,96 @@ diagnose_tdt_fit <- function(object) {
 #' fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 #' tdt_parameter_table(fit, method = "wald")
 #' @export
-tdt_parameter_table <- function(object, method = NULL, level = 0.95) {
+tdt_parameter_table <- function(object, method = NULL, level = 0.95, by = NULL) {
   fit <- if (inherits(object, "freq_tls")) object$fit else object
   meta <- if (inherits(object, "freq_tls")) object$meta else list()
   method <- method %||% meta$method %||% "wald"
-  method <- if (identical(method, "profile")) "profile" else "wald"
+  if (identical(method, "bootstrap")) {
+    cli::cli_abort("Bootstrap intervals are unavailable here. Use {.code tls(object, method = \"bootstrap\")} instead.")
+  }
+  method <- match.arg(method, c("wald", "profile"))
+  tls_validate_summary_by(by, fit, meta, object)
   tp <- tidy_parameters(fit, conf.int = TRUE, conf.level = level, method = method)
-  tibble::tibble(parameter = tp$parameter, group = tp$group,
-                 median = tp$estimate, lower = tp$conf.low, upper = tp$conf.high)
+  out <- tibble::tibble(parameter = tp$parameter, group = tp$group,
+                        median = tp$estimate, lower = tp$conf.low, upper = tp$conf.high)
+  source_data <- if (inherits(object, "freq_tls")) object$data else NULL
+  design <- fit$tmb_inputs$data
+  specs <- list(
+    low = list(role = "low", X = design$X_low, beta = "beta_low"),
+    up = list(role = "up", X = design$X_up, beta = "beta_up"),
+    k = list(role = "log_k", X = design$X_logk, beta = "beta_logk")
+  )
+  is_general <- function(spec) {
+    !tls_is_constant_design(spec$X) && !tls_is_onehot(spec$X)
+  }
+  derived <- Filter(is_general, specs)
+  if (!length(derived)) return(out)
+  if (identical(method, "profile")) {
+    cli::cli_inform("Evaluated shape values use Wald intervals. The requested method applies to the other parameters.")
+  }
+  for (name in names(derived)) {
+    spec <- derived[[name]]
+    values <- tls_centered_shape_rows(fit, spec, name, source_data, by, level)
+    out <- tls_replace_shape_rows(out, values, name)
+  }
+  label_cols <- setdiff(names(out), c("parameter", "group", "median", "lower", "upper"))
+  out[, c(label_cols, "parameter", "group", "median", "lower", "upper")]
+}
+
+tls_replace_shape_rows <- function(out, values, name) {
+  out <- out[!startsWith(out$parameter, paste0(name, ":")), , drop = FALSE]
+  for (col in setdiff(names(values), names(out))) out[[col]] <- rep(NA, nrow(out))
+  for (col in setdiff(names(out), names(values))) values[[col]] <- rep(NA, nrow(values))
+  rbind(out, values[, names(out), drop = FALSE])
+}
+
+tls_centered_shape_rows <- function(fit, spec, name, source_data, by, level) {
+  role <- spec$role
+  rhs <- fit$shape_terms[[role]]
+  temperature_vars <- unique(c("temp", "temp_c", fit$prediction_meta$temp_variable))
+  grouping <- setdiff(all.vars(tls_formula_rhs(rhs)), temperature_vars)
+  label_names <- unique(c(by, grouping))
+  reserved <- intersect(label_names, c("parameter", "median", "lower", "upper"))
+  if (length(reserved)) {
+    cli::cli_abort("Shape-table predictors use reserved output names: {.val {reserved}}.")
+  }
+  if (length(label_names) &&
+      (is.null(source_data) || !all(label_names %in% names(source_data)))) {
+    cli::cli_abort(c(
+      "Cannot recover the fitted predictors for {.val {name}} at the centering temperature.",
+      i = "Use {.fn tidy_parameters} to inspect the fitted shape coefficients."
+    ))
+  }
+  labels <- if (length(label_names)) {
+    unique(source_data[label_names])
+  } else {
+    data.frame(row.names = 1L)
+  }
+  center <- fit$prediction_meta$temp_center %||% mean(fit$diag_data$temp)
+  nd <- labels
+  for (var in setdiff(temperature_vars, "temp_c")) nd[[var]] <- center
+  nd$temp_c <- 0
+  X <- tls_design_from_rhs(rhs, nd, role,
+    fitted_terms = fit$shape_model_terms[[role]],
+    fitted_columns = colnames(spec$X))$X
+  idx <- which(names(fit$par) == spec$beta)
+  eta <- drop(X %*% fit$par[idx])
+  V <- fit$vcov
+  half_width <- if (is.null(V) || !isTRUE(fit$convergence$pdHess)) {
+    rep(NA_real_, nrow(X))
+  } else {
+    variances <- rowSums((X %*% V[idx, idx, drop = FALSE]) * X)
+    stats::qt((1 + level) / 2, df = tls_ci_df(fit)) *
+      sqrt(ifelse(variances >= 0, variances, NA_real_))
+  }
+  backtransform <- if (identical(name, "k")) exp else function(value) {
+    data <- fit$tmb_inputs$data
+    data[[paste0(name, "_min")]] + data[[paste0(name, "_w")]] * stats::plogis(value)
+  }
+  if (!"group" %in% names(labels)) labels$group <- NA_character_
+  tibble::as_tibble(data.frame(
+    labels, parameter = name,
+    median = backtransform(eta), lower = backtransform(eta - half_width),
+    upper = backtransform(eta + half_width), check.names = FALSE
+  ))
 }

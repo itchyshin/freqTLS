@@ -9,8 +9,7 @@ The authoritative fitted/planned/unsupported boundary is
 `docs/dev-log/known-limitations.md` and `docs/design/46-capability-matrix.md`;
 the live phase board is `docs/dev-log/dashboard/`.
 
-Version status: 0.2.0 is published on CRAN. Version 1.3.0 is a candidate
-for private review.
+Version status: 0.2.0 is published on CRAN. Version 1.3.0 is on GitHub. Version 1.4.0 is in candidate verification.
 
 ## 1.3.0 candidate
 
@@ -55,7 +54,7 @@ threshold, and reference-time matching follows each case in the comparator
 manifest; aphid and Drosophila comparisons use explicit case-specific shape
 formulas while the package default remains constant-shape. Inference and
 uncertainty language remain frequentist. Brown shrimp and life-stage zebrafish
-remain benchmark-only legacy fixtures and leave active teaching surfaces.
+are excluded from the package and teaching examples.
 
 Status legend: `initial` (scaffold only, not yet implemented), `implemented`
 (landed with tests, docs, examples, check-log, and an after-task report), and
@@ -106,11 +105,9 @@ surfaces; the eye plots render; Florence's figure-audit passes.
 
 ### bayesTLS benchmark harness (implemented)
 
-Owners: Curie + Jason + Rose (parallel with Phase 4). The installed raw shrimp
-proportions and `standardize_data(mortality = ...)` reconstruct counts at fit
-time; `R/data.R`, `inst/CITATION`, `data-raw/build_benchmark_cache.R`,
-the cache, `test-benchmark-sanity`. **Gate:** the vendored shrimp counts are
-sane; the sanity test is green; no Stan in CI.
+The active comparison uses the canonical summaries and the four retained
+teaching datasets. Legacy shrimp and life-stage zebrafish benchmarks can be
+reproduced from the historical source revision that shipped their inputs.
 
 ### Phase 6 -- Docs and pkgdown site (implemented)
 
@@ -147,8 +144,8 @@ independent grouping terms are supported on `CTmax`; `log_z`, `low`, and
 `log_k` support one each, and grouping factors may differ across coordinates.
 Submission remains deferred until the
 exact-candidate ledger is complete. See
-`docs/design/46-capability-matrix.md`. Censored-time, hurdle-productivity, and
-fitted repair dynamics remain bayesTLS-only.
+`docs/design/46-capability-matrix.md`. The supplement uses brms directly for censored-time and hurdle-productivity
+analyses. Both packages take repair parameters as scenario inputs.
 
 ## Additional experimental capabilities and safeguards
 

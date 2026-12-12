@@ -1,3 +1,42 @@
+# freqTLS 1.4.0
+
+## Breaking changes
+
+* The unpublished brown-shrimp and life-stage zebrafish datasets and their
+  legacy caches are no longer bundled. The oxygen-gradient zebrafish dataset
+  remains available as `zebrafish_o2`.
+* The default damage-rate floor in `derive_tcrit()` is the geometric midpoint
+  of 0.1 and 1 percent per hour, matching the default in `tls()`. Supply
+  `rate = 1` to reproduce the previous result.
+
+* `simulate_tls()` now defaults to durations of 30–480 minutes, `tref = 60`,
+  `z = 4`, and the random grouping column `group`. Supply the earlier design
+  and names explicitly when reproducing a simulation. Use `re_rho` for
+  cross-trait correlation and a matrix `re_cor` for correlations among groups.
+* With `by` alone, `fit_4pl()` gives each observed group its own midpoint
+  coordinates and temperature-dependent shape curves. For constant shapes,
+  specify the grouped midpoint formulas directly and set `low = up = k = ~1`
+  through the individual arguments.
+* `derive_lt()` defaults to the fitted relative midpoint. Use
+  `target_surv = 0.5` to reproduce the former absolute default.
+* Absolute threshold summaries with temperature-varying shapes report the
+  mean local thermal sensitivity. Their critical damage-rate temperature uses
+  the one-hour crossing and a shift based on that local sensitivity.
+* Heat-injury predictions and envelopes hold fitted shapes at the centering
+  temperature by default. Set `shape = "varying"` to use the earlier rule.
+  The returned `time_min` names the minute scale explicitly.
+
+## Interface fixes
+
+* `ranef()` uses the shared `nlme` generic so both packages' methods dispatch.
+* Use `object` as the first argument to `plot_survival_curves()` and
+  `plot_tdt_curve()`. The old name `fit` is accepted with a migration message.
+* Summary readers report unsupported random-effect and unknown group
+  requests. `tdt_parameter_table()` reports an error for an unsupported
+  bootstrap request instead of returning Wald limits.
+* Integrate the test coverage, survival-band diagnostics, and simulation
+  changes from PRs #66, #70, and #71.
+
 # freqTLS 1.3.0
 
 * Supply a named genetic or phylogenetic covariance matrix with
@@ -114,7 +153,9 @@
   directly, matching the pinned bayesTLS rule at half-integer ties; the
   R-SHRIMP reconstruction retains its observed 0–11 deaths (738 total).
 
-## Post-0.1.0 development notes
+# freqTLS 0.1.0
+
+## Subsequent development notes
 
 The entries below describe documentation, teaching-data, and interface work
 added after the public freqTLS 0.1.0 package archive. They are not a record of

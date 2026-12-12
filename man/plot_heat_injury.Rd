@@ -21,18 +21,21 @@ plot_heat_injury(
   T_c = NULL,
   trace_unit = NULL,
   irreversible_mortality = NULL,
-  repair_pars = NULL
+  repair_pars = NULL,
+  shape = c("constant", "varying"),
+  cell = NULL,
+  probs = NULL
 )
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}, or a \code{freq_tls} workflow
-from \code{\link[=fit_4pl]{fit_4pl()}}.}
+\item{object}{A fitted workflow with a temperature trace, or the result of
+\code{\link[=predict_heat_injury]{predict_heat_injury()}} or \code{\link[=heat_injury_envelope]{heat_injury_envelope()}}.}
 
 \item{trace}{A data frame with numeric columns \code{time} (strictly increasing,
 at least two rows) and \code{temp} (degrees C).}
 
-\item{group}{Optional single group level (grouped fits only; required when the
-fit is grouped).}
+\item{group}{One observed group level for a single-factor grouped fit. Supply
+the group here or as a predictor value in \code{cell}.}
 
 \item{target_surv}{Optional absolute survival threshold defining one lethal
 dose: a single probability strictly between the fitted lower and upper
@@ -64,8 +67,7 @@ x-axis. For a \code{fit_4pl()} fit, use \code{60} to show hours or \code{1440} t
 Default \code{1}.}
 
 \item{xlab, ylab}{Axis labels. \code{xlab = NULL} (default) labels the known
-standardized scale in minutes, hours, or days according to \code{time_div};
-direct \code{profile_tls} fits without unit metadata use "input units".}
+scale in minutes, hours, or days according to \code{time_div}.}
 
 \item{T_c, trace_unit, irreversible_mortality, repair_pars}{Compatibility
 aliases for \code{t_c}, trace time units, \code{irreversible}, and \code{repair}. \code{T_c}
@@ -78,6 +80,15 @@ doses per hour to doses per minute.
 \code{target_surv = "relative"} selects the default relative midpoint and
 \code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
 freqTLS parameter names or the uppercase names used by bayesTLS.}
+
+\item{shape}{Evaluate the shape at the fitted centering temperature
+(constant, default) or at each trace temperature (varying).}
+
+\item{cell}{Optional named list or one-row data frame of fitted predictor
+values beyond the trace temperature and group.}
+
+\item{probs}{Optional symmetric quantile probabilities. Supply either
+\code{probs} or \code{conf.level}.}
 }
 \value{
 A \code{ggplot} object.

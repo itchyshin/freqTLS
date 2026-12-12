@@ -1,7 +1,7 @@
 # tls() — the bayesTLS-twin quantity extractor (z, CTmax with CIs).
 
-std_sim <- function(seed = 1, ...) {
-  standardize_data(simulate_tls(family = "binomial", seed = seed, ...),
+std_sim <- function(seed = 1, z = 3, ...) {
+  standardize_data(simulate_tls(family = "binomial", times = c(0.5, 1, 2, 4, 8), tref = 1, z = z, seed = seed, ...),
                    temp = "temp", duration = "duration",
                    n_total = "total", n_surv = "survived", duration_unit = "minutes")
 }
@@ -44,7 +44,8 @@ test_that("check_tls and tls surface a non-positive-definite Hessian", {
 
 test_that("check_tls uses fitted CTmax values for one-column numeric designs", {
   fit_at <- function(CTmax) {
-    d <- simulate_tls(family = "binomial", CTmax = CTmax, z = 4, seed = 81)
+    d <- simulate_tls(family = "binomial", CTmax = CTmax, z = 4,
+                      times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 81)
     d$x <- 2
     s <- standardize_data(d, temp = "temp", duration = "duration",
       n_total = "total", n_surv = "survived", duration_unit = "minutes")
@@ -70,7 +71,8 @@ test_that("check_tls uses fitted CTmax values for one-column numeric designs", {
 
 test_that("tls() groups by the moderator with clean factor-level labels", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
-                    CTmax = c(34, 38), z = c(3, 5), seed = 3)
+                    CTmax = c(34, 38), z = c(3, 5),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 3)
   s <- standardize_data(d, temp = "temp", duration = "duration",
                         n_total = "total", n_surv = "survived", duration_unit = "minutes")
   f <- suppressWarnings(fit_4pl(s, ctmax = ~ 0 + group, z = ~ 0 + group,
@@ -87,7 +89,8 @@ test_that("tls() groups by the moderator with clean factor-level labels", {
 test_that("tls() preserves crossed cell labels after rows are reordered", {
   d <- simulate_tls(family = "binomial",
                     group = c("A_north", "A_south", "B_north", "B_south"),
-                    CTmax = c(34, 36, 38, 40), z = c(3, 4, 5, 6), seed = 32)
+                    CTmax = c(34, 36, 38, 40), z = c(3, 4, 5, 6),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 32)
   cells <- as.character(d$group)
   d$group <- factor(sub("_.*$", "", cells), levels = c("A", "B"))
   d$site <- factor(sub("^.*_", "", cells), levels = c("north", "south"))
@@ -124,7 +127,8 @@ test_that("tls() preserves crossed cell labels after rows are reordered", {
 
 test_that("grouped summaries reject a moderator that does not identify fitted cells", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
-                    CTmax = c(34, 38), z = c(3, 5), seed = 35)
+                    CTmax = c(34, 38), z = c(3, 5),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 35)
   d$age <- factor(rep(c("young", "old"), length.out = nrow(d)))
   std <- standardize_data(d, temp = "temp", duration = "duration",
                           n_total = "total", n_surv = "survived",
@@ -141,8 +145,9 @@ test_that("grouped summaries reject a moderator that does not identify fitted ce
   expect_setequal(unique(tls(fit, method = "wald")$summary$group), c("A", "B"))
 })
 
-test_that("tls() rejects contrast-coded moderator designs as group summaries", {
-  d <- simulate_tls(family = "binomial", group = c("A", "B"), seed = 33)
+test_that("tls() reports observed cells for contrast-coded moderator designs", {
+  d <- simulate_tls(family = "binomial", group = c("A", "B"),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, z = 3, seed = 33)
   d$site <- factor(rep(c("north", "south"), length.out = nrow(d)))
   std <- standardize_data(d, temp = "temp", duration = "duration",
                           n_total = "total", n_surv = "survived",
@@ -150,8 +155,10 @@ test_that("tls() rejects contrast-coded moderator designs as group summaries", {
   fit <- suppressWarnings(fit_4pl(std, ctmax = ~ group * site,
                                   z = ~ group * site, t_ref = 1,
                                   family = "binomial", quiet = TRUE))
-  expect_error(tls(fit, by = c("group", "site"), method = "wald"),
-               "cell-mean designs|no-intercept")
+  summary <- tls(fit, by = c("group", "site"), method = "wald")$summary
+  expect_equal(nrow(summary), 8L)
+  expect_setequal(summary$group, c("A", "B"))
+  expect_setequal(summary$site, c("north", "south"))
 })
 
 test_that("tls_z / tls_ctmax select a single quantity", {
@@ -169,23 +176,27 @@ test_that("tls() accepts a bare profile_tls fit; absolute delegates to the boots
   expect_identical(ra$meta$method, "bootstrap")
 })
 
-test_that("tls keeps exact source group labels and rejects swapped cell assignments", {
-  d <- simulate_tls(family = "binomial", group = c("groupA", "groupB"), seed = 71)
+test_that("tls keeps source labels under independently coded cell assignments", {
+  d <- simulate_tls(family = "binomial", group = c("groupA", "groupB"),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, z = 3, seed = 71)
   std <- standardize_data(d, temp = "temp", duration = "duration",
                           n_total = "total", n_surv = "survived",
                           duration_unit = "minutes")
   f <- suppressWarnings(fit_4pl(std, by = "group", family = "binomial",
                                  t_ref = 1, quiet = TRUE))
-  expect_setequal(tls(f, method = "wald")$summary$group, c("groupA", "groupB"))
+  expect_setequal(suppressWarnings(tls(f, method = "wald"))$summary$group,
+                  c("groupA", "groupB"))
 
   std$group2 <- factor(ifelse(std$group == "groupA", "groupB", "groupA"),
                        levels = c("groupA", "groupB"))
   swapped <- suppressWarnings(fit_4pl(std, ctmax = ~ 0 + group,
                                       z = ~ 0 + group2, family = "binomial",
                                       t_ref = 1, quiet = TRUE))
-  expect_error(tls(swapped, method = "wald"), "matching represented cell-mean")
-  expect_error(tls(swapped, target_surv = "absolute", nboot = 10, seed = 1),
-               "matching represented cell-mean")
+  wald <- tls(swapped, method = "wald")$summary
+  boot <- suppressWarnings(tls(swapped, method = "bootstrap", nboot = 10, seed = 1))$summary
+  expect_equal(nrow(wald), 4L)
+  expect_setequal(wald$group, c("groupA", "groupB"))
+  expect_equal(wald$median, boot$median, tolerance = 1e-9)
 })
 
 test_that("diagnose_tdt_fit reports a one-row convergence summary", {
@@ -208,7 +219,8 @@ test_that("tdt_parameter_table returns the bayesTLS parameter/median/lower/upper
 
 test_that("tls() delegates absolute / lethal to the bootstrap path", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
-                    CTmax = c(34, 38), z = c(3, 5), seed = 3)
+                    CTmax = c(34, 38), z = c(3, 5),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 3)
   s <- standardize_data(d, temp = "temp", duration = "duration",
                         n_total = "total", n_surv = "survived", duration_unit = "minutes")
   f <- suppressWarnings(fit_4pl(s, ctmax = ~ 0 + group, z = ~ 0 + group,

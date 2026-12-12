@@ -126,6 +126,8 @@ tdt_validate_optimizer_control <- function(control) {
 #'   for the binomial family); may be empty.
 #' @param control List with optional `optimizer` (passed to `nlminb`'s
 #'   `control`) and `trace` (logical; printed optimiser progress).
+#' @param alternative_start Named numeric overrides for additional fixed-effect
+#'   start on the internal scale, or `NULL`.
 #' @return A list with `obj` (the AD function), `opt` (the optimiser result),
 #'   `sdreport` (an `sdreport` object or `NULL`), `par` (the named MLE on the
 #'   internal scale), and `convergence` (a list with `code`, `pdHess`, and
@@ -133,7 +135,7 @@ tdt_validate_optimizer_control <- function(control) {
 #' @keywords internal
 #' @noRd
 fit_tls_engine <- function(tmb_data, parameters, map = list(), control = list(),
-                           random = NULL) {
+                           random = NULL, alternative_start = NULL) {
   silent <- !isTRUE(control$trace)
 
   obj <- TMB::MakeADFun(
@@ -149,16 +151,44 @@ fit_tls_engine <- function(tmb_data, parameters, map = list(), control = list(),
   optimizer_scale <- optimizer_control$scale %||% 1
   optimizer_control$scale <- NULL
 
-  opt <- tryCatch(
-    stats::nlminb(
-      start = obj$par,
-      objective = obj$fn,
-      gradient = obj$gr,
-      scale = optimizer_scale,
-      control = optimizer_control
-    ),
-    error = function(e) e
-  )
+  run_nlminb <- function(initial) {
+    tryCatch(
+      stats::nlminb(
+        start = initial,
+        objective = obj$fn,
+        gradient = obj$gr,
+        scale = optimizer_scale,
+        control = optimizer_control
+      ),
+      error = function(e) e
+    )
+  }
+  opt <- run_nlminb(obj$par)
+  if (!is.null(alternative_start)) {
+    midpoint_start <- alternative_start[names(alternative_start) != "beta_logk"]
+    overrides <- list(alternative_start, midpoint_start)
+    assay_range <- range(tmb_data$temp)
+    span <- diff(assay_range)
+    ct <- midpoint_start[["beta_CT"]]
+    nearest <- min(max(ct, assay_range[1L]), assay_range[2L])
+    if (abs(ct - nearest) > span / 2) {
+      edge_start <- midpoint_start
+      edge_start[["beta_CT"]] <- ct + sign(nearest - ct) * span / 5
+      overrides <- c(overrides, list(edge_start))
+    }
+    for (start in overrides) {
+      candidate_par <- obj$par
+      candidate_par[names(start)] <- start
+      candidate <- run_nlminb(candidate_par)
+      if (!inherits(candidate, "error") &&
+          isTRUE(candidate$convergence == 0) && is.finite(candidate$objective)) {
+        candidate_better <- inherits(opt, "error") ||
+          !isTRUE(opt$convergence == 0) || !is.finite(opt$objective) ||
+          candidate$objective < opt$objective - 1e-7 * (1 + abs(opt$objective))
+        if (candidate_better) opt <- candidate
+      }
+    }
+  }
 
   optimizer <- "nlminb"
   # Fall back to BFGS if nlminb errored or did not converge cleanly.

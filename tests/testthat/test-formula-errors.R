@@ -43,7 +43,8 @@ test_that("tls_bf() stores sub-formulas by handle and prints a readable summary"
 
 test_that("a random-effects grouping must be one existing, complete column", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, re_sd = 1,
-                    n_re_groups = 10, seed = 5)
+                    n_re_groups = 10, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 5)
   d$other <- rep(c("u", "v"), length.out = nrow(d))
   base <- function(rhs) {
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp), rhs)
@@ -63,7 +64,8 @@ test_that("a random-effects grouping must be one existing, complete column", {
 
 test_that("a random-effects grouping with fewer than 8 levels warns", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, re_sd = 1,
-                    n_re_groups = 5, seed = 5)
+                    n_re_groups = 5, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 5)
   expect_warning(
     fit_tls(tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
                    CTmax ~ 1 + (1 | colony)),
@@ -156,16 +158,12 @@ test_that("fixed-effect designs reject missing and degenerate specifications", {
   d_na$grp[2] <- NA
   expect_error(ff_fit(base(CTmax ~ grp), d_na),
                "CTmax.*design predictors must not contain missing values")
-
-  d_x <- d
-  d_x$x <- seq_len(nrow(d))
-  expect_error(ff_fit(base(CTmax ~ x, log_z ~ 1), d_x),
-               "must use the same fixed-effect predictors")
 })
 
 test_that("a single-factor CTmax formula labels cells by the factor levels", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
-                    CTmax = c(34, 38), z = c(3, 5), seed = 3)
+                    CTmax = c(34, 38), z = c(3, 5),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 3)
   f_int <- ff_fit(tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
                          CTmax ~ group, log_z ~ group), d)
   f_cell <- ff_fit(tls_bf(survived | trials(total) ~ time(duration) + temp(temp),

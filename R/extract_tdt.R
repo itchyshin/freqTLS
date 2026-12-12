@@ -8,7 +8,8 @@
 
 #' Extract z, CTmax and (optionally) T_crit with bootstrap confidence intervals
 #'
-#' The frequentist analogue of `bayesTLS::extract_tdt()`. Runs a parametric bootstrap
+#' Runs a parametric bootstrap. For the shared workflow with current bayesTLS,
+#' start with [tls()] and [get_tls_est()].
 #' (via the freqTLS engine), derives the thermal-death-time quantities on each
 #' replicate, and returns the same nested `$z` / `$CTmax` / `$T_crit` structure
 #' (each a list of `draws` + `summary`). Each row of a per-replicate table is a
@@ -33,12 +34,12 @@
 #'   An absolute target must lie strictly between the fitted `low` and `up`
 #'   asymptotes. Temperature-varying shapes also require one crossing inside the
 #'   observed temperature range for each fitted group. Constant or cell-mean
-#'   shapes use the closed form; temperature-varying shapes use a bounded inverse. This target changes
-#'   `CTmax` (and `T_crit` when requested); returned `z` remains the model's
-#'   thermal-sensitivity coordinate at the relative curve midpoint.
+#'   shapes use the closed form; temperature-varying shapes use a bounded inverse. For temperature-varying shapes, absolute targets also change the reported
+#'   `z` to the mean local slope-derived sensitivity over the assay temperature
+#'   range. For constant shapes the relative and absolute sensitivities coincide.
 #' @param lethal If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
 #'   temperature, using a one-hour anchor for constant shapes and a bounded
-#'   inverse at the equivalent duration for temperature-varying shapes. `rate`
+#'   one-hour crossing with the mean local absolute-curve slope for varying shapes. `rate`
 #'   is log-uniform over `TC_rate_range`.
 #' @param TC_rate_range Two finite positive damage-rate floor endpoints (percent
 #'   of lethal dose per hour) for `T_crit`, in non-decreasing order. Equal
@@ -52,6 +53,8 @@
 #' @param level Confidence level, one number strictly between zero and one
 #'   (default 0.95).
 #' @param seed Optional RNG seed for reproducible replicates / rate draws.
+#' @param t_ref Reference duration in minutes for the reported CTmax.
+#'   The default uses the fitted reference duration.
 #' @param by Optional name or names of source-data grouping columns; defaults to
 #'   the fit moderator. Crossed cell-means fits can report multiple columns.
 #' @return A list with `$z`, `$CTmax`, (`$T_crit` when `lethal`), and `$meta`.
@@ -60,8 +63,7 @@
 #'   temp_upper` for CTmax and T_crit; per-draw value columns are `z` / `temp`.
 #'   `$meta$tref` records the reference time; `$meta$duration_unit` is retained
 #'   when the input is a [fit_4pl()] workflow. `$meta$z_definition` clarifies
-#'   that `z` remains the relative-midpoint model coordinate even when an
-#'   absolute target was used. `$meta$interval_counts` records usable refits and
+#'   which thermal sensitivity is reported. `$meta$interval_counts` records usable refits and
 #'   the status of each percentile interval.
 #' @seealso [fit_4pl()], [tls()], [get_z_summary()], [get_ctmax_summary()]
 #' @examples
@@ -79,7 +81,7 @@
 #' @export
 extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
                         TC_rate_range = c(0.1, 1), nboot = 1000L,
-                        level = 0.95, seed = NULL, by = NULL) {
+                        level = 0.95, seed = NULL, by = NULL, t_ref = NULL) {
   if (inherits(object, "freq_tls")) {
     fit <- object$fit; meta <- object$meta
   } else if (inherits(object, "profile_tls")) {
@@ -110,6 +112,8 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     cli::cli_abort('{.arg target_surv} must be "relative", "absolute", or a number in (0, 1).')
   }
 
+  t_ref <- tls_summary_reference(t_ref, fit)
+  tls_validate_summary_by(by, fit, meta, object)
   est <- fit$estimates
   by_names <- by %||% meta$moderators %||% "group"
   source_data <- if (inherits(object, "freq_tls")) object$data else NULL
@@ -119,11 +123,14 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   }
   ct_rows <- est[grepl("^CTmax(:|$)", est$parameter), , drop = FALSE]
   z_rows  <- est[grepl("^z(:|$)",   est$parameter), , drop = FALSE]
-  grouped <- any(grepl(":", ct_rows$parameter))
+  design <- fit$tmb_inputs$data
+  cells <- NULL
+  grouped <- !tls_is_constant_design(design$X_CT) ||
+    !tls_is_constant_design(design$X_logz)
   if (grouped) {
     X_CT <- fit$tmb_inputs$data$X_CT
     X_logz <- fit$tmb_inputs$data$X_logz
-    matching_cells <- tls_is_onehot(X_CT) && tls_is_onehot(X_logz) &&
+    matching_cells <- tls_shared_midpoint_predictors(fit$fixed_terms) && tls_is_onehot(X_CT) && tls_is_onehot(X_logz) &&
       identical(colnames(X_CT), colnames(X_logz)) &&
       identical(unname(X_CT), unname(X_logz)) && all(colSums(abs(X_CT)) > 0)
     label_map <- if (matching_cells) {
@@ -136,6 +143,14 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
         length(fit$group_levels) == ncol(X_CT)) {
       label_map <- data.frame(.cell = colnames(X_CT), stringsAsFactors = FALSE)
       label_map[[by_names]] <- as.character(fit$group_levels)
+    }
+    if (is.null(label_map) && !matching_cells) {
+      cells <- tls_observed_cell_design(fit, source_data, by)
+      if (!is.null(cells)) {
+        by_names <- cells$by
+        label_map <- cells$labels
+        label_map$.cell <- as.character(seq_len(nrow(label_map)))
+      }
     }
     if (is.null(label_map)) {
       cli::cli_abort(c(
@@ -212,9 +227,19 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
   if (!nrow(R))
     cli::cli_abort("No bootstrap refits converged; increase {.arg nboot} or inspect the fitted model.")
 
-  # Grouped iff coefficients are level-tagged ("CTmax:lvl"); an ungrouped fit's
-  # single "all"/intercept level is not surfaced as a group column.
-  z_d <- z_s <- c_d <- c_s <- t_d <- t_s <- vector("list", nrow(ct_rows))
+  n_cells <- if (is.null(cells)) nrow(ct_rows) else nrow(cells$labels)
+  z_d <- z_s <- c_d <- c_s <- t_d <- t_s <- vector("list", n_cells)
+  if (!is.null(cells)) {
+    paired <- if (tls_shared_midpoint_design(design$X_CT, design$X_logz)) fit$group_levels
+    ct_spec <- tls_midpoint_coordinates("CTmax", design$X_CT, paired)
+    z_spec <- tls_midpoint_coordinates("z", design$X_logz, paired)
+    z_draws <- R[, z_spec$parameter, drop = FALSE]
+    if (z_spec$transformed_z) z_draws <- log(z_draws)
+    ct_cell_draws <- R[, ct_spec$parameter, drop = FALSE] %*% t(cells$CTmax)
+    z_cell_draws <- exp(z_draws %*% t(cells$log_z))
+    ct_point <- drop(cells$CTmax %*% fit$par[names(fit$par) == "beta_CT"])
+    z_point <- exp(drop(cells$log_z %*% fit$par[names(fit$par) == "beta_logz"]))
+  }
   inversion_counts <- list()
   interval_counts <- list()
   bootstrap_interval <- function(quantity, gl, values) {
@@ -241,29 +266,38 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     }
     stats::quantile(values[valid], qs, names = FALSE)
   }
-  for (i in seq_len(nrow(ct_rows))) {
-    g  <- ct_rows$group[i]; gl <- label_for(g)
-    zi <- if (is.na(g)) 1L else match(g, z_rows$group)
-    z_v <- R[, z_rows$parameter[zi]]; z_mle <- z_rows$estimate[zi]
-    ctr_v <- R[, ct_rows$parameter[i]]; ctr_mle <- ct_rows$estimate[i]
-
-    z_d[[i]] <- mk_draws(gl, z_v, "z")
-    z_q <- bootstrap_interval("z", gl, z_v)
-    z_s[[i]] <- mk_summ(gl, z_mle, z_q,
-                        c("z_median", "z_lower", "z_upper"))
+  for (i in seq_len(n_cells)) {
+    if (is.null(cells)) {
+      g <- ct_rows$group[i]
+      zi <- if (is.na(g)) 1L else match(g, z_rows$group)
+      z_v <- R[, z_rows$parameter[zi]]; z_mle <- z_rows$estimate[zi]
+      ctr_v <- R[, ct_rows$parameter[i]]; ctr_mle <- ct_rows$estimate[i]
+    } else {
+      g <- label_map$.cell[i]
+      z_v <- z_cell_draws[, i]; z_mle <- z_point[i]
+      ctr_v <- ct_cell_draws[, i]; ctr_mle <- ct_point[i]
+    }
+    gl <- label_for(g)
+    prediction_group <- if (is.null(cells)) g else NULL
 
     if (identical(mode, "absolute")) {
       if (length(temperature_shapes)) {
         cell <- gl %||% list()
+        z_absolute <- vapply(seq_len(nrow(R)), function(j) {
+          draw_fit <- tls_fit_with_boot_draw(fit, R[j, ])
+          if (is.null(draw_fit)) return(NA_real_)
+          tls_absolute_local_z(draw_fit, p, group = prediction_group, cell = cell)
+        }, numeric(1))
+        z_absolute_mle <- tls_absolute_local_z(fit, p, group = prediction_group, cell = cell)
         ct_v <- vapply(seq_len(nrow(R)), function(j) {
           draw_fit <- tls_fit_with_boot_draw(fit, R[j, ])
           if (is.null(draw_fit)) return(NA_real_)
-          tls_absolute_threshold_root(draw_fit, p, duration = fit$tref,
-                                      group = g, bounds = tls_observed_temp_bounds(fit),
+          tls_absolute_threshold_root(draw_fit, p, duration = t_ref,
+                                      group = prediction_group, bounds = tls_observed_temp_bounds(fit),
                                       cell = cell)
         }, numeric(1))
         ct_mle <- tls_absolute_threshold_root(
-          fit, p, duration = fit$tref, group = g,
+          fit, p, duration = t_ref, group = prediction_group,
           bounds = tls_observed_temp_bounds(fit), cell = cell
         )
         if (!is.finite(ct_mle)) {
@@ -338,14 +372,6 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     } else {
       ct_v <- ctr_v; ct_mle <- ctr_mle
     }
-    ct_valid <- is.finite(ct_v)
-    c_d[[i]] <- mk_draws(gl, ct_v, "temp",
-                         extra = if (identical(mode, "absolute"))
-                           list(.valid = ct_valid) else NULL)
-    ct_q <- bootstrap_interval("CTmax", gl, ct_v)
-    c_s[[i]] <- mk_summ(gl, ct_mle, ct_q,
-                        c("temp_median", "temp_lower", "temp_upper"))
-
     if (isTRUE(lethal)) {
       draw_rate <- function() exp(stats::runif(length(z_v), log(TC_rate_range[1L]),
                                                 log(TC_rate_range[2L])))
@@ -368,17 +394,16 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
         tc_v <- vapply(seq_len(nrow(R)), function(j) {
           draw_fit <- tls_fit_with_boot_draw(fit, R[j, ])
           if (is.null(draw_fit)) return(NA_real_)
-          tls_absolute_threshold_root(draw_fit, p,
-            duration = 60 * 100 / rate[j], group = g,
-            bounds = tls_observed_temp_bounds(fit), cell = cell)
+          one_hour <- tls_absolute_threshold_root(draw_fit, p,
+            duration = 60, group = prediction_group, cell = cell)
+          one_hour + z_absolute[j] * log10(rate[j] / 100)
         }, numeric(1))
-        tc_mle <- tls_absolute_threshold_root(
-          fit, p, duration = 60 * 100 / rate_mid, group = g,
-          bounds = tls_observed_temp_bounds(fit), cell = cell
-        )
+        one_hour <- tls_absolute_threshold_root(fit, p, duration = 60,
+                                                group = prediction_group, cell = cell)
+        tc_mle <- one_hour + z_absolute_mle * log10(rate_mid / 100)
         if (!is.finite(tc_mle)) {
           cli::cli_abort(c(
-            "The bounded scan did not find one fitted absolute T_crit crossing for group {.val {g}} inside the observed temperature range.",
+            "The bounded scan did not find one fitted absolute one-hour crossing with an estimable local slope for group {.val {g}}.",
             i = "Check the target, rate range, and temperature-varying shape fit."
           ))
         }
@@ -433,6 +458,26 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
       t_s[[i]] <- mk_summ(gl, tc_mle, tc_q,
                           c("temp_median", "temp_lower", "temp_upper"))
     }
+    if (!identical(mode, "absolute") || !length(temperature_shapes)) {
+      shift <- log10(t_ref / fit$tref)
+      ct_v <- ct_v - shift * z_v
+      ct_mle <- ct_mle - shift * z_mle
+    }
+    ct_valid <- is.finite(ct_v)
+    c_d[[i]] <- mk_draws(gl, ct_v, "temp",
+                         extra = if (identical(mode, "absolute"))
+                           list(.valid = ct_valid) else NULL)
+    ct_q <- bootstrap_interval("CTmax", gl, ct_v)
+    c_s[[i]] <- mk_summ(gl, ct_mle, ct_q,
+                        c("temp_median", "temp_lower", "temp_upper"))
+    if (identical(mode, "absolute") && length(temperature_shapes)) {
+      z_v <- z_absolute
+      z_mle <- z_absolute_mle
+    }
+    z_d[[i]] <- mk_draws(gl, z_v, "z")
+    z_q <- bootstrap_interval("z", gl, z_v)
+    z_s[[i]] <- mk_summ(gl, z_mle, z_q,
+                        c("z_median", "z_lower", "z_upper"))
   }
 
   bind <- function(l) tibble::as_tibble(do.call(rbind, l))
@@ -442,14 +487,16 @@ extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
     T_crit = if (isTRUE(lethal)) list(draws = bind(t_d), summary = bind(t_s)) else NULL,
     meta = list(
       target_surv = if (identical(mode, "relative")) "relative" else sprintf("p=%.3f", p),
-      z_definition = "relative-midpoint thermal sensitivity",
+      z_definition = if (identical(mode, "absolute") && length(temperature_shapes))
+        "mean local thermal sensitivity of the absolute lethal-time curve"
+      else "relative-midpoint thermal sensitivity",
       mode = mode, p = p, lethal = lethal, TC_rate_range = TC_rate_range,
       by = if (grouped) by_names else NULL,
       nboot = nrow(R), nboot_requested = boot$nboot,
       n_converged = nrow(R), n_failed = boot$nboot - nrow(R),
       min_usable_bootstrap = min_usable_bootstrap,
       interval_counts = do.call(rbind, interval_counts),
-      level = level, tref = fit$tref,
+      level = level, tref = t_ref,
       duration_unit = meta$duration_unit %||% NULL,
       input_duration_unit = meta$input_duration_unit %||% NULL,
       inversion_counts = if (length(inversion_counts))

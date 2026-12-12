@@ -8,7 +8,8 @@ re_formula <- function() {
 
 test_that("a random intercept on CTmax fits, converges, and recovers fixed effects", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.5, n_re_groups = 30, seed = 101)
+                    re_sd = 1.5, n_re_groups = 30, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 101)
   fit <- suppressWarnings(fit_tls(re_formula(), data = d, family = "binomial",
                                   tref = 1))
   expect_identical(fit$convergence$code, 0L)
@@ -37,7 +38,8 @@ test_that("sigma_CTmax recovers the random-intercept SD on average (ML, mildly l
   sigs <- ct <- z <- numeric(0)
   for (s in 201:205) {
     d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                      re_sd = 1.5, n_re_groups = 30, seed = s)
+                      re_sd = 1.5, n_re_groups = 30, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                      seed = s)
     fit <- tryCatch(
       suppressWarnings(fit_tls(re_formula(), data = d, family = "binomial", tref = 1)),
       error = function(e) NULL
@@ -60,7 +62,8 @@ test_that("sigma_CTmax recovers the random-intercept SD on average (ML, mildly l
 
 test_that("the no-RE formula fit is unchanged by the RE machinery", {
   # A formula fit with no random bar must equal the column-interface fit.
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 7)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, tref = 1, times = c(0.5, 1, 2, 4, 8),
+                    seed = 7)
   f_col <- suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
                                     temp = temp, family = "binomial", tref = 1))
   f_form <- suppressWarnings(fit_tls(
@@ -74,7 +77,8 @@ test_that("the no-RE formula fit is unchanged by the RE machinery", {
 
 test_that("RE scope is enforced (no up RE, intercept only, single grouping)", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1, n_re_groups = 6, seed = 3)
+                    re_sd = 1, n_re_groups = 6, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 3)
   d$other <- rep(letters[1:3], length.out = nrow(d))
 
   # RE on the upper-asymptote gap (up) is not allowed (no single coordinate);
@@ -114,7 +118,8 @@ test_that("simulate_tls re_sd mode validates its arguments", {
     simulate_tls(family = "binomial", re_sd = 1),  # missing n_re_groups
     "n_re_groups"
   )
-  d <- simulate_tls(family = "binomial", re_sd = 1.2, n_re_groups = 8, seed = 1)
+  d <- simulate_tls(family = "binomial", re_sd = 1.2, n_re_groups = 8, tref = 1, times = c(0.5, 1, 2, 4, 8), z = 3, re_group_name = "colony",
+                    seed = 1)
   expect_true("colony" %in% names(d))
   expect_identical(length(unique(d$colony)), 8L)
   expect_identical(attr(d, "truth")$re_sd, 1.2)
@@ -122,7 +127,8 @@ test_that("simulate_tls re_sd mode validates its arguments", {
 
 test_that("ranef() returns CTmax BLUPs and sigma_CTmax gets a Wald interval", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.5, n_re_groups = 12, seed = 42)
+                    re_sd = 1.5, n_re_groups = 12, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 42)
   fit <- suppressWarnings(fit_tls(re_formula(), data = d, family = "binomial",
                                   tref = 1))
   re <- ranef(fit)
@@ -141,7 +147,8 @@ test_that("ranef() returns CTmax BLUPs and sigma_CTmax gets a Wald interval", {
   expect_lt(ci$conf.low, ci$conf.high)
 
   # ranef() errors on a fixed-effects-only fit.
-  d0 <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d0 <- simulate_tls(family = "binomial", CTmax = 36, z = 4, tref = 1, times = c(0.5, 1, 2, 4, 8),
+                     seed = 1)
   f0 <- suppressWarnings(fit_tls(d0, y = survived, n = total, time = duration,
                                  temp = temp, family = "binomial", tref = 1))
   expect_error(ranef(f0), "no random effects")
@@ -151,7 +158,7 @@ test_that("RE fits profile fixed effects under the Laplace (slow; skipped on CRA
   skip_on_cran()
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                     temps = seq(32, 40, by = 2), times = c(1, 2, 4, 8), reps = 2,
-                    re_sd = 1, n_re_groups = 6, seed = 5)
+                    re_sd = 1, n_re_groups = 6, tref = 1, re_group_name = "colony", seed = 5)
   fit <- suppressWarnings(fit_tls(re_formula(), data = d, family = "binomial",
                                   tref = 1))
   # confint(method = "profile") now profiles the fixed effect under the RE by
@@ -172,7 +179,8 @@ test_that("RE fits profile fixed effects under the Laplace (slow; skipped on CRA
 
 test_that("sigma_CTmax stays on Wald under method = profile (no profile coordinate)", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1, n_re_groups = 8, seed = 5)
+                    re_sd = 1, n_re_groups = 8, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 5)
   fit <- suppressWarnings(fit_tls(re_formula(), data = d, family = "binomial",
                                   tref = 1))
   # log_sd_CT has no profile target, so sigma_CTmax stays Wald under "profile".
@@ -185,7 +193,8 @@ test_that("the RE-aware bootstrap gives a prior-free sigma_CTmax interval (slow;
   skip_on_cran()
   d <- simulate_tls(family = "binomial",
                     temps = c(34, 36, 38), times = c(1, 4), reps = 2, n = 12,
-                    CTmax = 36, z = 4, re_sd = 1.2, n_re_groups = 8, seed = 5)
+                    CTmax = 36, z = 4, re_sd = 1.2, n_re_groups = 8, tref = 1, re_group_name = "colony",
+                    seed = 5)
   fit <- suppressWarnings(fit_tls(re_formula(), data = d, family = "binomial",
                                   tref = 1))
   # The parametric bootstrap redraws b_g ~ N(0, sigma_hat) and refits with the
@@ -209,7 +218,8 @@ test_that("a fixed group and a random intercept on CTmax coexist", {
   # CTmax ~ <fixed factor> + (1 | re_group): per-stage fixed CTmax plus a colony
   # random intercept (colonies nested in stage here).
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.2, n_re_groups = 12, seed = 3)
+                    re_sd = 1.2, n_re_groups = 12, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 3)
   d$life_stage <- ifelse(as.integer(factor(d$colony)) <= 6L, "A", "B")
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),

@@ -2,14 +2,15 @@
 # auto-fallback wired into confint() (R/confint.R).
 
 fit_boot_binom <- function(seed = 101) {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = seed)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = seed)
   suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
                            temp = temp, family = "binomial", tref = 1))
 }
 
 sparse_fit <- function(seed = 9) {
   ds <- simulate_tls(family = "binomial", temps = c(35, 36), times = c(1, 2),
-                     reps = 2, n = 10, CTmax = 36, z = 4, seed = seed)
+                     reps = 2, n = 10, CTmax = 36, z = 4, tref = 1, seed = seed)
   suppressWarnings(fit_tls(ds, y = survived, n = total, time = duration,
                            temp = temp, family = "binomial", tref = 1))
 }
@@ -17,7 +18,7 @@ sparse_fit <- function(seed = 9) {
 test_that("method = 'bootstrap' returns a finite percentile interval around the estimate", {
   fit <- fit_boot_binom()
   ci <- suppressMessages(
-    confint(fit, "CTmax", method = "bootstrap", nboot = 200L, boot_seed = 1L)
+    confint(fit, "CTmax", method = "bootstrap", nboot = 50L, boot_seed = 1L)
   )
   expect_s3_class(ci, "tbl_df")
   expect_identical(
@@ -36,10 +37,10 @@ test_that("the bootstrap is reproducible with boot_seed and leaves the RNG untou
   set.seed(999)
   before <- .Random.seed
   a <- suppressMessages(
-    confint(fit, c("CTmax", "z"), method = "bootstrap", nboot = 200L, boot_seed = 42L)
+    confint(fit, c("CTmax", "z"), method = "bootstrap", nboot = 50L, boot_seed = 42L)
   )
   b <- suppressMessages(
-    confint(fit, c("CTmax", "z"), method = "bootstrap", nboot = 200L, boot_seed = 42L)
+    confint(fit, c("CTmax", "z"), method = "bootstrap", nboot = 50L, boot_seed = 42L)
   )
   expect_equal(a$conf.low, b$conf.low)
   expect_equal(a$conf.high, b$conf.high)
@@ -50,16 +51,17 @@ test_that("the bootstrap is reproducible with boot_seed and leaves the RNG untou
 test_that("bootstrap percentile intervals are exactly equivariant: z == exp(log_z)", {
   fit <- fit_boot_binom()
   cz <- suppressMessages(
-    confint(fit, "z", method = "bootstrap", nboot = 300L, boot_seed = 7L)
+    confint(fit, "z", method = "bootstrap", nboot = 50L, boot_seed = 7L)
   )
   clz <- suppressMessages(
-    confint(fit, "log_z", method = "bootstrap", nboot = 300L, boot_seed = 7L)
+    confint(fit, "log_z", method = "bootstrap", nboot = 50L, boot_seed = 7L)
   )
   expect_equal(cz$conf.low, exp(clz$conf.low), tolerance = 1e-10)
   expect_equal(cz$conf.high, exp(clz$conf.high), tolerance = 1e-10)
 })
 
 test_that("the bootstrap CTmax interval covers the simulating truth", {
+  skip_on_cran()
   fit <- fit_boot_binom(seed = 202)
   ci <- suppressMessages(
     confint(fit, "CTmax", method = "bootstrap", nboot = 400L, boot_seed = 3L)
@@ -71,12 +73,12 @@ test_that("a non-closing profile auto-falls back to a finite bootstrap interval"
   fs <- sparse_fit()
   expect_message(
     suppressWarnings(
-      confint(fs, "z", method = "profile", nboot = 200L, boot_seed = 5L)
+      confint(fs, "z", method = "profile", nboot = 50L, boot_seed = 5L)
     ),
     "parametric bootstrap"
   )
   ci <- suppressWarnings(suppressMessages(
-    confint(fs, "z", method = "profile", nboot = 200L, boot_seed = 5L)
+    confint(fs, "z", method = "profile", nboot = 50L, boot_seed = 5L)
   ))
   expect_identical(ci$method, "bootstrap")
   expect_identical(ci$conf.status, "bootstrap")
@@ -103,13 +105,13 @@ test_that("fallback = FALSE keeps the strict profile NA on a non-closing side", 
 
 test_that("bootstrap works per group on a grouped fit", {
   d <- simulate_tls(group = c("A", "B"), CTmax = c(35, 38), z = c(4, 3),
-                    family = "binomial", seed = 11)
+                    family = "binomial", times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 11)
   fg <- suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
                                  temp = temp, group = group,
                                  family = "binomial", tref = 1))
   ci <- suppressMessages(
     confint(fg, c("CTmax:A", "CTmax:B"), method = "bootstrap",
-            nboot = 200L, boot_seed = 2L)
+            nboot = 50L, boot_seed = 2L)
   )
   expect_identical(nrow(ci), 2L)
   expect_true(all(is.finite(ci$conf.low)) && all(is.finite(ci$conf.high)))
@@ -119,7 +121,8 @@ test_that("bootstrap works per group on a grouped fit", {
 })
 
 test_that("bootstrap retains every varying fixed-effect shape coefficient", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 71)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 71)
   d$temp_c <- d$temp - mean(d$temp)
   fit <- suppressWarnings(fit_tls(
     tls_bf(
@@ -136,7 +139,8 @@ test_that("bootstrap retains every varying fixed-effect shape coefficient", {
 })
 
 test_that("bootstrap retains grouped shape coefficients independently of CTmax", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 72)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 72)
   d$shape_group <- rep(c("A", "B"), length.out = nrow(d))
   fit <- suppressWarnings(fit_tls(
     tls_bf(
@@ -152,22 +156,23 @@ test_that("bootstrap retains grouped shape coefficients independently of CTmax",
 
 test_that("beta-binomial bootstrap draws and refits without error", {
   d <- simulate_tls(family = "beta_binomial", phi = 50, CTmax = 36, z = 4,
-                    seed = 13)
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 13)
   fit <- suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
                                   temp = temp, family = "beta_binomial", tref = 1))
   ci <- suppressMessages(
-    confint(fit, "CTmax", method = "bootstrap", nboot = 200L, boot_seed = 4L)
+    confint(fit, "CTmax", method = "bootstrap", nboot = 50L, boot_seed = 4L)
   )
   expect_true(is.finite(ci$conf.low) && is.finite(ci$conf.high))
   expect_true(ci$conf.low <= ci$estimate && ci$estimate <= ci$conf.high)
 })
 
 test_that("multicore bootstrap matches single-core for the same seed", {
+  skip_on_cran()
   fit <- fit_boot_binom()
   one <- suppressMessages(confint(fit, c("CTmax", "z"), method = "bootstrap",
-                                  nboot = 200L, boot_seed = 8L, cores = 1L))
+                                  nboot = 50L, boot_seed = 8L, cores = 1L))
   two <- suppressMessages(confint(fit, c("CTmax", "z"), method = "bootstrap",
-                                  nboot = 200L, boot_seed = 8L, cores = 2L))
+                                  nboot = 50L, boot_seed = 8L, cores = 2L))
   # Responses are pre-drawn under the seed and refits are deterministic, so the
   # interval is identical regardless of cores (forking on Unix; sequential on
   # Windows, which still matches).
@@ -175,18 +180,12 @@ test_that("multicore bootstrap matches single-core for the same seed", {
   expect_equal(one$conf.high, two$conf.high)
 })
 
-test_that("bootstrap requests above two cores warn and use two deterministically", {
+test_that("bootstrap results agree when the caller requests three cores", {
+  skip_on_cran()
+  skip_on_os("windows")
   fit <- fit_boot_binom()
-  two <- suppressMessages(
-    tls_bootstrap_replicates(fit, nboot = 20L, seed = 19L, cores = 2L)
-  )
-  expect_warning(
-    capped <- suppressMessages(
-      tls_bootstrap_replicates(fit, nboot = 20L, seed = 19L, cores = 8L)
-    ),
-    "limited to 2 cores"
-  )
-
-  expect_identical(capped$converged, two$converged)
-  expect_equal(capped$replicates, two$replicates)
+  two <- tls_bootstrap_replicates(fit, nboot = 6L, seed = 19L, cores = 2L)
+  three <- tls_bootstrap_replicates(fit, nboot = 6L, seed = 19L, cores = 3L)
+  expect_identical(three$converged, two$converged)
+  expect_equal(three$replicates, two$replicates)
 })

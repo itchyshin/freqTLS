@@ -54,11 +54,11 @@ test_that("tls keeps each group interval and status when one profile bootstraps"
   )
 
   out <- tls(fit, nboot = 31, seed = 12)
-  expect_identical(out$summary$group, c("A", "B", "A", "B"))
-  expect_identical(out$summary$quantity, c("CTmax", "CTmax", "z", "z"))
-  expect_identical(out$summary$median, c(36, 38, 4, 5))
-  expect_identical(out$summary$lower, c(NA_real_, 37, 3, 4.2))
-  expect_identical(out$summary$upper, c(NA_real_, 39, 6, 6.3))
+  expect_identical(out$summary$group, c("A", "A", "B", "B"))
+  expect_identical(out$summary$quantity, c("z", "CTmax", "z", "CTmax"))
+  expect_identical(out$summary$median, c(4, 36, 5, 38))
+  expect_identical(out$summary$lower, c(3, NA_real_, 4.2, 37))
+  expect_identical(out$summary$upper, c(6, NA_real_, 6.3, 39))
   expect_identical(out$meta$method, "mixed")
   expect_identical(out$meta$methods[["CTmax:groupB"]], "bootstrap")
   expect_identical(out$meta$conf.status[["CTmax:groupA"]], "invalid_center")
@@ -161,12 +161,12 @@ test_that("tls bootstrap metadata lists only requested quantities", {
                     lethal = TRUE, nboot = 30)
   expect_setequal(all_lethal$summary$quantity, c("z", "CTmax", "Tcrit"))
   expect_setequal(all_lethal$meta$interval_counts$quantity,
-                  c("z", "CTmax", "T_crit"))
+                  c("z", "CTmax", "Tcrit"))
   expect_setequal(all_lethal$meta$inversion_counts$quantity,
-                  c("CTmax", "T_crit"))
+                  c("CTmax", "Tcrit"))
 
   only_tcrit <- tls_tcrit(fit, target_surv = "absolute", nboot = 30)
   expect_identical(only_tcrit$summary$quantity, "Tcrit")
-  expect_identical(only_tcrit$meta$interval_counts$quantity, "T_crit")
-  expect_identical(only_tcrit$meta$inversion_counts$quantity, "T_crit")
+  expect_identical(only_tcrit$meta$interval_counts$quantity, "Tcrit")
+  expect_identical(only_tcrit$meta$inversion_counts$quantity, "Tcrit")
 })

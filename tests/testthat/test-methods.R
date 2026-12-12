@@ -11,9 +11,7 @@ fit_one <- function(family = "binomial", phi = NULL) {
 
 test_that("print and summary run and return invisibly / a summary object", {
   fit <- fit_one()
-  # The header is written via cli (message stream); the estimates table is on
-  # stdout.
-  expect_message(print(fit), "freqTLS")
+  expect_output(print(fit), "freqTLS")
   expect_output(suppressMessages(print(fit)), "CTmax")
   expect_invisible(suppressMessages(print(fit)))
 

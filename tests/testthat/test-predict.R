@@ -119,7 +119,7 @@ test_that("derive_lt aborts when the target is outside the asymptotes", {
 
 test_that("derive_lt and plot_tdt_curve use the shape at each temperature", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    low = 0.02, up = 0.98, seed = 61)
+                    low = 0.02, up = 0.98, times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 61)
   d$temp_c <- d$temp - mean(d$temp)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -260,7 +260,8 @@ test_that("predict rebuilds a matching continuous CTmax/log_z fixed design", {
 
 test_that("random-effect prediction distinguishes population and conditional values", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd = 1.5, n_re_groups = 10, seed = 42)
+                    re_sd = 1.5, n_re_groups = 10, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 42)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ 1 + (1 | colony)),

@@ -9,11 +9,11 @@ phase status is on the dashboard (`docs/dev-log/dashboard/status.json`).
 > **Experimental teaching contract.** Active empirical cases mirror
 > the pinned bayesTLS supplement: `zebrafish_o2`, `aphid_tdt`, `snowgum_psii`,
 > and the mortality and awake/coma endpoints from `dsuzukii`. Brown shrimp and
-> life-stage zebrafish remain benchmark-only legacy fixtures, not active
-> examples. Censored-time, hurdle-productivity, and fitted repair dynamics are
-> unsupported/bayesTLS-only. Every implemented cell below remains experimental.
+> life-stage zebrafish are excluded from the package and examples. The
+> supplement's censored-time and hurdle models use brms directly; both
+> packages require user-supplied repair parameters. Every implemented cell below remains experimental.
 
-> **1.3.0 source surface.** This describes the private freqTLS review candidate.
+> **1.4.0 source surface.** This describes the freqTLS review candidate.
 > The user-facing API is
 > `standardize_data()` -> `fit_4pl()` -> `tls()` / `extract_tdt()` /
 > `predict_survival_curves()` / `diagnose_tdt_fit()`, with `two_stage` as the
@@ -61,9 +61,9 @@ documentation in the package source.
 | beta | grouped | yes | yes | yes | yes |
 
 Grouped means per-group `CTmax` and `log_z` through the column interface or
-formula designs, with shared shapes by default. `CTmax` and `log_z` must produce
-the same fixed-effect design columns, although their random-intercept groupings
-may differ. The formula interface also allows independent fixed designs on
+formula designs. The explicit formula interface supports independent fixed
+designs on `CTmax` and `log_z`. Raw-data fits without `by` or a compatibility
+preset use shared shapes by default. The formula interface also allows independent fixed designs on
 `low`, `up`, and `log_k`, including
 continuous covariates, subject to the target-specific routing below.
 
@@ -108,7 +108,7 @@ estimand. Bare formula/column data must already use minutes.
 | Interface | Status | Notes |
 | --- | --- | --- |
 | column (tidy-eval `y`/`n`/`time`/`temp`/`group`) | fitted (P1-P2) | the original interface; unchanged |
-| formula (`tls_bf()` -> `fit_tls()`) | fitted | brms/drmTMB-style grammar; `CTmax` and `log_z` share fixed design columns, while `low`, `up`, and `log_k` have independent fixed designs; multiple additive independent intercepts on `CTmax`, one on each of `log_z`, `low`, or `log_k` |
+| formula (`tls_bf()` -> `fit_tls()`) | fitted | brms/drmTMB-style grammar; independent fixed designs for `CTmax` and `log_z`; `low`, `up`, and `log_k` have independent fixed designs; multiple additive independent intercepts on `CTmax`, one on each of `log_z`, `low`, or `log_k` |
 
 ## Implementation status across 0.1.0 and the 0.2.0 candidate
 
@@ -136,13 +136,13 @@ estimand. Bare formula/column data must already use minutes.
   `irreversible_mortality`; Bayesian repair rates are converted from per hour to
   per minute. Fits use minutes; the default expects minute-valued traces and an
   explicit `trace_unit` converts to minutes. This *predicts* injury from the fitted curve;
-  point prediction evaluates `low`, `up`, and `k` at each trace temperature.
-  *fitting* injury/repair models stays a `bayesTLS` concern (see non-goals).
+  shapes are held at the centering temperature by default. Both packages use
+  user-supplied repair parameters.
   Uncertainty: `heat_injury_envelope()` adds a prior-free parametric-bootstrap
   confidence band around the trajectory (the likelihood-path analogue of the
   `bayesTLS` posterior band), and `plot_heat_injury()` draws it; both reuse the
   same dose-accumulation integrator as `predict_heat_injury()` (v0.3). The
-  bootstrap envelope currently requires constant or cell-mean shape designs.
+  bootstrap envelope evaluates each usable refit's shape formulas.
   `plot_tdt_curve()` accepts relative/absolute target labels and supports linear,
   log, or paired panels. Its log default preserves freqTLS behavior; bayesTLS
   defaults to paired panels.
@@ -180,9 +180,9 @@ estimand. Bare formula/column data must already use minutes.
   reproduces `CTmax`.
 - `derive_tcrit()`: the rate-multiplier critical temperature
   anchored at one hour and the selected survival target, then shifted by
-  `z * log10(rate / 100)` for constant shapes, or a bounded inverse at the
-  equivalent duration for temperature-varying shapes (the `bayesTLS`
-  `extract_tdt()` rate-floor analogue). Lethal-endpoint only; `rate` is a fixed
+  `z * log10(rate / 100)` for constant shapes. For temperature-varying shapes
+  and an absolute target, use the one-hour crossing and mean local thermal
+  sensitivity of the absolute lethal-time curve. Lethal-endpoint only; `rate` is a fixed
   input (freqTLS does not sample it).
   Relative targets remain supported with temperature-varying shapes because the
   midpoint correction is zero. `extract_tdt()` reports unusable absolute

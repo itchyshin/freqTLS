@@ -11,22 +11,34 @@ make_4pl_formula(
   low = NULL,
   k = NULL,
   by = NULL,
-  family = "beta_binomial"
+  family = "beta_binomial",
+  temp_effects = NULL,
+  random_effects = NULL
 )
 }
 \arguments{
 \item{ctmax, z, up, low, k}{One-sided formulas (or \code{NULL}). \code{ctmax}/\code{z} set the
-CTmax / thermal-sensitivity structure and must have the same fixed-effect
-model-matrix columns; \code{up}/\code{low}/\code{k} set the 4PL shape. Random intercepts
+CTmax and thermal-sensitivity structures. The formulas can have different
+fixed predictors. The \code{up}, \code{low}, and \code{k} formulas set the 4PL shape. Random intercepts
 are supported on \code{ctmax}, \code{z}, \code{low}, and \code{k}, but not \code{up}.}
 
-\item{by}{Optional single, non-missing moderator column name. It is shorthand
-for \code{ctmax = z = ~ 0 + by} when those are not given explicitly; it does not
-add random effects or modify \code{low}, \code{up}, or \code{k}.}
+\item{by}{Optional character vector of moderator column names. Use it in
+place of \code{ctmax} and \code{z} formulas. Explicit shape formulas still take precedence.}
 
 \item{family}{\code{"beta_binomial"}, \code{"binomial"}, or \code{"beta"} (selects the
 response idiom: \code{n_surv | trials(n_total)} for counts, bare \code{survival} for
 the continuous-proportion beta family).}
+
+\item{temp_effects}{For the midpoint shorthand, names of coordinates that
+vary with temperature. Include \code{"mid"} to estimate thermal sensitivity.
+For example, \code{"mid"} shares all three shapes across temperature. Omitted
+shapes named in the vector gain a \code{temp_c} slope. Explicit shape formulas
+and the \code{by} shorthand take precedence. Direct mode uses its formulas.}
+
+\item{random_effects}{Optional character vector of midpoint random-intercept
+grouping columns or terms such as \code{"(1 | batch)"}. With shared z, these
+are expressed as CTmax random intercepts. In direct mode or with \code{by}, use
+an explicit \code{ctmax} formula to specify the desired variance structure.}
 }
 \value{
 A \code{tls_formula} object (as built by \code{\link[=tls_bf]{tls_bf()}}).
@@ -34,15 +46,16 @@ A \code{tls_formula} object (as built by \code{\link[=tls_bf]{tls_bf()}}).
 \description{
 Translates the bayesTLS-style direct-mode arguments (\code{ctmax}, \code{z}, \code{up},
 \code{low}, \code{k}, \code{by}) into the engine's \code{\link[=tls_bf]{tls_bf()}} \code{tls_formula} object. Supplying
-a \code{ctmax} and/or \code{z} formula is the direct parameterisation; \code{by} is shorthand
-for fixed cell means of CTmax and z by one moderator (\code{~ 0 + by}); it does
-not add random effects or modify the shape formulas.
+a \code{ctmax} and/or \code{z} formula is the direct parameterisation. Alternatively,
+use \code{by} for a separate CTmax and z at each observed combination of
+moderators. Omitted shapes then have their own intercept and temperature
+slope in each observed combination.
 }
 \details{
 Following the freqTLS constant-shape invariant, the asymptotes and steepness
 (\code{up}, \code{low}, \code{k}) default to \strong{shared} (\code{~ 1}) so the temperature effect runs
 through the midpoint (CTmax / z) only; pass an explicit formula to let a shape
-vary. \code{ctmax} and \code{z} must produce the same fixed-effect model-matrix columns.
+vary. \code{ctmax} and \code{z} accept independent fixed-effect designs.
 Supported random intercepts go inside the \code{ctmax}/\code{z}/\code{low}/\code{k} formulas;
 \code{up} random effects are not supported. For example,
 \code{ctmax = ~ 1 + (1 | batch)} keeps the same intercept-only fixed design as the

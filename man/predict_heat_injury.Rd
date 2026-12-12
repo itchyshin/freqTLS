@@ -15,7 +15,9 @@ predict_heat_injury(
   T_c = NULL,
   trace_unit = NULL,
   irreversible_mortality = NULL,
-  repair_pars = NULL
+  repair_pars = NULL,
+  shape = c("constant", "varying"),
+  cell = NULL
 )
 }
 \arguments{
@@ -25,8 +27,8 @@ from \code{\link[=fit_4pl]{fit_4pl()}}.}
 \item{trace}{A data frame with numeric columns \code{time} (strictly increasing,
 at least two rows) and \code{temp} (degrees C).}
 
-\item{group}{Optional single group level (grouped fits only; required when the
-fit is grouped).}
+\item{group}{One observed group level for a single-factor grouped fit. Supply
+the group here or as a predictor value in \code{cell}.}
 
 \item{target_surv}{Optional absolute survival threshold defining one lethal
 dose: a single probability strictly between the fitted lower and upper
@@ -57,9 +59,16 @@ doses per hour to doses per minute.
 \code{target_surv = "relative"} selects the default relative midpoint and
 \code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
 freqTLS parameter names or the uppercase names used by bayesTLS.}
+
+\item{shape}{Evaluate the shape at the fitted centering temperature
+(constant, default) or at each trace temperature (varying).}
+
+\item{cell}{Optional named list or one-row data frame of fitted predictor
+values beyond the trace temperature and group.}
 }
 \value{
-A data frame with columns \code{time}, \code{temp}, \code{dose} (cumulative, as a
+A data frame with columns \code{time_min}, \code{time} (an alias for \code{time_min}),
+\code{temp}, \code{dose} (cumulative, as a
 fraction of the lethal dose), \code{injury} (\code{dose * 100}, percent), and
 \code{survival}.
 }
@@ -69,7 +78,7 @@ analogue of \code{bayesTLS::predict_heat_injury()}: given a fitted thermal-load-
 sensitivity curve and a temperature time-series (a "trace"), it accumulates
 thermal damage as a fraction of the lethal dose and reads survival back off the
 fitted survival curve. It does \strong{not} fit an injury or repair model -- fitting injury /
-repair dynamics remains a \code{bayesTLS} concern (the complementary boundary);
+repair parameters are supplied by the user in both packages;
 \code{predict_heat_injury()} only predicts injury from the already-fitted survival
 curve. For a random-effects fit it uses the population curve and does not add
 a fitted group BLUP (best linear unbiased predictor; see \code{\link[=ranef]{ranef()}}).
@@ -103,9 +112,9 @@ already in minutes. Supply \code{trace_unit} to convert hours, seconds, or days 
 minutes. With \code{irreversible = TRUE} (default)
 survival is monotone non-increasing. A damage cutoff \code{t_c} (for example from
 \code{\link[=derive_tcrit]{derive_tcrit()}}) sets the damage rate to zero at or below \code{t_c}.
-\code{low}, \code{up}, and \code{k} formulas are evaluated at each trace temperature.
-Bootstrap confidence envelopes currently require constant or cell-mean shape
-designs.
+By default, \code{low}, \code{up}, and \code{k} formulas are evaluated at the fitted
+centering temperature. Set \code{shape = "varying"} to evaluate them at each trace
+temperature. \code{\link[=heat_injury_envelope]{heat_injury_envelope()}} applies the same rule to each refit.
 
 This integrator is forward Euler (left-endpoint, per actual step), not the
 single-\code{dt} scheme some implementations use; irregular traces are integrated
@@ -132,7 +141,7 @@ fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 trace <- data.frame(time = seq(0, 2, by = 0.05),
                     temp = 34 + 6 * sin(seq(0, 2, by = 0.05)))
-head(predict_heat_injury(fit, trace))
+head(predict_heat_injury(fit, trace, trace_unit = "hours"))
 }
 \seealso{
 \code{\link[=derive_lt]{derive_lt()}} for the lethal time, \code{\link[=derive_tcrit]{derive_tcrit()}} for a damage

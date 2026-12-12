@@ -11,7 +11,9 @@ predict_survival_curves(
   nboot = 500L,
   level = 0.95,
   seed = NULL,
-  by = NULL
+  by = NULL,
+  cell = NULL,
+  probs = NULL
 )
 }
 \arguments{
@@ -23,21 +25,27 @@ predict_survival_curves(
 log-spaced over the observed range). \code{fit_4pl()} standardizes duration to
 minutes, including data supplied in hours.}
 
-\item{nboot}{Number of bootstrap replicates for the bands (default 500).
-Bootstrap bands currently require shared fixed-effect shape formulas
-(\code{low = up = log_k = ~ 1}). For varying shapes, use \code{\link[=predict]{predict()}} for the
-fitted surface; a design-aware bootstrap surface is not yet available.}
+\item{nboot}{Number of bootstrap refits requested for the bands (default 500).
+Each refit evaluates the same fitted formulas at the prediction grid.}
 
 \item{level}{Confidence level (default 0.95).}
 
 \item{seed}{Optional RNG seed.}
 
 \item{by}{Optional name for the grouping column.}
+
+\item{cell}{Optional named list or one-row data frame of fitted predictor
+values beyond temperature and duration. For a single-factor grouped fit,
+omit the group to predict for every observed level.}
+
+\item{probs}{Optional symmetric quantile probabilities. Supply either
+\code{probs} or \code{level}.}
 }
 \value{
 A \code{freq_surv_curves} object: \verb{$summary} (a tibble of
 \verb{[<group>,] temp, duration, survival_lower, survival_median, survival_upper})
-and \verb{$meta}.
+and \verb{$meta}, which records the requested, converged, failed, and usable
+refit counts and the predictor values supplied in \code{cell}.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::predict_survival_curves()}. Evaluates the

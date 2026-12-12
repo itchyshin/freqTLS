@@ -20,7 +20,8 @@ standardize_data(
   temp_mean = NULL,
   left_censored = NULL,
   censor_limit = NULL,
-  compat = c("freqTLS", "bayesTLS_1.3.0")
+  compat = c("freqTLS", "bayesTLS_1.3.0"),
+  detection_limit = NULL
 )
 }
 \arguments{
@@ -71,13 +72,16 @@ created by standardization.}
 
 \item{duration_unit}{Unit of the input \code{duration} column. A recognised value
 (\code{"seconds"}, \code{"minutes"}, \code{"hours"}, or \code{"days"},
-with common abbreviations) is required. Durations are
-converted to minutes, so \code{tref} / \code{t_ref} is always in
-minutes and the one-hour default is \code{60}. This argument is required.}
+with common abbreviations) is required unless the
+bayesTLS compatibility preset supplies hours. Durations
+are converted to minutes, with a one-hour reference
+duration of \code{60} by default.}
 
 \item{temp_mean}{Value to subtract from \code{temp} to form \code{temp_c}.
 \code{NULL} (default) uses \code{mean(temp)}. Supply a fixed
-value to align multiple datasets to a common centre.}
+value to align multiple datasets to a common centre.
+Rows with zero exposure duration are removed and counted in a message,
+because the likelihood uses log duration.}
 
 \item{left_censored}{Optional column name containing non-missing logical
 indicators for measurements known only to lie below a
@@ -88,11 +92,17 @@ boundary clamping; an exact value equal to its limit
 is allowed.}
 
 \item{censor_limit}{Optional numeric column name with one lower detection
-limit per observation. Values must be finite and
-strictly inside \verb{(0, 1)}.}
+limit per observation. Use finite values strictly
+inside \verb{(0, 1)}, or \code{NA} for rows without a limit.}
 
 \item{compat}{Defaults to \code{"freqTLS"}. The opt-in \code{"bayesTLS_1.3.0"}
 treats an omitted \code{duration_unit} as hours. Explicit units still take precedence.}
+
+\item{detection_limit}{Optional numeric lower detection limit or single
+name of a numeric column of lower limits. For proportion responses,
+readings below this limit are left-censored and recorded at the limit.
+Readings at the limit within floating-point rounding remain exact.
+Use \code{NA} in the limit column for rows without a limit.}
 }
 \value{
 A tibble with the standardised columns plus a \code{"tdt_meta"} attribute

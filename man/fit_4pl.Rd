@@ -29,19 +29,24 @@ fit_4pl(
   lower = NULL,
   upper = NULL,
   data2 = NULL,
-  compat = c("freqTLS", "bayesTLS_1.3.0")
+  compat = c("freqTLS", "bayesTLS_1.3.0"),
+  temp_effects = NULL,
+  random_effects = NULL,
+  curve = "loglogistic"
 )
 }
 \arguments{
 \item{data}{Output of \code{\link[=standardize_data]{standardize_data()}}. The current function records
 input units there; for data created by an older release with a non-minute
 standardized-unit marker, \code{fit_4pl()} converts durations to minutes and
-reports the conversion.}
+reports the conversion. Beta data standardized by bayesTLS 1.3.0 can
+supply the \code{censored} column and lower \code{detection_limit} metadata for the
+same left-censored likelihood.}
 
 \item{ctmax, z, up, low, k, by}{Direct-mode formula interface; see
 \code{\link[=make_4pl_formula]{make_4pl_formula()}}. \code{by} gives fixed cell means for both \code{ctmax} and \code{z}.
 When \code{ctmax} and \code{z} are both supplied, their fixed-effect right-hand sides
-must produce the same model-matrix columns; their optional random-intercept
+may use different fixed predictors. Their optional random-intercept
 terms may differ.}
 
 \item{threshold}{\code{"relative"} (default; CTmax/z at the curve midpoint) or
@@ -110,13 +115,25 @@ aliases cannot be combined with a non-default \code{bounds} value.}
 \code{gr(group, cov = A)} in \code{ctmax} or \code{z}.}
 
 \item{compat}{Defaults to \code{"freqTLS"}. With \code{"bayesTLS_1.3.0"}, omitted
-\code{low}, \code{up}, and \code{k} formulas default to \code{~ temp_c}, except that a fixed
-asymptote remains constant. Explicit formulas take precedence. The default
-reference time remains 60 minutes. In a matched comparison with group or
-moderator effects, specify the shape formulas in both packages.}
+shapes gain a \code{temp_c} slope. They inherit the fixed predictors from
+\code{ctmax}, or from \code{z} when \code{ctmax} is omitted, crossed with \code{temp_c}.
+An explicit formula or fixed asymptote takes precedence.}
+
+\item{temp_effects}{For the midpoint shorthand, names of coordinates that
+vary with temperature. Include \code{"mid"} to estimate thermal sensitivity.
+For example, \code{"mid"} shares all three shapes across temperature. Omitted
+shapes named in the vector gain a \code{temp_c} slope. Explicit shape formulas
+and the \code{by} shorthand take precedence. Direct mode uses its formulas.}
+
+\item{random_effects}{Optional character vector of midpoint random-intercept
+grouping columns or terms such as \code{"(1 | batch)"}. With shared z, these
+are expressed as CTmax random intercepts. In direct mode or with \code{by}, use
+an explicit \code{ctmax} formula to specify the desired variance structure.}
+
+\item{curve}{The mean-curve family, as in \code{\link[=fit_tls]{fit_tls()}}.}
 }
 \value{
-A \code{freq_tls} object: a list with \verb{$fit} (the engine fit), \verb{$data},
+A \code{freq_tls} workflow with \verb{$call}, \verb{$fit} (the engine fit), \verb{$data},
 \verb{$formula}, and \verb{$meta} (threshold, t_ref, bounds, temp_mean, response_type,
 family, grouped, moderators, method).
 }

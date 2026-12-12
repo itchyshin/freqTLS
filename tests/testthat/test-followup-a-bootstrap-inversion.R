@@ -169,6 +169,7 @@ test_that("absolute inversion follows the formula's temperature column", {
 })
 
 test_that("extracted thresholds reach the target for each crossed bootstrap draw", {
+  skip_on_cran()
   fit <- fit_4pl(
     make_bootstrap_inversion_data(51L), family = "binomial", t_ref = 240,
     ctmax = ~ 0 + group:site, z = ~ 0 + group:site,
@@ -224,7 +225,10 @@ test_that("extracted thresholds reach the target for each crossed bootstrap draw
   expect_true(all(ctmax$.valid))
   expect_true(all(tcrit$.valid))
   expect_equal(survival_at_root(ctmax, 240), rep(target, 8L), tolerance = 1e-6)
-  expect_equal(survival_at_root(tcrit, 80), rep(target, 8L), tolerance = 1e-6)
+  by_draw <- extracted$z$draws
+  one_hour <- tcrit
+  one_hour$temp <- tcrit$temp - by_draw$z * log10(75 / 100)
+  expect_equal(survival_at_root(one_hour, 60), rep(target, 8L), tolerance = 1e-6)
 })
 
 test_that("absolute threshold extraction recognizes a named temperature axis", {

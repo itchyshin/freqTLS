@@ -20,33 +20,31 @@ test_that("make_4pl_formula builds the engine tls_formula from direct args", {
   expect_match(deparse1(fb$response), "survival ~")
   # `by` is shorthand for grouping CTmax and z
   fby <- make_4pl_formula(by = "sex", family = "binomial")
-  expect_match(deparse1(fby$sub_formulas$CTmax), "0 \\+ sex")
+  expect_match(deparse1(fby$sub_formulas$CTmax), "tls_by_cells(sex)", fixed = TRUE)
 })
 
-test_that("make_4pl_formula requires one explicit by moderator", {
-  expect_error(
-    make_4pl_formula(by = c("sex", "population")),
-    "one non-missing column name"
-  )
-  expect_error(make_4pl_formula(by = NA_character_), "one non-missing column name")
+test_that("make_4pl_formula requires valid, distinct by moderators", {
+  expect_s3_class(make_4pl_formula(by = c("sex", "population")), "tls_formula")
+  expect_error(make_4pl_formula(by = c("sex", "sex")), "distinct")
+  expect_error(make_4pl_formula(by = NA_character_), "non-missing")
 })
 
 test_that("fit_4pl recovers the simulating truth (ungrouped) and returns freq_tls", {
   s <- std_sim(seed = 1, CTmax = 36, z = 4)
-  f <- fit_4pl(s, t_ref = 1, family = "binomial", quiet = TRUE)
+  f <- fit_4pl(s, t_ref = 60, family = "binomial", quiet = TRUE)
   expect_s3_class(f, "freq_tls")
   printed <- paste(capture.output(print(f)), collapse = " ")
   expect_match(printed, "low ~ 1")
   expect_match(printed, "up ~ 1")
   expect_match(printed, "k ~ 1")
-  expect_named(f, c("fit", "data", "formula", "meta"))
+  expect_named(f, c("call", "fit", "data", "formula", "meta"))
   expect_identical(f$fit$convergence$code, 0L)
   e <- f$fit$estimates
   expect_equal(e$estimate[e$parameter == "CTmax"], 36, tolerance = 0.3)
   expect_equal(e$estimate[e$parameter == "z"], 4, tolerance = 0.4)
   # meta carries the twin contract
   expect_identical(f$meta$threshold, "relative")
-  expect_identical(f$meta$t_ref, 1)
+  expect_identical(f$meta$t_ref, 60)
   expect_equal(f$meta$temp_mean, attr(s, "tdt_meta")$temp_mean)
   expect_false(f$meta$grouped)
 })
@@ -129,9 +127,11 @@ test_that("fit_4pl direct grouping equals the engine column-interface grouped fi
   expect_identical(f_direct$fit$group_levels, f_col$group_levels)
   expect_identical(get_ctmax(f_direct)$parameter, get_ctmax(f_col)$parameter)
   expect_equal(tls(f_direct)$summary, tls(f_col)$summary, tolerance = 1e-5)
-  # by="group" is the shorthand for ~ 0 + group and gives identical labels.
-  f_by <- suppressWarnings(fit_4pl(s, by = "group", t_ref = 1,
-                                   family = "binomial", quiet = TRUE))
+  # With explicit shared shapes, by gives the same fixed group labels.
+  f_by <- suppressWarnings(fit_4pl(
+    s, by = "group", low = ~1, up = ~1, k = ~1, t_ref = 60,
+    family = "binomial", quiet = TRUE
+  ))
   expect_identical(get_ctmax(f_by)$parameter, get_ctmax(f_col)$parameter)
 })
 
@@ -192,7 +192,7 @@ test_that("freq_tls supports the standard S3 generics (delegating to the engine 
 test_that("ranef() works on a freq_tls fit with random effects", {
   d <- simulate_tls(family = "binomial", temps = c(34, 36, 38), times = c(1, 4),
                     reps = 1, n = 8, CTmax = 36, z = 4, re_sd = 1.2,
-                    n_re_groups = 10, seed = 42)
+                    n_re_groups = 10, tref = 1, re_group_name = "colony", seed = 42)
   std <- standardize_data(d, temp = "temp", duration = "duration",
                           n_total = "total", n_surv = "survived", duration_unit = "minutes")
   wf <- suppressWarnings(fit_4pl(std, ctmax = ~ 1 + (1 | colony),

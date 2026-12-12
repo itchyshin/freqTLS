@@ -3,7 +3,8 @@
 # tolerances in SPEC.md S11. Fast: one fit, fixed seed.
 
 test_that("binomial fit recovers the simulating truth and converges", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   truth <- attr(d, "truth")
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "binomial", tref = 1)
@@ -28,7 +29,8 @@ test_that("binomial fit recovers the simulating truth and converges", {
 })
 
 test_that("binomial fit has the expected object contract", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "binomial", tref = 1)
 

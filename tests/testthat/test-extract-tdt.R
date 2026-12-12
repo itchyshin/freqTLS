@@ -46,7 +46,7 @@ test_that("extract_tdt groups and adds T_crit (below CTmax) when lethal", {
   expect_true("T_crit" %in% names(get_tcrit_draws(et))) # temp -> T_crit rename
 })
 
-test_that("extract_tdt rejects contrast-coded interactions as group means", {
+test_that("extract_tdt evaluates observed contrast-coded cells", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"), seed = 72)
   d$site <- factor(rep(c("north", "south"), length.out = nrow(d)))
   std <- standardize_data(d, temp = "temp", duration = "duration",
@@ -56,8 +56,10 @@ test_that("extract_tdt rejects contrast-coded interactions as group means", {
     std, ctmax = ~ group * site, z = ~ group * site,
     family = "binomial", t_ref = 1, quiet = TRUE
   ))
-  expect_error(extract_tdt(fit, nboot = 20, seed = 1),
-               "matching represented cell-mean designs")
+  extracted <- suppressWarnings(extract_tdt(fit, nboot = 20, seed = 1))
+  expect_equal(nrow(extracted$CTmax$summary), 4L)
+  expect_setequal(extracted$CTmax$summary$group, c("A", "B"))
+  expect_setequal(extracted$CTmax$summary$site, c("north", "south"))
 })
 
 test_that("extract_tdt T_crit draws use the one-hour absolute target", {
@@ -117,7 +119,7 @@ test_that("absolute extraction accepts equivalent single-factor cell means", {
                           n_total = "total", n_surv = "survived",
                           duration_unit = "minutes")
   fit <- suppressWarnings(fit_4pl(
-    std, by = "population", ctmax = ~ 0 + population,
+    std, ctmax = ~ 0 + population,
     z = ~ 0 + population, low = ~ population, t_ref = 1,
     family = "binomial", quiet = TRUE
   ))

@@ -19,7 +19,7 @@ test_that("heat_injury_envelope returns a valid band matching the point trajecto
   fit <- hi_fit(); trace <- hi_trace()
   env <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 60, seed = 1))
   expect_s3_class(env, "tbl_df")
-  expect_identical(names(env), c("time", "temp", "survival", "conf.low", "conf.high"))
+  expect_identical(names(env), c("time_min", "time", "temp", "survival", "conf.low", "conf.high"))
   expect_identical(nrow(env), nrow(trace))
 
   # The point survival is exactly predict_heat_injury() (shared integrator).

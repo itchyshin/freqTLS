@@ -29,7 +29,7 @@ if [[ "${FREQTLS_COVERAGE_MODE:-fresh}" == "resume" ]]; then
   BUILT_SHA=$(hash_file "$BUILT_DLL")
   export FREQTLS_PREBUILD_DLL_SHA="$DLL_SHA"
   export FREQTLS_COVERAGE_RECEIPT="$RECEIPT"
-  RECEIPT_OK=$(Rscript --vanilla -e 'source("R/coverage_checks.R"); cat(coverage_prebuild_receipt_valid(readLines(Sys.getenv("FREQTLS_COVERAGE_RECEIPT")), Sys.getenv("FREQTLS_COVERAGE_SHA"), getwd(), Sys.getenv("FREQTLS_PREBUILD_DLL_SHA")))')
+  RECEIPT_OK=$(Rscript --vanilla -e 'source("tools/interval-coverage-checks.R"); cat(coverage_prebuild_receipt_valid(readLines(Sys.getenv("FREQTLS_COVERAGE_RECEIPT")), Sys.getenv("FREQTLS_COVERAGE_SHA"), getwd(), Sys.getenv("FREQTLS_PREBUILD_DLL_SHA")))')
   [[ "$DLL_SHA" == "$BUILT_SHA" && "$RECEIPT_OK" == "TRUE" ]] || {
     echo "Resume DLL or receipt differs from the original runtime; use a new output path." >&2
     exit 2

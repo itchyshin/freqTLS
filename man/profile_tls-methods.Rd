@@ -49,8 +49,7 @@ object; the extractors return the quantities named in their titles.
 \description{
 Standard extractor and display methods for the \code{profile_tls} object returned
 by \code{\link[=fit_tls]{fit_tls()}}: \code{print}, \code{summary}, \code{coef}, \code{vcov}, \code{logLik}, \code{AIC}, and
-\code{nobs}. They mirror the drmTMB method idioms
-(\verb{drmTMB::R/methods.R:2-40,1826-1864,2025-2037}).
+\code{nobs}. The same extractors also accept fitted workflows from \code{\link[=fit_4pl]{fit_4pl()}}.
 }
 \section{Functions}{
 \itemize{
@@ -59,7 +58,7 @@ the family, \code{tref}, the data summary, the natural-scale estimates table,
 and the convergence state.
 
 \item \code{summary(profile_tls)}: Build a \code{summary.profile_tls} object carrying
-the estimates table (with Wald z-statistics and p-values), the family,
+the estimates table (with Wald t-statistics and p-values for slopes and contrasts), the family,
 \code{tref}, the data summary, and the convergence state.
 
 \item \code{print(summary.profile_tls)}: Print a \code{summary.profile_tls} object.

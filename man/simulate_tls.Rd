@@ -6,14 +6,14 @@
 \usage{
 simulate_tls(
   temps = seq(30, 42, by = 2),
-  times = c(0.5, 1, 2, 4, 8),
+  times = c(30, 60, 120, 240, 480),
   reps = 3,
   n = 20,
   low = 0.02,
   up = 0.98,
   k = 5,
   CTmax = 36,
-  z = 3,
+  z = 4,
   phi = NULL,
   family = c("binomial", "beta_binomial", "beta"),
   group = NULL,
@@ -22,11 +22,15 @@ simulate_tls(
   re_sd_low = NULL,
   re_sd_logk = NULL,
   n_re_groups = NULL,
-  re_group_name = "colony",
-  tref = 1,
+  re_group_name = "group",
+  tref = 60,
   seed = NULL,
   curve = "loglogistic",
-  re_cor = 0
+  re_cor = NULL,
+  re_rho = 0,
+  re_sd_ind = 0,
+  re_sd_z_ind = 0,
+  re_rho_ind = 0
 )
 }
 \arguments{
@@ -39,7 +43,7 @@ cell (per group).}
 
 \item{n}{Number of individuals per observation (binomial size).}
 
-\item{low, up}{Lower and upper survival asymptotes (\verb{0 < low < up < 1}). A
+\item{low, up}{Lower and upper survival asymptotes (\verb{0 <= low < up <= 1}). A
 scalar (shared) or, for a grouped simulation, one value per group.}
 
 \item{k}{Steepness of the logistic on the \code{log10(duration)} scale (\code{k > 0}). A
@@ -56,7 +60,7 @@ with one value per group.}
 Required when \code{family = "beta_binomial"} or \code{family = "beta"}.}
 
 \item{family}{One of \code{"binomial"}, \code{"beta_binomial"}, or \code{"beta"} (a
-continuous proportion in \verb{(0, 1)}, returned in a \code{prop} column).}
+continuous proportion returned in a \code{prop} column).}
 
 \item{group}{Optional \strong{atomic} vector of group labels (character, factor,
 or numeric). When supplied, \code{CTmax} and \code{z} must each be either a single
@@ -67,21 +71,18 @@ vector API instead, e.g.
 \code{simulate_tls(group = c("A", "B"), CTmax = c(34, 38), z = c(3, 5))}.}
 
 \item{re_sd}{Optional standard deviation of a \strong{random intercept on \code{CTmax}}.
-When supplied (with \code{n_re_groups}), \code{n_re_groups} group-level deviations
-\code{b_g ~ N(0, re_sd)} are drawn and each group's data is generated with
-\code{CTmax_g = CTmax + b_g}. This is the data-generating analogue of the
-\code{CTmax ~ 1 + (1 | group)} engine; \code{CTmax} and \code{z} must be scalars and it
-cannot be combined with a fixed \code{group}. The realised deviations are
-returned in \code{attr(, "truth")$b}.}
+Supply \code{n_re_groups} or a matrix in \code{re_cor} to define the groups.
+Each group's data use \code{CTmax_g = CTmax + b_g}. Without a matrix, the
+\code{b_g} have standard deviation \code{re_sd} and are independent across groups.
+This is the data-generating analogue of \code{CTmax ~ 1 + (1 | group)}.
+\code{CTmax} and \code{z} must be scalars and \code{group} must be omitted.
+The realised deviations are returned in \code{attr(data, "truth")$b}.}
 
 \item{re_sd_z}{Optional standard deviation of a \strong{random intercept on
-\code{log(z)}}. When supplied (with \code{n_re_groups}), \code{n_re_groups} group-level
-deviations \code{c_g ~ N(0, re_sd_z)} are drawn on the log scale and each group's
-data is generated with \code{z_g = exp(log(z) + c_g)} (a multiplicative spread on
-\code{z}). This is the data-generating analogue of the \code{log_z ~ 1 + (1 | group)}
-engine. It may be combined with \code{re_sd} (both intercepts share the one
-\code{re_group_name} grouping); the realised log-z deviations are returned in
-\code{attr(, "truth")$b_logz}.}
+\code{log(z)}}. Each group's data use \code{z_g = exp(log(z) + c_g)}. This is the
+data-generating analogue of \code{log_z ~ 1 + (1 | group)}. The deviations
+can share a grouping with the \code{CTmax} deviations. Their realised values
+are returned in \code{attr(data, "truth")$b_logz}.}
 
 \item{re_sd_low, re_sd_logk}{Optional standard deviations of \strong{random
 intercepts on the lower asymptote \code{low} (logit scale)} and on the steepness
@@ -91,47 +92,60 @@ intercepts on the lower asymptote \code{low} (logit scale)} and on the steepness
 deviations alongside \code{re_sd} / \code{re_sd_z}; realised deviations are in
 \code{attr(, "truth")$b_low} / \verb{$b_logk}.}
 
-\item{n_re_groups}{Number of random-effect groups (required with any \verb{re_sd*}).}
+\item{n_re_groups}{Number of random-effect groups. Adds a group column even
+when all deviations are zero. Defaults to the size of \code{re_cor} when a
+matrix is supplied.}
 
-\item{re_group_name}{Name of the grouping column added to the output for the
-random-effect mode (default \code{"colony"}).}
+\item{re_group_name}{Name of the random grouping column (default \code{"group"}).
+When the matrix supplies no group labels, this name prefixes the numbered
+group levels.}
 
-\item{tref}{Reference time at which \code{CTmax} is defined, in minutes (default
-\code{1}, one minute). To match the package's one-hour fitting default, supply
-\code{tref = 60} together with minute-valued durations such as
-\code{times = c(30, 60, 120, 240, 480)}.}
+\item{tref}{Reference time at which \code{CTmax} is defined, in minutes. The
+default is \code{60}, with durations \code{c(30, 60, 120, 240, 480)}.}
 
 \item{seed}{Optional integer seed for reproducibility.}
 
 \item{curve}{Mean-survival curve: \code{"loglogistic"} (default), \code{"lognormal"},
 \code{"weibull1"}, or \code{"weibull2"}.}
 
-\item{re_cor}{Correlation between the simulated group deviations on
-\code{CTmax} and \code{log(z)}. Defaults to zero (independent deviations).
-Supply a finite number strictly between -1 and 1. A nonzero value
-requires positive, finite \code{re_sd} and \code{re_sd_z} and is recorded in
-\code{attr(data, "truth")$re_cor}. This argument controls simulation only.}
+\item{re_cor}{Optional positive semidefinite correlation or covariance
+matrix among groups for the \code{CTmax} and \code{log(z)} deviations. Its
+dimensions determine the number of groups and its row names, when given,
+determine their labels. A diagonal entry other than one scales that
+group's variance. For existing calls, a scalar \code{re_cor} is accepted
+with a message directing users to \code{re_rho}.}
+
+\item{re_rho}{Correlation between a group's deviations on \code{CTmax} and
+\code{log(z)}, from -1 to 1. Defaults to zero.}
+
+\item{re_sd_ind, re_sd_z_ind, re_rho_ind}{Standard deviations for \code{CTmax}
+and \code{log(z)} and their within-group correlation for the independent
+deviations added to the matrix-correlated deviations. Require a matrix
+in \code{re_cor} when nonzero. These arguments control simulation.}
 }
 \value{
-A base \code{data.frame} with columns \code{temp}, \code{duration}, the true
-probability \code{p}, and (when grouped) \code{group}. The count families
-(\code{binomial}, \code{beta_binomial}) add \code{total} and \code{survived}; the \code{beta} family
-instead adds a single continuous proportion column \code{prop}. The
-data-generating parameters are attached as \code{attr(, "truth")}.
+A base \code{data.frame} with the group column first when grouped,
+followed by \code{temp}, \code{duration}, and survival probability \code{p}. The count
+families add \code{total} and \code{survived}. The Beta family adds \code{prop}.
+Rows are ordered by group, temperature, duration, and replicate, using
+their input order. The \code{truth} attribute records the data-generating
+parameters. For random groups it includes total deviations \code{b} and
+\code{b_logz}, their matrix-correlated components \code{b_cor} and \code{b_logz_cor},
+and their additive independent components \code{b_ind} and \code{b_logz_ind}.
 }
 \description{
-\code{simulate_tls()} draws survival counts from the locked data-generating
-process used throughout the freqTLS test suite and benchmarks. It builds a
-factorial grid of temperatures by durations by replicates, computes the true
-survival probability under the selected direct-\code{CTmax}/\code{z} mean curve (the same forward map as
-the TMB engine in \code{src/profile_tls.cpp}), and draws binomial or beta-binomial
-counts. The simulating truth is attached as \code{attr(, "truth")}.
+\code{simulate_tls()} computes survival probabilities on a grid of temperatures,
+exposure durations, and replicates from a thermal-load-sensitivity model.
+It draws binomial or beta-binomial counts or Beta proportions from the
+selected mean curve. The \code{truth} attribute records the parameters used.
 }
 \details{
 \subsection{The \code{phi} convention}{
 
 For the beta-binomial family, \code{phi} is the \strong{sum of the Beta shape
-parameters}: counts are drawn as \code{prob <- rbeta(a = p * phi, b = (1 - p) * phi)} followed by \code{rbinom(n, prob)}. The Beta mean is \code{p} and its variance is
+parameters}. For each observation the simulator draws
+\code{prob <- rbeta(1, p * phi, (1 - p) * phi)}, then
+\code{rbinom(1, size = n, prob = prob)}. The Beta mean is \code{p} and its variance is
 \code{p (1 - p) / (phi + 1)}, so \strong{larger \code{phi} means less overdispersion} and the
 binomial is recovered as \code{phi -> Inf}. This matches the engine's
 parameterisation in \code{\link[=beta_binomial_tls]{beta_binomial_tls()}}.

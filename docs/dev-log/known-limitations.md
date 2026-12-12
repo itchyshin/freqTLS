@@ -184,49 +184,24 @@ Additional implemented capability:
 
 Fitted:
 
-- `shrimp_lethal`, `shrimp_sublethal`, and `zebrafish_lethal` remain installed
-  as benchmark-only compatibility fixtures; shrimp and life-stage zebrafish
-  source files were included in public package archives. They may be used by
-  internal legacy benchmark tests but are excluded from active examples,
-  navigation, search, summaries, and current comparison claims.
+- Brown shrimp and life-stage zebrafish and their legacy caches were removed in
+  1.4.0. The oxygen-gradient zebrafish teaching dataset remains available.
 - The teaching dataset for Snow-gum PSII (*Eucalyptus pauciflora*) comes from
   the MIT-licensed bayesTLS 1.3.0 data component. The historical raw files
   remain excluded from package builds. The component ledger records the
   sources and licence notices.
 - `dsuzukii` (1407 rows, per-individual *Drosophila suzukii* mortality by sex with
   a 0/1 `dead` indicator; CC BY 4.0, Ørsted et al. 2024, Zenodo
-  10.5281/zenodo.10602268) is the lethal endpoint. Aggregating to `(temp, time,
+  10.5281/zenodo.10821572) is the lethal endpoint. Aggregating to `(temp, time,
   sex)` cells and fitting `fit_4pl`/`fit_tls(group = sex, family =
   "beta_binomial", tref = 240)` (240 min = 4 h, relative midpoint threshold) recovers the
   published per-sex CTmax ~35.2 C and z ~3.0/3.2 (conv 0). The awake/coma count
   endpoint is also supported after aggregation as
   `n_awake = sum(is.na(t_coma))`; this is distinct from fitting the censored
   individual `t_coma` times. Censored time-to-coma and hurdle productivity
-  remain unsupported and are routed to bayesTLS.
-- **R-SHRIMP is handled at `standardize_data()` time.** freqTLS vendors the raw
-  CSV mortality *proportion* (`Mortality_after_trial`) with
-  `N_individuals_after_trial`, not baked-in counts.
-  `standardize_data(mortality = "Mortality_after_trial")` reconstructs survivor
-  counts by rounding `(1 - mortality_prop) * total`, matching the pinned
-  bayesTLS conversion rule. For this dataset that yields the same death counts
-  as `round(mortality_prop * total)`: 0–11 deaths, 738 total. This sidesteps the
-  upstream collapse in `bayesTLS::shrimp_lethal`, which floors mortality to {0, 1}
-  (sum 35) where the CSV implies 0..11 (sum 738); 86 rows were zeroed upstream.
-  The vendored proportion spans the real mortality range, verified against the CSV.
-
+  are analyzed with brms directly in the supplement.
 Benchmark-cache limitations:
 
-- The existing bayesTLS + two-stage benchmark cache is a retained **internal
-  legacy cache**, not current empirical teaching evidence. It
-  (`inst/extdata/bayesTLS_benchmark_cache.rds`) covers shrimp, zebrafish (per
-  stage), and *D. suzukii* (per sex), freshly rebuilt against `bayesTLS` 1.0.0
-  commit `578740f20f3a2e6e81b3b700b1d0f0e5a06ecf8a` + CmdStan 2.36 via the
-  maintainer-run `data-raw/build_benchmark_cache.R`. The rebuild is a maintainer
-  step because bayesTLS + CmdStan must not be a CI dependency; the script is
-  guarded and stops when they are absent. Snow-gum-derived rows and metadata
-  were excluded from the rebuild on 2026-07-11 for licensing. The cache's
-  `freqTLS_note` records the historical live-fit/comparator contract. The
-  `test-benchmark-sanity` tripwire covers only those retained configurations.
   The canonical six-unit comparator cache is now published at
   `inst/extdata/canonical_bayesTLS_cache.rds` and covers the five endpoints plus
   the all-age aphid extension. It contains Bayesian summaries and diagnostics;
@@ -239,7 +214,7 @@ Benchmark-cache limitations:
 ## Out of scope for experimental 0.1.0
 
 - Time-to-event responses; multi-trait responses.
-- **Fitting** heat-injury / repair sub-models (belongs to `bayesTLS`);
+- **Fitting** heat-injury or repair sub-models;
   deterministic heat-injury **prediction** from the fitted curve is retained in
   experimental 0.1.0 (see "Heat-injury prediction" below).
 - An absolute-threshold default (the default is the relative threshold).
@@ -373,8 +348,9 @@ and the
 optional Sharpe-Schoolfield `repair` parameters are a user-supplied scenario
 layer that is **not identified** by the survival data (a warning is emitted when
 repair is used).
-Point prediction evaluates shape formulas at each trace temperature. The
-bootstrap envelope still requires constant or cell-mean shape designs.
+Point prediction and bootstrap envelopes hold shapes at the fit's centering
+ temperature by default. With `shape = "varying"`, each refit evaluates the
+ fitted shape formulas along the trace.
 
 ## Grouped shape parameters (experimental 0.1.0 capability)
 

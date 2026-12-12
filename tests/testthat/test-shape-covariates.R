@@ -6,7 +6,8 @@
 test_that("grouped shapes (log_k ~ group) recover per-group steepness", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3),
-                    low = 0.02, up = 0.98, k = c(3, 9), seed = 4)
+                    low = 0.02, up = 0.98, k = c(3, 9),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 4)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ group, log_z ~ group,
@@ -28,7 +29,7 @@ test_that("grouped shapes get per-group estimates with Wald intervals and predic
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3),
                     low = c(0.02, 0.05), up = c(0.97, 0.99), k = c(4, 6),
-                    seed = 5)
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 5)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ group, log_z ~ group,
@@ -52,7 +53,8 @@ test_that("grouped shapes get per-group estimates with Wald intervals and predic
 test_that("grouped shape coordinates get profile and bootstrap intervals", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3),
-                    low = 0.02, up = 0.98, k = c(4, 7), seed = 8)
+                    low = 0.02, up = 0.98, k = c(4, 7),
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 8)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ group, log_z ~ group,
@@ -105,7 +107,7 @@ test_that("profiled shape groups follow their own design order", {
 test_that("a shape may be grouped while the others stay shared", {
   d <- simulate_tls(family = "binomial", group = c("A", "B"),
                     CTmax = c(35, 38), z = c(4, 3), low = 0.02, up = 0.98,
-                    k = c(4, 8), seed = 6)
+                    k = c(4, 8), times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 6)
   # log_k grouped while low / up stay shared: previously a "same design" error,
   # now allowed -- the engine handles independent shape design widths.
   fit <- suppressWarnings(fit_tls(
@@ -117,7 +119,8 @@ test_that("a shape may be grouped while the others stay shared", {
 })
 
 test_that("direct profile rejects general shape regression coefficients", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, k = 6, seed = 912)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, k = 6,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 912)
   d$temp_c <- d$temp - mean(d$temp)
   fit <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -132,7 +135,7 @@ test_that("direct profile rejects general shape regression coefficients", {
 test_that("direct profile accepts one-hot interaction shape cell means", {
   d <- simulate_tls(
     family = "binomial", group = c("A", "B"), CTmax = c(35, 38),
-    z = 4, low = c(0.02, 0.12), seed = 913
+    z = 4, low = c(0.02, 0.12), times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 913
   )
   d$site <- factor(ifelse(seq_len(nrow(d)) %% 2L, "X", "Y"))
   fit <- suppressWarnings(fit_tls(

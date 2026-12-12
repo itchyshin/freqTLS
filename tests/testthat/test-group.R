@@ -5,7 +5,8 @@
 
 fit_grouped <- function(seed = 2) {
   dg <- simulate_tls(family = "binomial", group = c("A", "B"),
-                     CTmax = c(34, 38), z = c(3, 5), seed = seed)
+                     CTmax = c(34, 38), z = c(3, 5),
+                     times = c(0.5, 1, 2, 4, 8), tref = 1, seed = seed)
   suppressWarnings(
     fit_tls(dg, y = survived, n = total, time = duration, temp = temp,
             group = group, family = "binomial", tref = 1)
@@ -75,7 +76,7 @@ test_that("the dlog_z contrast profile matches the per-group log-z difference", 
 test_that("contrast refits preserve fixed asymptotes and response bounds", {
   dg <- simulate_tls(family = "binomial", group = c("A", "B"),
                      CTmax = c(34, 38), z = c(3, 5), low = 0.02,
-                     up = 0.98, seed = 27)
+                     up = 0.98, times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 27)
   fg <- fit_tls(dg, y = survived, n = total, time = duration, temp = temp,
                 group = group, family = "binomial", tref = 1,
                 bounds = c(0.01, 0.99), fixed_low = 0.02,

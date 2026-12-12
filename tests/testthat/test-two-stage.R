@@ -6,7 +6,7 @@ two_stage_example_data <- function(seed = 1) {
   simulate_tls(
     family = "binomial", temps = seq(30, 42, by = 2),
     times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-    reps = 4, n = 50, CTmax = 36, z = 4, seed = seed
+    reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = seed
   )
 }
 

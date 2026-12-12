@@ -18,7 +18,7 @@ export R_LIBS_USER="${R_LIBS_USER:?}"
 export FREQTLS_PREBUILT=1
 export FREQTLS_PREBUILT_DLL_SHA256="$DLL_SHA"
 export FREQTLS_INTERVAL_COVERAGE_OUT="$FREQTLS_COVERAGE_OUT"
-SHARD_OUT=$(Rscript --vanilla -e 'source("R/coverage_checks.R"); cat(coverage_shard_output_path(Sys.getenv("FREQTLS_COVERAGE_OUT"), as.integer(Sys.getenv("SLURM_ARRAY_TASK_ID")), as.integer(Sys.getenv("FREQTLS_COVERAGE_SHARDS"))))')
+SHARD_OUT=$(Rscript --vanilla -e 'source("tools/interval-coverage-checks.R"); cat(coverage_shard_output_path(Sys.getenv("FREQTLS_COVERAGE_OUT"), as.integer(Sys.getenv("SLURM_ARRAY_TASK_ID")), as.integer(Sys.getenv("FREQTLS_COVERAGE_SHARDS"))))')
 RESUME=()
 if [[ -f "${SHARD_OUT}.checkpoint.rds" ]]; then RESUME=(--resume); fi
 Rscript --vanilla data-raw/re-interval-coverage-study.R full --approved \

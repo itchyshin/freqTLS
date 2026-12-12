@@ -38,7 +38,7 @@ if (requireNamespace("pkgload", quietly = TRUE) && file.exists("DESCRIPTION")) {
   library(freqTLS)
 }
 
-source("R/coverage_checks.R")
+source("tools/interval-coverage-checks.R")
 
 sha256_path <- function(path) {
   sha256sum <- Sys.which("sha256sum")
@@ -153,7 +153,7 @@ runner_sha256 <- tryCatch({
 if (is.na(runner_sha256) || !nzchar(runner_sha256)) {
   stop("Could not compute the runner SHA-256 fingerprint.")
 }
-coverage_helper_sha256 <- sha256_path("R/coverage_checks.R")
+coverage_helper_sha256 <- sha256_path("tools/interval-coverage-checks.R")
 git_head <- tryCatch(
   system2("git", c("rev-parse", "HEAD"), stdout = TRUE, stderr = FALSE)[[1L]],
   error = function(e) NA_character_

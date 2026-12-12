@@ -106,21 +106,21 @@ the visual deliberately avoids posterior-density iconography.
   threshold) and `derive_tcrit()` (rate-multiplier), and predicts **heat
   injury** under a temperature trace (`predict_heat_injury()`) with a
   prior-free bootstrap confidence band (`heat_injury_envelope()`,
-  `plot_heat_injury()`). Point predictions evaluate fitted shape
-  formulas at each trace temperature; the bootstrap envelope currently
-  requires constant or cell-mean shapes. Trace time units can be
-  supplied explicitly, and common `bayesTLS` heat-injury argument names
-  are accepted as aliases. `plot_tdt_curve()` supports relative and
-  absolute target labels plus linear, log, and paired panels; its log
-  default preserves the existing freqTLS output, while bayesTLS defaults
-  to both. See `vignette("frequentist-and-bayesian")` for how the
-  likelihood and Bayesian paths compare.
+  `plot_heat_injury()`). Point predictions and bootstrap envelopes hold
+  shapes at the centering temperature by default. Use
+  `shape = "varying"` to evaluate shapes along the trace. Trace time
+  units can be supplied explicitly, and common `bayesTLS` heat-injury
+  argument names are accepted as aliases. `plot_tdt_curve()` supports
+  relative and absolute target labels plus linear, log, and paired
+  panels; its log default preserves the existing freqTLS output, while
+  bayesTLS defaults to both. See `vignette("frequentist-and-bayesian")`
+  for how the likelihood and Bayesian paths compare.
 
-- Pass `compat = "bayesTLS_1.3.0"` to `standardize_data()` to
-  assume hours when you omit the input unit. Pass it separately to
-  `fit_4pl()` to use centered temperature in unspecified shape formulas.
-  For grouped or moderated models, specify the shape formulas explicitly in
-  both packages.
+- Pass `compat = "bayesTLS_1.3.0"` to `standardize_data()` to assume
+  hours when you omit the input unit. Pass it separately to `fit_4pl()`
+  to use centered temperature in unspecified shape formulas. For grouped
+  or moderated models, specify the shape formulas explicitly in both
+  packages.
 
 ## Why not the two-stage workflow
 
@@ -148,9 +148,9 @@ represent the same fitted curve; their APIs and uncertainty objects are
 | Inference | Bayesian posterior (MCMC / Stan) | Maximum likelihood + profile likelihood |
 | Intervals | Credible intervals (prior-informed) | Confidence intervals (prior-free) |
 | Needs Stan / MCMC | Yes | No |
-| Speed | Sampling (seconds to minutes) | Optimisation (~ms to ~1 s; see the timing table in `vignette("comparing-to-bayesTLS")`) |
+| Speed | Sampling (seconds to minutes) | Likelihood optimisation |
 | Weak identification | Priors can still yield a finite posterior interval | Open profiles are flagged; bootstrap or Wald fallback depends on the fitted model |
-| Extras | Posterior propagation, fitted Bayesian heat-injury/repair workflows, priors | Explicit non-closing/identifiability flags, Confidence Eyes, profile/Wald/bootstrap intervals |
+| Extras | Posterior propagation, heat-injury prediction with user-supplied repair parameters, priors | Explicit non-closing/identifiability flags, Confidence Eyes, profile/Wald/bootstrap intervals |
 
 Use `freqTLS` when you want fast, prior-free, asymmetry-respecting
 intervals and an explicit identifiability check. A non-closing
@@ -158,28 +158,23 @@ fixed-effects profile can fall back to a parametric bootstrap;
 random-effects profiles fall back to Wald. If the selected method cannot
 produce an interval, the result stays unavailable and the warning
 explains why. Use `bayesTLS` when you want a full Bayesian workflow,
-prior information, or the heat-injury and repair sub-models. The two are
-complementary approaches to the same thermal-load-sensitivity framework,
-not competitors.
+prior information, or the propagation of uncertainty through heat-injury
+scenarios. Repair parameters are inputs in both packages.
 
 ## Installation
 
-Install from CRAN, then check the version in your R library.
+These examples use freqTLS 1.4.0, including covariance-backed random
+effects and the updated simulation interface. For candidate review,
+install the supplied source archive using an R package build toolchain,
+then confirm the version.
 
 ``` r
-install.packages("freqTLS")
+install.packages("freqTLS_1.4.0.tar.gz", repos = NULL, type = "source")
 packageVersion("freqTLS")
 ```
 
-The examples use freqTLS 0.2.0 or later. If CRAN still offers an older
-binary for your platform, use
-`install.packages("freqTLS", type = "source")` with an R package build
-toolchain.
-
-To reproduce an analysis with version 0.2.0, download its source tarball
-or install the pinned GitHub tag with
-`pak::pak("itchyshin/freqTLS@v0.2.0")`. [Source tarball and
-checksum](https://github.com/itchyshin/freqTLS/releases/tag/v0.2.0)
+For the currently published CRAN build, run
+`install.packages("freqTLS")`.
 
 To install from a local source checkout, run `R CMD INSTALL .` from its
 root.
@@ -216,8 +211,8 @@ knitr::kable(tls(fit)$summary, digits = 2)
 
 | quantity | median | lower | upper |
 |:---------|-------:|------:|------:|
-| CTmax    |   36.0 | 35.75 | 36.27 |
 | z        |    3.9 |  3.43 |  4.38 |
+| CTmax    |   36.0 | 35.75 | 36.27 |
 
 Inspect `diagnostics` before interpreting the table. In this simulation,
 the fit estimates about 36 °C for the one-hour midpoint. A tenfold
@@ -289,13 +284,21 @@ tidy_parameters(grouped_fit)[
 ]
 ```
 
-`extract_tdt()`, `get_tls_est()`, `predict_survival_curves()`, and
-`diagnose_tdt_fit()` complete the shared-name analogue surface; the
-column / formula engine interface (`fit_tls()`, `tls_bf()`) remains
-available underneath. `tls()` accepts the legacy `mode` / `p` threshold
-aliases and gives explicit errors for recognized Bayesian-only settings
-that cannot affect a fitted ML model. Its `params` argument accepts
-quantity vectors; selecting `tcrit` requires the explicit
+For a matched constant-shape comparison, pass the shape formulas
+explicitly to **both** fitters. For example, use `ctmax = ~ 0 + group`,
+`z = ~ 0 + group`, and `low = ~ 1, up = ~ 1, k = ~ 1`. The `by`
+shorthand instead gives groups separate shape intercepts and temperature
+slopes.
+
+Use `tls()` for headline estimates, `get_tls_est()` for tables and
+draws, `predict_survival_curves()` for survival bands, and
+`diagnose_tdt_fit()` for fit diagnostics. The freqTLS-specific
+`extract_tdt()` and its accessors remain available for older workflows.
+When both packages are attached, qualify shared function names with
+`freqTLS::` or `bayesTLS::`. `tls()` accepts the legacy `mode` / `p`
+threshold aliases and gives explicit errors for recognized Bayesian-only
+settings that cannot affect a fitted ML model. Its `params` argument
+accepts quantity vectors; selecting `tcrit` requires the explicit
 lethal-endpoint setting.
 
 ``` r
@@ -346,10 +349,11 @@ all.equal(coef(fit_f), coef(fit))
 ```
 
 Add a sub-parameter formula for predictors on `CTmax` and `log_z` (for
-example `CTmax ~ population, log_z ~ population` for a grouped fit).
-These two headline coordinates must use the same fixed-effect design
-columns; their supported random-intercept groupings may differ. The
-shape coordinates may use independent fixed designs.
+example `CTmax ~ population, log_z ~ population` for a grouped fit). The
+two headline coordinates may use different fixed predictors and random
+intercept groupings. For example, `CTmax ~ 0 + population` and
+`log_z ~ 1` fit group-specific critical temperatures and one shared
+thermal sensitivity.
 
 ## Random effects on CTmax and z
 
@@ -365,7 +369,7 @@ no-random-effects path stays byte-identical to the fixed-effects model.
 # 15 colonies whose CTmax varies with SD = 1.5 C.
 dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                     times = c(30, 60, 120, 240, 480), tref = 60,
-                    re_sd = 1.5, n_re_groups = 15, seed = 1)
+                    re_sd = 1.5, n_re_groups = 15, re_group_name = "colony", seed = 1)
 fit_re <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          CTmax ~ 1 + (1 | colony)),
@@ -382,11 +386,11 @@ tp[tp$parameter == "sigma_CTmax", c("parameter", "estimate", "conf.low", "conf.h
 # Colony BLUPs (deviations from the population CTmax):
 head(ranef(fit_re), 3)
 #> # A tibble: 3 × 4
-#>   group term  estimate std.error
-#>   <chr> <chr>    <dbl>     <dbl>
-#> 1 g1    CTmax   -1.03      0.390
-#> 2 g10   CTmax   -0.651     0.390
-#> 3 g11   CTmax    2.05      0.390
+#>   group   term  estimate std.error
+#>   <chr>   <chr>    <dbl>     <dbl>
+#> 1 colony1 CTmax   -1.03      0.390
+#> 2 colony2 CTmax    0.151     0.390
+#> 3 colony3 CTmax   -1.35      0.390
 
 # Choose the prediction target explicitly for a random-intercept fit.
 colony_1 <- as.character(ranef(fit_re)$group[1])
@@ -493,10 +497,10 @@ and `z` is the thermal sensitivity (degrees Celsius per
 order-of-magnitude change in exposure duration). In the default
 constant-shape configuration, the temperature effect runs through the
 midpoint only (shared `low`, `up`, `k`). Explicit formula terms can
-instead model `low`, `up`, or `log_k`; these extensions change the
-interpretation of an absolute-threshold curve and do not create local
-`z` estimates. Because `CTmax` and `z` are direct model parameters, both
-can be profiled directly.
+instead model `low`, `up`, or `log_k`. For an absolute threshold with
+temperature-varying shapes, `tls()` derives a mean local thermal
+sensitivity from the lethal-time curve. The fitted `z` remains the
+relative midpoint coordinate.
 
 See `vignette("freqTLS")` for the full walkthrough,
 `vignette("model-math")` for the exact bridge to `bayesTLS`, and
@@ -530,7 +534,6 @@ sources and component licences are recorded in `inst/CITATION`,
 Snow-gum dataset comes from the MIT-licensed data component of bayesTLS
 1.3.0. Retain its notice in `inst/COPYRIGHTS` when reusing it.
 
-Legacy compatibility/benchmark fixtures remain fully attributed in
-`inst/CITATION` and `inst/COPYRIGHTS`, but are intentionally absent from
-public examples and pkgdown discovery. Please cite `bayesTLS` and each
-original data source when using any bundled data.
+The brown-shrimp and life-stage zebrafish datasets shipped in older
+versions are excluded from the 1.4.0 source archive. Cite each original
+data source when using the teaching datasets above.

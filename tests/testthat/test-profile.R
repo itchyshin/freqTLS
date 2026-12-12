@@ -5,7 +5,8 @@
 # non-closing case that warns and returns NA without crashing.
 
 fit_binom <- function(seed = 1) {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = seed)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = seed)
   suppressWarnings(
     fit_tls(d, y = survived, n = total, time = duration, temp = temp,
             family = "binomial", tref = 1)
@@ -219,7 +220,7 @@ test_that("profile CIs may be asymmetric and we do not symmetrise them", {
   # The phi profile on a beta-binomial fit is markedly asymmetric on the natural
   # scale (heavier upper tail), which the profile should preserve.
   d <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 3, phi = 50,
-                    seed = 1)
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   fit <- suppressWarnings(
     fit_tls(d, y = survived, n = total, time = duration, temp = temp,
             family = "beta_binomial", tref = 1)
@@ -234,7 +235,7 @@ test_that("profile CIs may be asymmetric and we do not symmetrise them", {
 
 test_that("a sparse / degenerate design warns and returns NA without crashing", {
   ds <- simulate_tls(family = "binomial", temps = c(35, 36), times = c(1, 2),
-                     reps = 2, n = 10, CTmax = 36, z = 4, seed = 9)
+                     reps = 2, n = 10, CTmax = 36, z = 4, tref = 1, seed = 9)
   fs <- suppressWarnings(
     fit_tls(ds, y = survived, n = total, time = duration, temp = temp,
             family = "binomial", tref = 1)
@@ -383,7 +384,7 @@ test_that("parameter getters pass profile intervals through without changing row
 
 test_that("check_tls fires data-adequacy warnings on a sparse fit", {
   ds <- simulate_tls(family = "binomial", temps = c(35, 36), times = c(1, 2),
-                     reps = 2, n = 10, CTmax = 36, z = 4, seed = 9)
+                     reps = 2, n = 10, CTmax = 36, z = 4, tref = 1, seed = 9)
   fs <- suppressWarnings(
     fit_tls(ds, y = survived, n = total, time = duration, temp = temp,
             family = "binomial", tref = 1)

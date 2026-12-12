@@ -33,7 +33,7 @@
 #' d <- simulate_tls(
 #'   family = "binomial", temps = seq(30, 42, by = 2),
 #'   times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-#'   reps = 4, n = 50, CTmax = 36, z = 4, seed = 42
+#'   reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = 42
 #' )
 #' ts_stage1(d, "temp", "duration", "survived", "total", family = "binomial")
 #' @export
@@ -104,10 +104,9 @@ ts_stage1 <- function(data, temp = "temp", duration = "duration",
 #' Regresses the valid Stage-1 `log10(LT50)` estimates on assay temperature by
 #' ordinary least squares and derives the classical quantities. `z = -1/slope`;
 #' `CTmax(t_ref) = (log10(t_ref) - intercept) / slope`; `T_crit` follows the
-#' rate-multiplier definition, `CTmax + z * mean(log10(TC_rate_range/100))`.
-#' `t_ref` is expressed in minutes and is recorded in the returned `$settings`.
-#' Thus `summary$CTmax` is always CTmax at the explicitly recorded reference
-#' duration, not necessarily CTmax at one hour. Stage 2 retains only rows chosen
+#' rate-multiplier definition, `CTmax_1hr + z * mean(log10(TC_rate_range/100))`.
+#' The summary gives `t_ref` in minutes alongside `CTmax`. `T_crit` always uses
+#' the one-hour anchor. Stage 2 retains only rows chosen
 #' by `rows`; if fewer than three valid Stage-1 temperatures remain, it returns
 #' a `NULL` fit and an `NA` summary rather than extrapolating a TDT line.
 #'
@@ -121,7 +120,7 @@ ts_stage1 <- function(data, temp = "temp", duration = "duration",
 #'   simulation's looser rule).
 #' @return `list(fit, summary, settings)`; `fit` is `NULL` if fewer than 3 valid
 #'   Stage-1 estimates remain. `summary` has `intercept`, `slope_T`, `z`,
-#'   `CTmax`, `T_crit`, `r_squared`, `n_stage1`, `n_excluded`. `$settings`
+#'   `CTmax`, `t_ref`, `T_crit`, `r_squared`, `n_stage1`, `n_excluded`. `$settings`
 #'   records `t_ref`, `time_multiplier`, and `TC_rate_range`; downstream
 #'   [ts_ci()] and [ts_curve()] inherit these settings by default.
 #'   For compatibility, when `t_ref = 60` exactly, `summary` also contains a
@@ -131,7 +130,7 @@ ts_stage1 <- function(data, temp = "temp", duration = "duration",
 #' d <- simulate_tls(
 #'   family = "binomial", temps = seq(30, 42, by = 2),
 #'   times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-#'   reps = 4, n = 50, CTmax = 36, z = 4, seed = 42
+#'   reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = 42
 #' )
 #' s1 <- ts_stage1(d, "temp", "duration", "survived", "total")
 #' ts_stage2(s1, t_ref = 60, time_multiplier = 60)$summary
@@ -150,7 +149,7 @@ ts_stage2 <- function(stage1, t_ref = 60, time_multiplier = 1,
   )
   empty <- ts_add_one_hour_alias(tibble::tibble(
     intercept = NA_real_, slope_T = NA_real_, z = NA_real_,
-    CTmax = NA_real_, T_crit = NA_real_, r_squared = NA_real_,
+    CTmax = NA_real_, t_ref = t_ref, T_crit = NA_real_, r_squared = NA_real_,
     n_stage1 = nrow(keep), n_excluded = n_excluded), settings)
   if (nrow(keep) < 3) return(list(fit = NULL, summary = empty, settings = settings))
 
@@ -175,7 +174,7 @@ ts_stage2 <- function(stage1, t_ref = 60, time_multiplier = 1,
   list(
     fit = fit,
     summary = ts_add_one_hour_alias(tibble::tibble(
-      intercept = intercept, slope_T = slope, z = z, CTmax = ctmax,
+      intercept = intercept, slope_T = slope, z = z, CTmax = ctmax, t_ref = t_ref,
       T_crit = ctmax_1hr + z * mean(log10(TC_rate_range / 100)),
       r_squared = summary(fit)$r.squared,
       n_stage1 = nrow(keep), n_excluded = n_excluded), settings),
@@ -205,7 +204,8 @@ ts_stage2 <- function(stage1, t_ref = 60, time_multiplier = 1,
 #'   changing the CTmax convention.
 #' @param temp_grid Temperatures for the line band (`"mvn"` only).
 #' @param n_sim MVN draws (`"mvn"` only). Default 1000.
-#' @param seed RNG seed (`"mvn"` only). Default 123.
+#' @param seed Random seed for the MVN simulation. Default 123. A supplied seed
+#'   is local to this call. Use `NULL` to draw from the caller's random stream.
 #' @return For `"delta"`, a list with `z` and `CTmax`, each
 #'   `list(point, lower, upper, lower_t, upper_t, se)`, plus `df_resid`.
 #'   When the recorded `t_ref` is exactly 60 minutes, the list also contains the
@@ -217,7 +217,7 @@ ts_stage2 <- function(stage1, t_ref = 60, time_multiplier = 1,
 #' d <- simulate_tls(
 #'   family = "binomial", temps = seq(30, 42, by = 2),
 #'   times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-#'   reps = 4, n = 50, CTmax = 36, z = 4, seed = 42
+#'   reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = 42
 #' )
 #' s2 <- ts_stage2(ts_stage1(d, "temp", "duration", "survived", "total"),
 #'                 t_ref = 60, time_multiplier = 60)
@@ -267,7 +267,17 @@ ts_ci <- function(stage2, method = c("delta", "mvn"), level = 0.95,
       duration_lower = NA_real_, duration_upper = NA_real_)
     return(list(summary_ci = na_summary, curve_ci = na_curve))
   }
-  set.seed(seed)
+  if (!is.null(seed)) {
+    caller_rng <- get0(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    on.exit({
+      if (!is.null(caller_rng)) {
+        assign(".Random.seed", caller_rng, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+        rm(".Random.seed", envir = .GlobalEnv)
+      }
+    }, add = TRUE)
+    set.seed(seed)
+  }
   log_rate_mid <- mean(log10(TC_rate_range / 100))
   log10_tr     <- log10(t_ref)
 
@@ -318,7 +328,7 @@ ts_ci <- function(stage2, method = c("delta", "mvn"), level = 0.95,
 #' d <- simulate_tls(
 #'   family = "binomial", temps = seq(30, 42, by = 2),
 #'   times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-#'   reps = 4, n = 50, CTmax = 36, z = 4, seed = 42
+#'   reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = 42
 #' )
 #' s2 <- ts_stage2(ts_stage1(d, "temp", "duration", "survived", "total"),
 #'                 t_ref = 60, time_multiplier = 60)

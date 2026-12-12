@@ -36,9 +36,9 @@ omit defaults to \code{~ 1}. Each of \code{low}, \code{up}, and \code{log_k} may
 \strong{own} design independently — a grouping factor (\code{low ~ group}), a
 continuous covariate (\code{log_k ~ body_size}), or an intercept — and need not
 share one factor or match the headline-parameter grouping. \code{CTmax} and \code{log_z}
-accept fixed-effect formulas but must produce the same model-matrix columns
-(for example, use \verb{CTmax ~ group, log_z ~ group}); their supported random-
-intercept groupings may differ. \code{CTmax} accepts multiple additive independent
+also accept independent fixed-effect formulas (for example,
+\verb{CTmax ~ group, log_z ~ 1}). Their supported random-intercept groupings may
+differ. \code{CTmax} accepts multiple additive independent
 intercepts, such as \code{CTmax ~ 1 + (1 | plant) + (1 | meas_day)}, when they
 encode distinct grouping partitions. Aliased grouping columns are rejected
 because only the sum of their variances is identifiable. \code{log_z},

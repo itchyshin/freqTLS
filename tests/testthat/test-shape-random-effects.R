@@ -20,7 +20,8 @@ shp_times <- c(1, 2, 4, 8, 16)
 test_that("a random intercept on low fits, converges, and surfaces sigma_low", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, low = 0.1, up = 0.98,
                     temps = shp_temps, times = shp_times, reps = 3, n = 30,
-                    re_sd_low = 0.6, n_re_groups = 16, seed = 101)
+                    re_sd_low = 0.6, n_re_groups = 16, tref = 1, re_group_name = "colony",
+                    seed = 101)
   fit <- suppressWarnings(fit_tls(re_low_formula(), data = d, family = "binomial",
                                   tref = 1))
   expect_identical(fit$convergence$code, 0L)
@@ -43,7 +44,8 @@ test_that("a random intercept on low fits, converges, and surfaces sigma_low", {
 test_that("a random intercept on log_k fits, converges, and surfaces sigma_logk", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, k = 5,
                     temps = shp_temps, times = shp_times, reps = 3, n = 30,
-                    re_sd_logk = 0.3, n_re_groups = 16, seed = 202)
+                    re_sd_logk = 0.3, n_re_groups = 16, tref = 1, re_group_name = "colony",
+                    seed = 202)
   fit <- suppressWarnings(fit_tls(re_logk_formula(), data = d, family = "binomial",
                                   tref = 1))
   expect_identical(fit$convergence$code, 0L)
@@ -57,7 +59,8 @@ test_that("a random intercept on log_k fits, converges, and surfaces sigma_logk"
 })
 
 test_that("the no-RE formula fit is unchanged by the shape RE machinery", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 7)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, tref = 1, times = c(0.5, 1, 2, 4, 8),
+                    seed = 7)
   f_col <- suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
                                     temp = temp, family = "binomial", tref = 1))
   f_form <- suppressWarnings(fit_tls(
@@ -71,7 +74,7 @@ test_that("the no-RE formula fit is unchanged by the shape RE machinery", {
 test_that("ranef() returns low / log_k BLUPs with the right term labels", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, low = 0.1,
                     temps = shp_temps, times = shp_times, reps = 3, n = 30,
-                    re_sd_low = 0.6, n_re_groups = 12, seed = 42)
+                    re_sd_low = 0.6, n_re_groups = 12, tref = 1, re_group_name = "colony", seed = 42)
   fit <- suppressWarnings(fit_tls(re_low_formula(), data = d, family = "binomial",
                                   tref = 1))
   re <- ranef(fit)
@@ -88,7 +91,8 @@ test_that("ranef() returns low / log_k BLUPs with the right term labels", {
 
 test_that("RE on the upper asymptote (up) and shape random slopes are rejected", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                    re_sd_low = 0.5, n_re_groups = 6, seed = 3)
+                    re_sd_low = 0.5, n_re_groups = 6, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                    seed = 3)
   # up has no single coordinate -> RE rejected with a clear message.
   expect_error(
     suppressWarnings(fit_tls(
@@ -110,7 +114,8 @@ test_that("RE on the upper asymptote (up) and shape random slopes are rejected",
 test_that("a shape RE and a CTmax RE on the same grouping warn (generalised)", {
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, low = 0.1,
                     temps = shp_temps, times = shp_times, reps = 3, n = 30,
-                    re_sd = 1.0, re_sd_low = 0.6, n_re_groups = 14, seed = 9)
+                    re_sd = 1.0, re_sd_low = 0.6, n_re_groups = 14, tref = 1, re_group_name = "colony",
+                    seed = 9)
   expect_warning(
     fit <- fit_tls(
       tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
@@ -131,7 +136,7 @@ test_that("a fixed effect profiles under a shape (low) RE (slow; skipped on CRAN
   skip_on_cran()
   d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, low = 0.1,
                     temps = seq(33, 39, by = 2), times = c(1, 2, 4, 8), reps = 2,
-                    re_sd_low = 0.6, n_re_groups = 6, seed = 5)
+                    re_sd_low = 0.6, n_re_groups = 6, tref = 1, re_group_name = "colony", seed = 5)
   fit <- suppressWarnings(fit_tls(re_low_formula(), data = d, family = "binomial",
                                   tref = 1))
   # Profiling a fixed effect re-runs the Laplace with random = "b_low" at each
@@ -147,7 +152,7 @@ test_that("a fixed effect profiles under a shape (low) RE (slow; skipped on CRAN
 test_that("general shape coefficients in random-effects fits use Wald intervals", {
   d <- simulate_tls(
     family = "binomial", CTmax = 36, z = 4, re_sd = 0.8,
-    n_re_groups = 8, re_group_name = "colony", seed = 813
+    n_re_groups = 8, re_group_name = "colony", tref = 1, times = c(0.5, 1, 2, 4, 8), seed = 813
   )
   d$temp_c <- d$temp - mean(d$temp)
   fit <- suppressWarnings(fit_tls(
@@ -173,7 +178,8 @@ test_that("simulate_tls re_sd_low / re_sd_logk modes validate and record truth",
     "cannot be combined"
   )
   d <- simulate_tls(family = "binomial", re_sd_low = 0.5, re_sd_logk = 0.3,
-                    n_re_groups = 8, seed = 1)
+                    n_re_groups = 8, tref = 1, times = c(0.5, 1, 2, 4, 8), z = 3, re_group_name = "colony",
+                    seed = 1)
   expect_identical(length(unique(d$colony)), 8L)
   expect_identical(attr(d, "truth")$re_sd_low, 0.5)
   expect_identical(attr(d, "truth")$re_sd_logk, 0.3)

@@ -82,7 +82,7 @@
 #' # Choose population or fitted-group prediction explicitly for an RE fit.
 #' dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
 #'                     times = c(30, 60, 120, 240, 480), tref = 60,
-#'                     re_sd = 1, n_re_groups = 8, seed = 2)
+#'                     re_sd = 1, n_re_groups = 8, re_group_name = "colony", seed = 2)
 #' fit_re <- fit_tls(
 #'   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
 #'          CTmax ~ 1 + (1 | colony)),
@@ -230,7 +230,34 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
   shape_vars <- unique(unlist(lapply(fit$shape_terms %||% list(), all.vars)))
   X_CT_fit <- fit$tmb_inputs$data$X_CT
   X_logz_fit <- fit$tmb_inputs$data$X_logz
-  general_fixed <- ncol(X_CT_fit) > 1L && is.null(fit$diag_data$group)
+  shared <- !isFALSE(fit$fixed_design_shared) &&
+    tls_shared_midpoint_predictors(fit$fixed_terms)
+  independently_grouped <- !shared &&
+    ncol(X_CT_fit) > 1L && ncol(X_logz_fit) > 1L
+  general_matrix <- function(X) {
+    !tls_is_constant_design(X) && !tls_is_onehot(X)
+  }
+  separate_by_columns <- length(attr(fit$fixed_model_terms$CTmax,
+                                     "tls_by_levels", exact = TRUE)) > 0L
+  general_fixed <- separate_by_columns ||
+    (ncol(X_CT_fit) > 1L && is.null(fit$diag_data$group)) ||
+    independently_grouped ||
+    any(general_matrix(X_CT_fit), general_matrix(X_logz_fit))
+  group_source <- if (!general_fixed) tls_band_group_source(fit)
+  if (!is.null(group_source) && !identical(group_source, "group")) {
+    source_values <- newdata[[group_source]]
+    group_values <- newdata[["group"]]
+    if (!is.null(source_values) && !is.null(group_values) &&
+        !identical(as.character(source_values), as.character(group_values))) {
+      cli::cli_abort("The {.code group} column and fitted predictor {.val {group_source}} must give the same fitted levels.")
+    }
+    if (is.null(source_values) && !is.null(group_values)) {
+      newdata[[group_source]] <- factor(group_values, levels = levels_g)
+    }
+    if (is.null(group_values) && !is.null(source_values)) {
+      newdata$group <- as.character(source_values)
+    }
+  }
   if (!general_fixed && "group" %in% shape_vars && "group" %in% names(newdata) &&
       length(fit$group_levels) > 1L) {
     group_value <- as.character(newdata$group)
@@ -508,9 +535,14 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
 #'   sequence spanning the fit's observed temperature range.
 #' @param times Numeric vector of durations (strictly positive). Defaults to a
 #'   length-60 log-spaced sequence spanning the fit's observed duration range.
+#' @param durations Alias for `times`. Supply either `durations` or `times`.
 #' @param group Optional single group level (grouped fits only). When `NULL`
 #'   (default) the surface is built for every group level and the result
 #'   carries a `group` column.
+#' @param by Optional name of the fitted grouping column for a single-factor
+#'   grouped fit. The surface returns one row per grid point and group level.
+#'   Use `group` to select one level. For a general design, supply the
+#'   predictor columns in [predict()]'s `newdata`.
 #'
 #' @return A long `data.frame` with columns `temp`, `duration`, `survival`
 #'   (and `group` when the fit is grouped).
@@ -524,8 +556,17 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
 #'
 #' @export
 predict_survival_surface <- function(object, temps = NULL, times = NULL,
-                                     group = NULL) {
-  if (inherits(object, "freq_tls")) object <- object$fit
+                                     group = NULL, durations = NULL, by = NULL) {
+  if (!missing(durations)) {
+    if (!missing(times)) cli::cli_abort("Supply either {.arg times} or {.arg durations}.")
+    times <- durations
+  }
+  if (inherits(object, "freq_tls")) {
+    moderator <- object$meta$moderators
+    object <- object$fit
+  } else {
+    moderator <- NULL
+  }
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
@@ -548,6 +589,20 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
   levels_g <- object$group_levels
   grouped <- isTRUE(object$data_summary$grouped)
 
+  if (!is.null(by)) {
+    group_source <- tls_band_group_source(object)
+    group_arg <- object$call[["group"]]
+    group_columns <- c("group", group_source,
+                       if (is.symbol(group_arg)) as.character(group_arg),
+                       if (length(moderator) == 1L) moderator)
+    if (!grouped || is.null(group_source) || !is.character(by) ||
+        length(by) != 1L || !by %in% group_columns) {
+      cli::cli_abort(c(
+        "{.arg by} must name the grouping column of a single-factor grouped fit.",
+        i = "Use {.arg group} to select one fitted level or supply predictor columns to {.fn predict}."
+      ))
+    }
+  }
   if (!is.null(group)) {
     if (!grouped) {
       cli::cli_abort("{.arg group} is only meaningful for a grouped fit.")
@@ -589,8 +644,8 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #' `derive_lt()` solves the fitted four-parameter curve for the duration at which survival
 #' crosses a target probability `p` at each requested temperature (an "LT" / lethal-
 #' time-style quantity, e.g. `p = 0.5` gives the absolute 50% survival time).
-#' To obtain the curve's relative midpoint, use `p = (low + up) / 2`; that
-#' crossing has `log10(duration) = mid` exactly.
+#' By default it solves for the curve's relative midpoint, `(low + up) / 2`.
+#' At that crossing, `log10(duration) = mid`.
 #'
 #' @details
 #' The selected curve maps the normalized fraction `(p - low) / (up - low)`
@@ -607,12 +662,16 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #'
 #' @param object A `profile_tls` fit from [fit_tls()] or a [`freq_tls`][fit_4pl()]
 #'   workflow fit.
-#' @param p Absolute target survival probability in `(low, up)` (default `0.5`);
-#'   either one value or one value per temperature.
+#' @param p Absolute target survival probability, a vector of probabilities,
+#'   or `NULL` for the fitted relative midpoint (default).
+#' @param target_surv Alias for `p`. Also accepts `"relative"` and `"absolute"`
+#'   (absolute 50 percent survival).
 #' @param temp Numeric temperature(s) at which to solve. If `p` is a vector,
 #'   it must have the same length as `temp`.
 #' @param group Optional single group level (grouped fits only). Required when
 #'   the fit is grouped.
+#' @param by Predictor-column names belong in grouped summaries such as
+#'   [tls()]. Use `group` to select a fitted level for this inverse.
 #'
 #' @return A numeric vector of durations (same length as `temp`) in the fitted
 #'   duration unit; `standardize_data()` fits use minutes.
@@ -626,7 +685,14 @@ predict_survival_surface <- function(object, temps = NULL, times = NULL,
 #' derive_lt(fit, p = 0.5, temp = 36)
 #'
 #' @export
-derive_lt <- function(object, p = 0.5, temp, group = NULL) {
+derive_lt <- function(object, p = NULL, temp, group = NULL, target_surv = NULL,
+                      by = NULL) {
+  if (!missing(target_surv)) {
+    if (!missing(p)) cli::cli_abort("Supply either {.arg p} or {.arg target_surv}.")
+    p <- target_surv
+  }
+  p <- tls_threshold_probability(p)
+  tls_check_derived_by(by)
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
@@ -634,8 +700,9 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
   if (missing(temp) || !is.numeric(temp) || length(temp) == 0L) {
     cli::cli_abort("{.arg temp} must be a non-empty numeric vector.")
   }
-  if (!is.numeric(p) || length(p) == 0L || anyNA(p) || any(!is.finite(p)) ||
-      any(p <= 0 | p >= 1) || !(length(p) %in% c(1L, length(temp)))) {
+  if (!is.null(p) && (!is.numeric(p) || length(p) == 0L || anyNA(p) ||
+      any(!is.finite(p)) || any(p <= 0 | p >= 1) ||
+      !(length(p) %in% c(1L, length(temp))))) {
     cli::cli_abort("{.arg p} must be one probability or one per {.arg temp}, all in (0, 1).")
   }
   if (anyNA(temp)) {
@@ -654,7 +721,7 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
   }
   pars <- tls_predict_pars(object, nd)
   low <- pars$low; up <- pars$up; k <- pars$k
-  p <- rep(p, length.out = length(temp))
+  p <- if (is.null(p)) (low + up) / 2 else rep(p, length.out = length(temp))
   valid <- p > low & p < up
   if (!all(valid)) {
     cli::cli_abort(c(
@@ -672,6 +739,21 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
   10^log_dur
 }
 
+tls_threshold_probability <- function(target) {
+  if (identical(target, "relative")) return(NULL)
+  if (identical(target, "absolute")) return(0.5)
+  target
+}
+
+tls_check_derived_by <- function(by) {
+  if (!is.null(by)) {
+    cli::cli_abort(c(
+      "Use {.arg by} for predictor columns and {.arg group} for one fitted level.",
+      i = "Supply the fitted level in {.arg group}, or use {.fn tls} with {.arg by} for grouped summaries."
+    ))
+  }
+}
+
 #' Find a single threshold crossing inside explicit temperature bounds
 #'
 #' A varying shape can make the temperature response non-linear. Search a fixed
@@ -679,7 +761,8 @@ derive_lt <- function(object, p = 0.5, temp, group = NULL) {
 #' Crossings closer than the grid spacing may not be distinguished.
 #' @keywords internal
 #' @noRd
-tls_bounded_root <- function(fn, target = 0, bounds, grid_n = 201L) {
+tls_bounded_root <- function(fn, target = 0, bounds, grid_n = 201L,
+                             falling = FALSE) {
   if (!is.numeric(bounds) || length(bounds) != 2L || any(!is.finite(bounds)) ||
       bounds[1L] >= bounds[2L] || length(grid_n) != 1L || grid_n < 3L) {
     return(NA_real_)
@@ -688,7 +771,16 @@ tls_bounded_root <- function(fn, target = 0, bounds, grid_n = 201L) {
   vals <- vapply(grid, function(x) fn(x) - target, numeric(1))
   if (any(!is.finite(vals))) return(NA_real_)
   exact <- which(vals == 0)
-  crossings <- which(vals[-length(vals)] * vals[-1L] < 0)
+  left <- utils::head(vals, -1L)
+  right <- utils::tail(vals, -1L)
+  if (isTRUE(falling)) {
+    crossings <- which(left > 0 & right < 0)
+    before <- c(Inf, left)
+    after <- c(right, -Inf)
+    exact <- exact[before[exact] > 0 & after[exact] < 0]
+  } else {
+    crossings <- which(left * right < 0)
+  }
   if (length(exact) + length(crossings) != 1L) return(NA_real_)
   if (length(exact)) return(grid[exact])
   i <- crossings[1L]
@@ -717,7 +809,28 @@ tls_absolute_threshold_root <- function(fit, target, duration, group = NULL,
     tls_curve_mean(pars$k * (log10(duration) - mid), pars$low, pars$up,
                    fit$curve %||% "loglogistic")
   }
-  tls_bounded_root(value, target = target, bounds = bounds)
+  tls_bounded_root(value, target = target, bounds = bounds, falling = TRUE)
+}
+
+tls_absolute_local_z <- function(fit, target, group, cell) {
+  bounds <- tls_observed_temp_bounds(fit)
+  grid <- seq(bounds[1L], bounds[2L], length.out = 11L)
+  log_lt <- function(temp) {
+    nd <- as.data.frame(c(list(temp = temp), cell), stringsAsFactors = FALSE)
+    if (!is.null(group) && is.null(cell$group)) nd$group <- as.character(group)
+    pars <- tls_predict_pars(fit, nd)
+    valid <- target > pars$low & target < pars$up
+    lt <- rep(NA_real_, length(temp))
+    eta <- tls_curve_eta_between(target, pars$low[valid], pars$up[valid],
+                                  fit$curve %||% "loglogistic")
+    lt[valid] <- log10(fit$tref) - (temp[valid] - pars$CTmax[valid]) / pars$z[valid] +
+      eta / pars$k[valid]
+    lt
+  }
+  h <- 1e-3
+  z <- -2 * h / (log_lt(grid + h) - log_lt(grid - h))
+  usable <- is.finite(z)
+  if (any(usable)) mean(z[usable]) else NA_real_
 }
 
 tls_validate_derived_cell <- function(cell, fit = NULL) {
@@ -795,22 +908,18 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 
   X_CT <- fit$tmb_inputs$data$X_CT
   X_logz <- fit$tmb_inputs$data$X_logz
-  general_fixed <- ncol(X_CT) > 1L && is.null(fit$diag_data$group)
-  if (general_fixed) {
-    ct_labels <- paste0("CTmax:", colnames(X_CT))
-    z_labels <- paste0("z:", colnames(X_logz))
-    if (!all(c(ct_labels, z_labels) %in% names(draw))) return(NULL)
-    ix_ct <- which(names(out$par) == "beta_CT")
-    ix_logz <- which(names(out$par) == "beta_logz")
-    ct_values <- unname(draw[ct_labels])
-    z_values <- unname(draw[z_labels])
-    if (length(ix_ct) != length(ct_values) ||
-        length(ix_logz) != length(z_values) ||
-        any(!is.finite(ct_values)) || any(!is.finite(z_values)) ||
-        any(z_values <= 0)) return(NULL)
-    out$par[ix_ct] <- ct_values
-    out$par[ix_logz] <- log(z_values)
+  paired <- if (tls_shared_midpoint_design(X_CT, X_logz)) fit$group_levels
+  ct_spec <- tls_midpoint_coordinates("CTmax", X_CT, paired)
+  z_spec <- tls_midpoint_coordinates("z", X_logz, paired)
+  ct_values <- unname(draw[ct_spec$parameter])
+  z_values <- unname(draw[z_spec$parameter])
+  if (z_spec$transformed_z) {
+    if (any(!is.finite(z_values) | z_values <= 0)) return(NULL)
+    z_values <- log(z_values)
   }
+  if (any(!is.finite(c(ct_values, z_values)))) return(NULL)
+  out$par[names(out$par) == "beta_CT"] <- ct_values
+  out$par[names(out$par) == "beta_logz"] <- z_values
 
   for (spec in list(
     list(role = "low", beta = "beta_low", natural = "low", X = fit$tmb_inputs$data$X_low),
@@ -869,9 +978,15 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #' @param object A `profile_tls` fit from [fit_tls()].
 #' @param surv Target survival probability in `(low, up)`. `NULL` (default) uses
 #'   the relative midpoint `(low + up) / 2`, reproducing `CTmax` at `tref`.
-#' @param duration Exposure duration(s) (native time unit; strictly positive).
+#' @param target_surv Alias for `surv`. `"relative"` uses the fitted midpoint
+#'   and `"absolute"` uses 0.5. Supply either `target_surv` or `surv`.
+#' @param duration Exposure duration(s) in minutes for standardized workflows.
+#'   Values must be strictly positive.
 #'   Defaults to the fit's `tref`.
+#' @param durations Alias for `duration`. Supply either `durations` or `duration`.
 #' @param group Optional single group level (grouped fits only).
+#' @param by Predictor-column names belong in grouped summaries such as
+#'   [tls()]. Use `group` to select a fitted level for this inverse.
 #' @param cell Optional named list of one-row predictor values for a general
 #'   formula design. Use this when CTmax cells combine predictors and a shape
 #'   formula uses one of the source columns, for example
@@ -893,7 +1008,18 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #' derive_ctmax(fit, surv = 0.5, duration = c(60, 240)) # absolute 50% survival
 #' @export
 derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
-                         temp_bounds = NULL, cell = NULL) {
+                         temp_bounds = NULL, cell = NULL, target_surv = NULL,
+                         durations = NULL, by = NULL) {
+  if (!missing(target_surv)) {
+    if (!missing(surv)) cli::cli_abort("Supply either {.arg surv} or {.arg target_surv}.")
+    surv <- target_surv
+  }
+  if (!missing(durations)) {
+    if (!missing(duration)) cli::cli_abort("Supply either {.arg duration} or {.arg durations}.")
+    duration <- durations
+  }
+  surv <- tls_threshold_probability(surv)
+  tls_check_derived_by(by)
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
@@ -989,8 +1115,7 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #'
 #' `derive_tcrit()` returns the rate-multiplier critical temperature `T_crit`: the
 #' temperature at which the thermal-damage rate falls to a chosen low floor
-#' `rate`. It is the maximum-likelihood analogue of the `bayesTLS`
-#' `extract_tdt()` absolute-family `T_crit`. It first expresses the requested
+#' `rate`. It is the maximum-likelihood counterpart of `bayesTLS::tls_tcrit()`. It first expresses the requested
 #' survival threshold at one hour, then applies the rate floor:
 #' `T_crit = CTmax - z * log10(60 / tref) +
 #' z * eta_curve((target_surv - low) / (up - low)) / k +
@@ -998,9 +1123,9 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #' The inverse uses the selected curve family, including the log-logistic default.
 #' At `rate = 100`, the result is the one-hour temperature at `target_surv`.
 #' Lower rates place `T_crit` below that one-hour threshold for constant shapes.
-#' For temperature-varying shapes, freqTLS instead solves for a unique crossing
-#' at the equivalent exposure `60 * 100 / rate` minutes inside the observed
-#' temperature range.
+#' For temperature-varying shapes and an absolute target, freqTLS finds the
+#' falling one-hour crossing in the observed temperature range. It uses the mean local
+#' thermal sensitivity of the absolute lethal-time curve for the rate adjustment.
 #' It is the temperature cutoff that a heat-injury accumulation model treats as
 #' negligible damage.
 #'
@@ -1030,11 +1155,15 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #'
 #' @param object A `profile_tls` fit from [fit_tls()].
 #' @param rate Damage-rate floor(s), a percentage of the lethal dose per hour
-#'   (strictly positive). A scalar or a vector; default `1`.
+#'   (strictly positive). A scalar or a vector. The default is the geometric midpoint of
+#'   0.1 and 1 percent per hour.
 #' @param group Optional single group level (grouped fits only; required when the
 #'   fit is grouped).
+#' @param by Predictor-column names belong in grouped summaries such as
+#'   [tls()]. Use `group` to select a fitted level for this inverse.
 #' @param target_surv One survival probability strictly between the fitted
-#'   asymptotes. `NULL` (default) selects the relative midpoint.
+#'   asymptotes. `NULL` (default) or `"relative"` selects the relative midpoint.
+#'   `"absolute"` selects 0.5.
 #' @param cell Optional named list of one-row predictor values for a general
 #'   formula design whose CTmax cells combine source columns. For an absolute
 #'   inversion, omit `temp`, `temp_c`, and the source column named in `temp()`;
@@ -1048,8 +1177,10 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #'                family = "binomial", tref = 60)
 #' derive_tcrit(fit, rate = c(0.1, 1)) # lower thermal thresholds
 #' @export
-derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL,
-                         cell = NULL) {
+derive_tcrit <- function(object, rate = sqrt(0.1 * 1), group = NULL, target_surv = NULL,
+                         cell = NULL, by = NULL) {
+  target_surv <- tls_threshold_probability(target_surv)
+  tls_check_derived_by(by)
   if (inherits(object, "freq_tls")) object <- object$fit
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
@@ -1083,20 +1214,17 @@ derive_tcrit <- function(object, rate = 1, group = NULL, target_surv = NULL,
     cli::cli_inform(
       "{.code T_crit} assumes a lethal endpoint; for sublethal data its steeper {.code z} makes it implausibly low."
     )
-    bounds <- tls_observed_temp_bounds(object)
-    out <- vapply(rate, function(r) {
-      tls_absolute_threshold_root(
-        object, target_surv, duration = 60 * 100 / r, group = group,
-        bounds = bounds, cell = cell
-      )
-    }, numeric(1))
-    if (any(!is.finite(out))) {
+    one_hour <- tls_absolute_threshold_root(
+      object, target_surv, duration = 60, group = group, cell = cell
+    )
+    local_z <- tls_absolute_local_z(object, target_surv, group, cell)
+    if (!is.finite(one_hour) || !is.finite(local_z)) {
       cli::cli_abort(c(
-        "The bounded scan did not find one absolute {.code T_crit} crossing inside the observed temperature range for every {.arg rate}.",
+        "The bounded scan did not find one absolute one-hour crossing with an estimable local slope.",
         i = "Check the fitted shape and threshold, or use {.code target_surv = NULL} for the relative midpoint."
       ))
     }
-    return(out)
+    return(one_hour + local_z * log10(rate / 100))
   }
 
   # Resolve CTmax and z for the requested group via the same resolver predict()

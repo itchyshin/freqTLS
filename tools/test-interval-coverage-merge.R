@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 
-source("R/coverage_checks.R")
+source("tools/interval-coverage-checks.R")
 
 sha256_file <- function(path) {
   path <- normalizePath(path, winslash = "/", mustWork = TRUE)
@@ -47,6 +47,7 @@ copy_tree("src", file.path(candidate_root, "src"))
 for (file in c(
   "data-raw/re-interval-coverage-study.R",
   "tools/coverage-helper-path.R",
+  "tools/interval-coverage-checks.R",
   "tools/merge-interval-coverage-shards.R"
 )) {
   target <- file.path(candidate_root, file)
@@ -85,7 +86,7 @@ runner_sha256 <- sha256_file(
   file.path(candidate_root, "data-raw/re-interval-coverage-study.R")
 )
 coverage_helper_sha256 <- sha256_file(
-  file.path(candidate_root, "R/coverage_checks.R")
+  file.path(candidate_root, "tools/interval-coverage-checks.R")
 )
 loaded_dll_sha256 <- paste(rep("e", 64L), collapse = "")
 r_version <- as.character(getRversion())

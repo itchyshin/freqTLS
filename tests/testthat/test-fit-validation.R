@@ -2,14 +2,12 @@
 # and the print/summary/vcov/ranef methods on grouped, Beta, and random-effect
 # fits (R/methods.R).
 
-# print()/summary() write a cli header as messages and a table to stdout; capture
-# both and return the messages so they can be matched.
-printed_messages <- function(x) {
-  msgs <- testthat::capture_messages(utils::capture.output(print(x)))
-  paste(msgs, collapse = "")
+printed_summary <- function(x) {
+  paste(utils::capture.output(print(x)), collapse = "\n")
 }
 
-fv_data <- function() simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+fv_data <- function() simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                                   times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
 
 fv_fit <- function(d = fv_data(), ...) {
   suppressWarnings(fit_tls(d, y = survived, n = total, time = duration,
@@ -75,7 +73,8 @@ test_that("count families require trials and start must be a named list", {
 })
 
 test_that("the Beta family needs no trials, validates the range, and clamps boundaries", {
-  d <- simulate_tls(family = "beta", phi = 30, CTmax = 36, z = 4, seed = 8)
+  d <- simulate_tls(family = "beta", phi = 30, CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 8)
   fit <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta", tref = 1)
   est <- stats::setNames(fit$estimates$estimate, fit$estimates$parameter)
   expect_lt(abs(est[["CTmax"]] - 36), 0.6)
@@ -103,26 +102,29 @@ test_that("the Beta family needs no trials, validates the range, and clamps boun
 })
 
 test_that("print and summary describe Beta, grouped, and random-intercept fits", {
-  d <- simulate_tls(family = "beta", phi = 30, CTmax = 36, z = 4, seed = 8)
+  d <- simulate_tls(family = "beta", phi = 30, CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 8)
   fb <- fit_tls(d, y = prop, time = duration, temp = temp, family = "beta", tref = 1)
-  expect_match(printed_messages(fb), "mean observed proportion")
-  expect_match(printed_messages(summary(fb)), "family: beta")
+  expect_match(printed_summary(fb), "mean observed proportion")
+  expect_match(printed_summary(summary(fb)), "family: beta")
 
   dg <- simulate_tls(family = "binomial", group = c("A", "B"),
-                     CTmax = c(34, 38), z = c(3, 5), seed = 2)
+                     CTmax = c(34, 38), z = c(3, 5),
+                     times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 2)
   fg <- suppressWarnings(
     fit_tls(dg, y = survived, n = total, time = duration, temp = temp,
             group = group, family = "binomial", tref = 1))
-  expect_match(printed_messages(fg), "2 groups \\(A, B\\)")
-  expect_match(printed_messages(summary(fg)), "2 groups \\(A, B\\)")
+  expect_match(printed_summary(fg), "2 groups \\(A, B\\)")
+  expect_match(printed_summary(summary(fg)), "2 groups \\(A, B\\)")
 
   dr <- simulate_tls(family = "binomial", CTmax = 36, z = 4, re_sd = 1.5,
-                     n_re_groups = 10, seed = 42)
+                     n_re_groups = 10, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                     seed = 42)
   fr <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ 1 + (1 | colony)),
     data = dr, family = "binomial", tref = 1))
-  expect_match(printed_messages(fr),
+  expect_match(printed_summary(fr),
                "Random intercept on CTmax: \\(1 \\| colony\\), 10 groups")
 })
 
@@ -135,7 +137,8 @@ test_that("vcov and ranef degrade with informative messages when the sdreport is
   expect_equal(nrow(vcov(fit)), ncol(vcov(fit)))
 
   dr <- simulate_tls(family = "binomial", CTmax = 36, z = 4, re_sd = 1.5,
-                     n_re_groups = 10, seed = 42)
+                     n_re_groups = 10, tref = 1, times = c(0.5, 1, 2, 4, 8), re_group_name = "colony",
+                     seed = 42)
   fr <- suppressWarnings(fit_tls(
     tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
            CTmax ~ 1 + (1 | colony)),

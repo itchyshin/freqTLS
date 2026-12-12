@@ -5,25 +5,11 @@
 //
 // Engineering patterns adapted from drmTMB (GPL-3,
 // https://github.com/itchyshin/drmTMB):
-//   - the Boolean.h pre-include guard below mirrors drmTMB::src/drmTMB.cpp:1-14;
 //   - the beta-binomial lgamma density follows drmTMB::src/drmTMB.cpp:1319-1328;
 //   - the CondExp probability clamp and shape floor follow
 //     drmTMB::src/drmTMB.cpp:1302-1314.
 // freqTLS is GPL-3; see LICENSE.
 
-// R 4.5's Apple clang headers currently use a diagnostic pragma for
-// -Wfixed-enum-extension that this local clang does not recognize. Including
-// Boolean.h through the legacy branch before TMB avoids a package-check
-// installation warning without shipping non-portable compiler flags.
-#include <Rconfig.h>
-#ifdef HAVE_ENUM_BASE_TYPE
-#define FREQTLS_RESTORE_HAVE_ENUM_BASE_TYPE 1
-#undef HAVE_ENUM_BASE_TYPE
-#endif
-#include <R_ext/Boolean.h>
-#ifdef FREQTLS_RESTORE_HAVE_ENUM_BASE_TYPE
-#define HAVE_ENUM_BASE_TYPE 1
-#endif
 #include <TMB.hpp>
 #include "profile_tls_numeric.h"
 

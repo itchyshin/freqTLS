@@ -80,6 +80,5 @@ user-supplied trace. `heat_injury_envelope()` adds parametric-bootstrap
 confidence bands from refitted curves. Variable-temperature dose additivity is
 an extrapolation from the static assays, and a repair rate supplied by the user
 remains an illustrative scenario: freqTLS has not fitted injury or repair
-parameters from damage/recovery data. Use bayesTLS when fitted heat-injury or
-repair dynamics, or Bayesian scenario propagation, is the scientific aim; its
-posterior intervals are distinct from freqTLS confidence intervals.
+parameters from damage/recovery data. BayesTLS propagates uncertainty from its fitted curve through the same type
+of user-supplied repair scenario and reports posterior intervals.

@@ -141,7 +141,8 @@ test_that("multiple concerns accumulate in one call", {
 })
 
 test_that("check_tls() returns no codes for a well-designed binomial fit", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "binomial", tref = 1)
   expect_silent(codes <- check_tls(fit))
@@ -150,7 +151,7 @@ test_that("check_tls() returns no codes for a well-designed binomial fit", {
 
 test_that("check_tls() reads phi from a beta-binomial fit without flagging it", {
   d <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 4, phi = 20,
-                    seed = 1)
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "beta_binomial", tref = 1)
   expect_lt(fit$estimates$estimate[fit$estimates$parameter == "phi"], 1e4)
@@ -162,7 +163,8 @@ test_that("check_tls() flags a CTmax extrapolated beyond the assayed temperature
   # Simulated assays span 30-42 C and durations 0.5-8. With tref = 60 the
   # reference-time CTmax (the temperature giving 50% survival after 60 time
   # units) is ~28.8 C, i.e. below every assayed temperature.
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "binomial", tref = 60)
   ctmax_hat <- fit$estimates$estimate[fit$estimates$parameter == "CTmax"]
@@ -186,7 +188,8 @@ test_that("check_tls() rejects objects that are not fits", {
 })
 
 test_that("check_tls() aborts when the fit carries no diagnostic data", {
-  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(0.5, 1, 2, 4, 8), tref = 1, seed = 1)
   fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                  family = "binomial", tref = 1)
   fit$diag_data <- NULL

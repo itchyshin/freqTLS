@@ -18,7 +18,10 @@ heat_injury_envelope(
   T_c = NULL,
   trace_unit = NULL,
   irreversible_mortality = NULL,
-  repair_pars = NULL
+  repair_pars = NULL,
+  shape = c("constant", "varying"),
+  cell = NULL,
+  probs = NULL
 )
 }
 \arguments{
@@ -28,8 +31,8 @@ from \code{\link[=fit_4pl]{fit_4pl()}}.}
 \item{trace}{A data frame with numeric columns \code{time} (strictly increasing,
 at least two rows) and \code{temp} (degrees C).}
 
-\item{group}{Optional single group level (grouped fits only; required when the
-fit is grouped).}
+\item{group}{One observed group level for a single-factor grouped fit. Supply
+the group here or as a predictor value in \code{cell}.}
 
 \item{target_surv}{Optional absolute survival threshold defining one lethal
 dose: a single probability strictly between the fitted lower and upper
@@ -67,11 +70,22 @@ doses per hour to doses per minute.
 \code{target_surv = "relative"} selects the default relative midpoint and
 \code{target_surv = "absolute"} selects 0.5. \code{repair_pars} accepts either
 freqTLS parameter names or the uppercase names used by bayesTLS.}
+
+\item{shape}{Evaluate the shape at the fitted centering temperature
+(constant, default) or at each trace temperature (varying).}
+
+\item{cell}{Optional named list or one-row data frame of fitted predictor
+values beyond the trace temperature and group.}
+
+\item{probs}{Optional symmetric quantile probabilities. Supply either
+\code{probs} or \code{conf.level}.}
 }
 \value{
-A \link[tibble:tibble]{tibble} with \code{time}, \code{temp}, \code{survival} (the
-point-estimate trajectory from \code{\link[=predict_heat_injury]{predict_heat_injury()}}), and \code{conf.low} /
-\code{conf.high} (the pointwise parametric-bootstrap confidence band).
+A \link[tibble:tibble]{tibble} with \code{time_min}, \code{time} (an alias for
+\code{time_min}), \code{temp}, \code{survival} (the point-estimate trajectory from
+\code{\link[=predict_heat_injury]{predict_heat_injury()}}), and \code{conf.low} / \code{conf.high} (the pointwise
+parametric-bootstrap confidence band). The \code{bootstrap} attribute records the
+requested, converged, failed, and usable refit counts.
 }
 \description{
 \code{heat_injury_envelope()} is the uncertainty counterpart of
@@ -89,7 +103,7 @@ d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
                   CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
-trace <- data.frame(time = seq(0, 2, by = 0.1),
+trace <- data.frame(time = seq(0, 120, by = 6),
                     temp = 34 + 6 * sin(seq(0, 2, by = 0.1)))
 heat_injury_envelope(fit, trace, nboot = 50, seed = 1)
 }

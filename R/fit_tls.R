@@ -61,6 +61,7 @@
 #'   uses the probability below the limit.
 #' @param censor_limit Numeric scalar or one value per observation giving the
 #'   explicit lower detection limit for `left_censored` Beta observations.
+#'   Use `NA` for rows without a limit.
 #'   Values must be finite and strictly between 0 and 1.
 #' @param bounds Finite ordered lower and upper limits for the asymptotes.
 #'   Defaults to `c(0, 1)`.
@@ -88,7 +89,9 @@
 #' @param start Optional named list of starting values on the internal
 #'   (unconstrained) scale, overriding the defaults. Names must match the
 #'   parameters in `src/profile_tls.cpp` (`beta_low`, `beta_up`, `beta_logk`,
-#'   `beta_CT`, `beta_logz`, `log_phi`).
+#'   `beta_CT`, `beta_logz`, `log_phi`). With no supplied start, an ungrouped
+#'   fixed-effect log-logistic count fit can also try a start based on empirical
+#'   survival logits when CTmax, z, and k are shared.
 #' @param control List of optimiser controls; `optimizer` is passed to
 #'   [stats::nlminb()]'s `control`, and `trace` toggles optimiser output.
 #'   Optimizer settings must be finite numeric values in their valid ranges;
@@ -328,30 +331,25 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
         anyNA(left_censored_v)) {
       cli::cli_abort("{.arg left_censored} must be a non-missing logical vector with one value per observation.")
     }
-    if (!is.numeric(censor_limit_v) ||
-        !length(censor_limit_v) %in% c(1L, n_obs) ||
-        any(!is.finite(censor_limit_v)) ||
-        any(censor_limit_v <= 0 | censor_limit_v >= 1)) {
-      cli::cli_abort("{.arg censor_limit} must be finite numeric values strictly in (0, 1), supplied once or once per observation.")
-    }
-    if (length(censor_limit_v) == 1L) {
-      censor_limit_v <- rep(censor_limit_v, n_obs)
-    }
+    censor_limit_v <- tls_validate_censor_limit(
+      censor_limit_v, n_obs, left_censored_v
+    )
     if (anyNA(y_v) || anyNA(n_v) || anyNA(time_v) || anyNA(temp_v)) {
       cli::cli_abort("{.arg y}, {.arg n}, {.arg time}, and {.arg temp} must not contain missing values.")
     }
     if (any(left_censored_v & !is.finite(y_v))) {
       cli::cli_abort("Flagged {.arg y} responses must be finite placeholder values.")
     }
-    if (any(left_censored_v & y_v > censor_limit_v)) {
+    if (any(left_censored_v & tls_below_censor_limit(censor_limit_v, y_v))) {
       cli::cli_abort("For each left-censored observation, {.arg y} must be at or below {.arg censor_limit}; its response is a placeholder.")
     }
-    if (any(!left_censored_v & y_v < censor_limit_v)) {
+    if (any(!left_censored_v & tls_below_censor_limit(y_v, censor_limit_v))) {
       cli::cli_abort(c(
         "An exact Beta response is below its declared detection limit.",
         i = "Mark below-limit rows as {.arg left_censored} and supply a finite placeholder response."
       ))
     }
+    censor_limit_v[is.na(censor_limit_v)] <- 0
   } else {
     left_censored_v <- rep(FALSE, n_obs)
     censor_limit_v <- rep(0, n_obs)
@@ -604,15 +602,24 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   control$trace <- isTRUE(control$trace) || trace
 
   # ---- fit ------------------------------------------------------------------
+  alternative_start <- NULL
+  if (is.null(start) && !length(re_random) && fam$family_code < 2L &&
+      identical(curve, "loglogistic") &&
+      all(vapply(list(design$X_CT, design$X_logz, X_logk),
+                 tls_is_constant_design, logical(1)))) {
+    alternative_start <- tls_count_midpoint_start(y_v, n_v, time_v, temp_v, tref)
+  }
   engine <- fit_tls_engine(
     tmb_data = tmb_data,
     parameters = parameters,
     map = map,
     control = control,
-    random = re_random
+    random = re_random,
+    alternative_start = alternative_start
   )
 
-  name_map <- tls_name_map(design$levels, fam, X_low, X_up, X_logk)
+  name_map <- tls_name_map(design$levels, fam, X_low, X_up, X_logk,
+                           design$X_CT, design$X_logz)
 
   # number of free parameters (df = length of optimised par)
   df <- length(engine$par)
@@ -668,6 +675,10 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     curve = curve,
     tref = tref,
     group_levels = design$levels,
+    fixed_levels = list(CTmax = colnames(design$X_CT),
+                        log_z = colnames(design$X_logz)),
+    fixed_design_shared = tls_shared_midpoint_design(design$X_CT, design$X_logz) &&
+      tls_shared_midpoint_predictors(design$fixed_terms),
     # Per-shape right-hand sides for rebuilding shape designs from newdata in
     # predict() (NULL for the column interface, whose shapes are intercept-only).
     fixed_terms = design$fixed_terms,
@@ -715,6 +726,34 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   )
   class(fit) <- c("profile_tls", "tls_fit")
   fit
+}
+
+# On a logit scale with asymptotes near 0 and 1, the log-logistic
+# curve is approximately linear in log duration and temperature.
+# Use empirical logits to seed CTmax, z and k, leaving the likelihood
+# and its free asymptotes to the full fit.
+tls_count_midpoint_start <- function(y, n, time, temp, tref) {
+  temp_center <- stats::median(temp)
+  temp_span <- diff(range(temp))
+  if (!is.finite(temp_span) || temp_span <= 0) return(NULL)
+  t <- log10(time) - log10(tref)
+  x <- (temp - temp_center) / temp_span
+  if (any(!is.finite(t)) || any(!is.finite(x))) return(NULL)
+
+  # Compute the smoothed logits without subtracting a fraction near one.
+  eta <- log(y + 0.5) - log(n - y + 0.5)
+  if (any(!is.finite(eta)) || any(!is.finite(n))) return(NULL)
+  b <- stats::lm.wfit(cbind(1, t, x), eta, n / max(n))$coefficients
+  if (any(!is.finite(b)) || b[2L] >= 0 || b[3L] >= 0) return(NULL)
+  ct <- temp_center - b[1L] / b[3L] * temp_span
+  z <- b[2L] / b[3L] * temp_span
+  k <- -b[2L]
+  # A nearly flat empirical axis can otherwise give an extreme start.
+  if (any(!is.finite(c(ct, z, k))) || abs(ct - temp_center) > 2 * temp_span ||
+      z < temp_span / 100 || z > 10 * temp_span || k < 0.05 || k > 100) {
+    return(NULL)
+  }
+  c(beta_CT = unname(ct), beta_logz = log(unname(z)), beta_logk = log(unname(k)))
 }
 
 #' Default starting values on the internal scale
@@ -786,7 +825,9 @@ tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk,
   # for a no-RE fit this reproduces the previous report(par) exactly.)
   engine$obj$fn(engine$opt$par)
   rep <- engine$obj$report()
-  ng <- length(group_levels)
+  X_CT <- engine$tmb_inputs$data$X_CT
+  X_logz <- engine$tmb_inputs$data$X_logz
+  paired_levels <- if (tls_shared_midpoint_design(X_CT, X_logz)) group_levels
 
   # Link-scale coefficient vectors (for general shape designs whose per-column
   # natural report values are not meaningful -- a slope cannot be back-transformed).
@@ -824,15 +865,22 @@ tls_estimates <- function(engine, fam, group_levels, X_low, X_up, X_logk,
     shape_rows("k",   "beta_logk", X_logk, rep$k,   beta_of("beta_logk"))
   )
 
-  ctmax_label <- if (ng == 1L) "CTmax" else paste0("CTmax:", group_levels)
-  z_label <- if (ng == 1L) "z" else paste0("z:", group_levels)
+  ct_coordinates <- tls_midpoint_coordinates("CTmax", X_CT, paired_levels)
+  z_coordinates <- tls_midpoint_coordinates("z", X_logz, paired_levels)
   rows <- c(rows, list(
-    data.frame(parameter = ctmax_label, group = group_levels,
-               estimate = as.numeric(rep$beta_CT), .se_block = "report",
-               .se_name = "beta_CT", .idx = seq_len(ng), stringsAsFactors = FALSE),
-    data.frame(parameter = z_label, group = group_levels,
-               estimate = as.numeric(rep$z_group), .se_block = "report",
-               .se_name = "z_group", .idx = seq_len(ng), stringsAsFactors = FALSE)
+    data.frame(
+      parameter = ct_coordinates$parameter, group = ct_coordinates$group,
+      estimate = as.numeric(rep$beta_CT), .se_block = "report",
+      .se_name = "beta_CT", .idx = seq_len(ncol(X_CT)), stringsAsFactors = FALSE
+    ),
+    data.frame(
+      parameter = z_coordinates$parameter, group = z_coordinates$group,
+      estimate = if (z_coordinates$transformed_z) as.numeric(rep$z_group) else
+        beta_of("beta_logz"),
+      .se_block = if (z_coordinates$transformed_z) "report" else "fixed",
+      .se_name = if (z_coordinates$transformed_z) "z_group" else "beta_logz",
+      .idx = seq_len(ncol(X_logz)), stringsAsFactors = FALSE
+    )
   ))
 
   if (fam$family_code >= 1L) {

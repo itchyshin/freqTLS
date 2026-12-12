@@ -8,7 +8,8 @@ tidy_parameters(
   fit,
   conf.int = TRUE,
   conf.level = 0.95,
-  method = c("wald", "profile")
+  method = c("wald", "profile"),
+  probs = NULL
 )
 }
 \arguments{
@@ -20,6 +21,10 @@ tidy_parameters(
 \item{conf.level}{Confidence level for the interval (default \code{0.95}).}
 
 \item{method}{Either \code{"wald"} (default) or \code{"profile"}.}
+
+\item{probs}{Optional symmetric probabilities for the lower limit, midpoint
+probability (0.5), and upper limit. For example, \code{c(0.1, 0.5, 0.9)}
+selects an 80\% confidence interval. Supply either \code{probs} or \code{conf.level}.}
 }
 \value{
 A \link[tibble:tibble]{tibble} with one row per fitted parameter and
@@ -40,7 +45,7 @@ intervals. Constant and one-hot shape designs report natural-scale shape
 estimates. General shape designs report their regression coefficients on the
 fitted link scale because a slope has no natural-scale back-transform. Wald
 intervals for natural-scale parameters are computed on the internal (link) scale as
-\verb{estimate +/- z * std.error} and then back-transformed to the natural scale,
+\verb{estimate +/- t * std.error} and then back-transformed to the natural scale,
 so they respect each parameter's bounds (for example \code{z > 0}, \verb{0 < low < up})
 and are equivariant under the link. For \code{CTmax} (identity link) this is the
 usual symmetric Wald interval.

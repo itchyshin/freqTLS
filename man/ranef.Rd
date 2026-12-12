@@ -5,8 +5,6 @@
 \alias{ranef.profile_tls}
 \title{Random-effect BLUPs (conditional modes) for a freqTLS fit}
 \usage{
-ranef(object, ...)
-
 \method{ranef}{profile_tls}(object, ...)
 }
 \arguments{
@@ -25,13 +23,14 @@ BLUPs) with their conditional standard errors, for a fit with a random
 intercept on any of \code{CTmax}, \code{log_z}, \code{low}, or \code{log_k}
 (\verb{<param> ~ <fixed> + (1 | group)}). It errors for a fixed-effects-only fit.
 Each BLUP is a deviation on its coordinate's internal scale: \code{CTmax} in degrees
-C, \code{log_z} on \code{log(z)}, \code{low} on \code{logit(low)}, \code{log_k} on \code{log(k)}. When several
+C, \code{log_z} on \code{log(z)}, \code{low} on the logit of its position within the
+lower asymptote bounds, and \code{log_k} on \code{log(k)}. When several
 REs are present the rows are stacked in \code{CTmax}, \code{log_z}, \code{low}, \code{log_k} order.
 }
 \examples{
 d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                   times = c(30, 60, 120, 240, 480), tref = 60,
-                  re_sd = 1.5, n_re_groups = 12, seed = 42)
+                  re_sd = 1.5, n_re_groups = 12, re_group_name = "colony", seed = 42)
 fit <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          CTmax ~ 1 + (1 | colony)),

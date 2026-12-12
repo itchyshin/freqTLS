@@ -12,8 +12,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
                       fig.height = 4.5, dpi = 96)
 ```
 
-We fit the Snow-gum PSII example from the
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/) with freqTLS.
+This example revisits the Snow-gum PSII data used in the
+[pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd) with freqTLS.
 The experimental Beta family models the proportion of photosystem-II function
 retained after heat exposure.
 
@@ -27,20 +27,22 @@ data(snowgum_psii)
 Fv/Fm estimates the maximum efficiency of photosystem II. Here `fvfm_prop`
 is the ratio of the post-exposure measurement to its pre-exposure value.
 The 394-row object is byte-identical to the pinned bayesTLS object.
-A Beta density accepts values strictly between zero and one, so
-`standardize_data()` clamps observed zeros to a small positive value and
-reports the adjustment in a warning.
+This example treats retained proportions below 0.1 as left-censored, using
+0.1 as an illustrative cutoff on the ratio scale. A detection limit given for
+raw final Fv/Fm would need conversion for each row using its initial Fv/Fm.
+The Beta likelihood uses the probability below the chosen limit for censored rows. The comparison vignette reproduces the older July analysis with
+its boundary adjustment.
 
 ```{r data}
 leaf_std <- standardize_data(
   snowgum_psii,
   temp = "Temp", duration = "Time", proportion = "fvfm_prop",
-  duration_unit = "minutes"
+  duration_unit = "minutes", detection_limit = 0.1
 )
-table(snowgum_psii$recovery)
+table(leaf_std$recovery, leaf_std$left_censored)
 ```
 
-## Locked model
+## Model
 
 Recovery condition has direct effects on `CTmax` and `z`; plant supplies one
 independent random intercept on `CTmax`; `low`, `up`, and `k` are shared. The
@@ -73,9 +75,9 @@ names(leaf_table)[names(leaf_table) == "median"] <- "estimate"
 leaf_table
 ```
 
-The population-level fit places the one-hour relative `CTmax` at 45.7 °C
-after dark recovery and 44.1 °C after light recovery. These temperatures locate the midpoint
-of the fitted retained-efficiency response for each recovery condition.
+The CTmax rows above locate the one-hour midpoint of retained PSII function for
+each recovery condition. This teaching model includes a plant intercept. The
+later supplement also considers run and array effects for the split-plot design.
 
 ```{r eye, fig.alt="Independently scaled Wald Confidence Eyes for Snow-gum CTmax and z after Dark and Light recovery, shown as outlined lenses with hollow estimates."}
 plot_confidence_eye(leaf_fit, parm = c("CTmax", "z"), method = "wald")

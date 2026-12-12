@@ -30,18 +30,18 @@ bibentry(
   bibtype = "Misc",
   title = "Data for: Thermal Limits of Survival and Reproduction Depend on Stress Duration: A Case Study of Drosophila suzukii",
   author = c(
-    person("Michael", "Orsted"), person("Quentin", "Willot"),
+    person("Michael", "Ørsted"), person("Quentin", "Willot"),
     person("Andreas Kirk", "Olsen"), person("Viktor", "Kongsgaard"),
     person("Johannes", "Overgaard")
   ),
   year = "2024",
-  doi = "10.5281/zenodo.10602268",
+  doi = "10.5281/zenodo.10821572",
   note = "Dataset, CC BY 4.0"
 )
 
 bibentry(
   bibtype = "Misc",
-  title = "Data for: Interspecific Differences in Thermal Tolerance Landscape Explain Aphid Community Abundance under Climate Change",
+  title = "Interspecific Differences in Thermal Tolerance Landscape Explain Aphid Community Abundance under Climate Change",
   author = c(
     person(c("Y", "J"), "Li"), person(c("S", "Y"), "Chen"),
     person(c("L", "B"), "Jorgensen"), person("J", "Overgaard"),
@@ -57,28 +57,31 @@ bibentry(
 )
 
 bibentry(
-  bibtype = "Misc",
-  title = "Thermal Load Sensitivity of Photosystem II in Snow Gum",
-  author = c(
-    person("Pieter A.", "Arnold")
-  ),
+  bibtype = "Article",
+  title = paste("Towards a standard approach to investigating the Thermal Load",
+                "Sensitivity of photosystem II via chlorophyll fluorescence"),
+  author = c(person("Pieter A.", "Arnold"), person(family = "Harris"),
+             person(family = "Aitken"), person(family = "Hoek"),
+             person(family = "Cook"), person(family = "Leigh"),
+             person(family = "Nicotra")),
+  journal = "bioRxiv",
   year = "2026",
-  doi = "10.64898/2026.04.09.717599",
-  note = paste(
-    "Snow-gum PSII study. The installed teaching dataset is redistributed",
-    "under the MIT licence from the bayesTLS 1.3.0 data component.",
-    "See inst/COPYRIGHTS and doi:10.5281/zenodo.21403347."
-  )
+  doi = "10.64898/2026.04.09.717599"
+)
+
+bibentry(
+  bibtype = "Misc",
+  title = "pieterarnold/TLS_FvFm: Pre-print version",
+  author = person("Pieter", "Arnold"),
+  year = "2026",
+  doi = "10.5281/zenodo.21403347",
+  note = "Dataset, Zenodo, MIT licence"
 )
 
 bibentry(
   bibtype = "Misc",
   title = "Data and Code for: Oxygen Availability and Oxygen Delivery but Not Oxidative Stress Shape Heat Tolerance in Diploid and Triploid Zebrafish Larvae",
-  author = c(
-    person("S", "Saruhashi"), person(c("J", "G", "J"), "Boerrigter"),
-    person(c("M", "H", "L"), "Hooymans"), person(c("B", "J"), "Sinclair"),
-    person(c("W", "C", "E", "P"), "Verberk")
-  ),
+  author = person("Stefane", "Saruhashi"),
   year = "2026",
   doi = "10.5281/zenodo.20075355",
   note = paste(
@@ -87,9 +90,19 @@ bibentry(
   )
 )
 
-citFooter(paste(
-  "The brown-shrimp and life-stage zebrafish data were obtained from the",
-  "CC BY 4.0 bayesTLS distribution; please cite bayesTLS when using them.",
-  "Other datasets retain their component-specific licences and citations;",
-  "see the entries above and inst/COPYRIGHTS in the source package."
-))
+bibentry(
+  bibtype = "Article",
+  title = paste("Oxygen availability and oxygen delivery but not oxidative stress",
+                "shape heat tolerance in diploid and triploid zebrafish larvae"),
+  author = c(person("S", "Saruhashi"), person(c("J", "G", "J"), "Boerrigter"),
+             person(c("M", "H", "L"), "Hooymans"), person(c("B", "J"), "Sinclair"),
+             person(c("W", "C", "E", "P"), "Verberk")),
+  journal = "Journal of Experimental Biology",
+  year = "2026",
+  volume = "229",
+  number = "10",
+  pages = "jeb251548",
+  doi = "10.1242/jeb.251548"
+)
+
+citFooter("See COPYRIGHTS in the source package for dataset licences and transformations.")

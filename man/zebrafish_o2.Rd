@@ -22,10 +22,11 @@ A data frame with 905 rows and 10 variables:
 }
 }
 \source{
-Saruhashi S, Boerrigter JGJ, Hooymans MHL, Sinclair BJ, Verberk WCEP
+Saruhashi S
 (2026). Data and code for: Oxygen availability and oxygen delivery but not
 oxidative stress shape heat tolerance in diploid and triploid zebrafish
-larvae. Zenodo, \doi{10.5281/zenodo.20075355} (distributed under CC BY 4.0).
+larvae. Zenodo, \doi{10.5281/zenodo.20075355} (\href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}).
+The packaged table standardizes names and durations and records survival counts.
 Associated article: \emph{Journal of Experimental Biology} 229(10): jeb251548,
 \doi{10.1242/jeb.251548}. Raw file:
 \code{system.file("extdata", "data_lethal_TDT_zebrafish_oxygen.csv", package = "freqTLS")}.

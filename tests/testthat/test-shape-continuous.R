@@ -159,7 +159,7 @@ test_that("canonical group predictions work for a shared non-group factor design
                           n_total = "total", n_surv = "survived",
                           duration_unit = "minutes")
   fit <- suppressWarnings(fit_4pl(
-    std, by = "population", ctmax = ~ 0 + population,
+    std, ctmax = ~ 0 + population,
     z = ~ 0 + population, low = ~ population, t_ref = 1,
     family = "binomial", quiet = TRUE
   ))

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** This is the canonical SPEC + plan (doubles as repo `SPEC.md`). Every implementing agent reads this first. Use superpowers:subagent-driven-development / executing-plans; steps use checkbox (`- [ ]`) syntax. Definition of Done is in §2.
 
-**Current goal (1.3.0 private review candidate):** Maintain a focused,
+**Current goal (1.4.0 review candidate):** Maintain a focused,
 experimental maximum-likelihood / profile-likelihood R package whose empirical
 teaching cases follow the pinned `bayesTLS` supplement (rendered 2026-07-14;
 commit `76510412e06c594c96894a1baba1f0e1a34a5aea`). The canonical data,
@@ -17,10 +17,9 @@ scope. The current implementation status, including 1.3.0 candidate additions
 and unsupported boundaries, is maintained in `docs/design/46-capability-matrix.md`
 and `docs/dev-log/known-limitations.md`.
 
-Brown shrimp and life-stage zebrafish are benchmark-only legacy fixtures, not
-active examples. Canonical cases are oxygen-gradient zebrafish, cereal aphids,
+Brown shrimp and life-stage zebrafish are excluded from the package. Canonical cases are oxygen-gradient zebrafish, cereal aphids,
 Snow-gum PSII, and both supported *Drosophila suzukii* endpoints. Censored-time
-and hurdle-productivity analyses remain bayesTLS-only.
+and hurdle-productivity analyses in the supplement use brms directly.
 
 **Architecture:** small purpose-built TMB C++ likelihood with log-logistic
 (default), log-normal, and two midpoint-centred Weibull survival curves
@@ -204,9 +203,8 @@ freqTLS/
 | `R/plotting.R` | survival curves, tdt curve, surface, **Confidence-Eye** profile/interval plots (§13) | **gllvmTMB `R/plot-loadings-confidence-eye.R` + `R/loading-uncertainty-helpers.R` (`.eye_polygon_df`)**; drmTMB `R/plot-corpairs.R`, `R/profile.R:495-525` |
 | `R/extract.R` | `tidy_parameters`,`get_ctmax`,`get_z`,`get_shape` | broom-style, new |
 | `R/utils.R` | name-mapping, transforms, clamps, `%||%` | `R/profile.R:775-785` |
-| `R/data.R` | docs and source-specific attribution for all seven shipped development datasets, including the R-SHRIMP and Snow-gum rights boundaries | drmTMB data docs |
-| installed raw CSVs + `standardize_data(mortality = ...)` | reconstruct shrimp counts from the vendored proportion at fit time (R-SHRIMP) | — |
-| `data-raw/build_benchmark_cache.R` | maintainer-run: fit bayesTLS + two-stage → version-stamped cache | — |
+| `R/data.R` | docs and source-specific attribution for the four teaching datasets | drmTMB data docs |
+| `data-raw/build_canonical_comparator_cache.R` | maintainer-run: build version-stamped summaries of the canonical comparison | — |
 
 **DESCRIPTION — `Authors@R`** (synchronized current-development contract):
 ```r
@@ -313,10 +311,8 @@ responses, families, formulas, grouping, `t_ref`, thresholds, and estimands.
   and credible intervals separately. Snow-gum is the locked shared-shape
   analogue. Drosophila mortality compares only the absolute 240-minute LT50
   point; relative direct `z` is not subtracted from absolute Bayesian `z`.
-- **Legacy boundary:** shrimp and life-stage zebrafish remain installed only as
-  unpublished compatibility fixtures. Their historical caches and R-SHRIMP
-  repair tests remain internal and cannot appear in current teaching,
-  navigation, search, or comparison tables.
+- **Legacy boundary:** shrimp and life-stage zebrafish and their derived caches
+  are excluded from the source archive, teaching examples and active comparisons.
 
 ## 13. Visual identity — the Confidence Eye (Florence-owned) + docs/pkgdown/CI
 

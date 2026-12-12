@@ -12,7 +12,8 @@ extract_tdt(
   nboot = 1000L,
   level = 0.95,
   seed = NULL,
-  by = NULL
+  by = NULL,
+  t_ref = NULL
 )
 }
 \arguments{
@@ -23,13 +24,13 @@ extract_tdt(
 An absolute target must lie strictly between the fitted \code{low} and \code{up}
 asymptotes. Temperature-varying shapes also require one crossing inside the
 observed temperature range for each fitted group. Constant or cell-mean
-shapes use the closed form; temperature-varying shapes use a bounded inverse. This target changes
-\code{CTmax} (and \code{T_crit} when requested); returned \code{z} remains the model's
-thermal-sensitivity coordinate at the relative curve midpoint.}
+shapes use the closed form; temperature-varying shapes use a bounded inverse. For temperature-varying shapes, absolute targets also change the reported
+\code{z} to the mean local slope-derived sensitivity over the assay temperature
+range. For constant shapes the relative and absolute sensitivities coincide.}
 
 \item{lethal}{If \code{TRUE}, also derive \code{T_crit} (the damage-rate-floor critical
 temperature, using a one-hour anchor for constant shapes and a bounded
-inverse at the equivalent duration for temperature-varying shapes. \code{rate}
+one-hour crossing with the mean local absolute-curve slope for varying shapes. \code{rate}
 is log-uniform over \code{TC_rate_range}.}
 
 \item{TC_rate_range}{Two finite positive damage-rate floor endpoints (percent
@@ -50,6 +51,9 @@ requested/converged/failed counts remain available. The examples request
 
 \item{by}{Optional name or names of source-data grouping columns; defaults to
 the fit moderator. Crossed cell-means fits can report multiple columns.}
+
+\item{t_ref}{Reference duration in minutes for the reported CTmax.
+The default uses the fitted reference duration.}
 }
 \value{
 A list with \verb{$z}, \verb{$CTmax}, (\verb{$T_crit} when \code{lethal}), and \verb{$meta}.
@@ -57,12 +61,12 @@ Each quantity is \verb{list(draws = <tibble>, summary = <tibble>)}. Column names
 follow bayesTLS: \code{z_median/z_lower/z_upper} for z; \code{temp_median/temp_lower/ temp_upper} for CTmax and T_crit; per-draw value columns are \code{z} / \code{temp}.
 \verb{$meta$tref} records the reference time; \verb{$meta$duration_unit} is retained
 when the input is a \code{\link[=fit_4pl]{fit_4pl()}} workflow. \verb{$meta$z_definition} clarifies
-that \code{z} remains the relative-midpoint model coordinate even when an
-absolute target was used. \verb{$meta$interval_counts} records usable refits and
+which thermal sensitivity is reported. \verb{$meta$interval_counts} records usable refits and
 the status of each percentile interval.
 }
 \description{
-The frequentist analogue of \code{bayesTLS::extract_tdt()}. Runs a parametric bootstrap
+Runs a parametric bootstrap. For the shared workflow with current bayesTLS,
+start with \code{\link[=tls]{tls()}} and \code{\link[=get_tls_est]{get_tls_est()}}.
 (via the freqTLS engine), derives the thermal-death-time quantities on each
 replicate, and returns the same nested \verb{$z} / \verb{$CTmax} / \verb{$T_crit} structure
 (each a list of \code{draws} + \code{summary}). Each row of a per-replicate table is a

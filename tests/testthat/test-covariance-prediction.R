@@ -47,7 +47,7 @@ test_that("conditional prediction selects centered effects from each block", {
   nd$species <- "unseen"
   expect_error(predict(fit, nd, re.form = "conditional"), "unseen")
   expect_equal(predict(fit, nd, type = "parameters", re.form = "population"), base)
-  expect_message(invisible(capture.output(print(fit))), "Random intercept on CTmax: .*gr")
+  expect_output(print(fit), "Random intercept on CTmax: .*gr")
 
   shuffled <- fit_tls(
     spec, data = d[rev(seq_len(nrow(d))), ], family = "binomial",

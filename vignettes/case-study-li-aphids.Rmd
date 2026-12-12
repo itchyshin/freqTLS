@@ -15,7 +15,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
 Start with the six-day-old cereal aphids to compare the heat tolerance of
 three species at the same age. The optional all-age extension lets both
 `CTmax` and `z` vary with age as well as species. Both fits follow the heat
-branch of the [`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/).
+branch of the [pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd).
 
 ```{r setup}
 library(freqTLS)

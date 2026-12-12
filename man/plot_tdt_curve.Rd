@@ -5,17 +5,18 @@
 \title{Plot the thermal death-time (TDT) curve: survival-threshold time vs temperature}
 \usage{
 plot_tdt_curve(
-  fit,
+  object,
   p = NULL,
   temps = NULL,
   panels = c("log", "linear", "both"),
   colour = NULL,
   target_surv = NULL,
-  ...
+  ...,
+  fit
 )
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
 \code{\link[=fit_4pl]{fit_4pl()}}. Workflow objects retain the standardized duration unit.}
 
 \item{p}{\code{NULL} (default) for the fitted relative midpoint, or an absolute
@@ -35,6 +36,8 @@ use the group colour aesthetic.}
 "relative", or "absolute" (which means 0.5).}
 
 \item{...}{Reserved; must be empty.}
+
+\item{fit}{Deprecated name for \code{object}.}
 }
 \value{
 A ggplot for one panel. For panels = both, returns a patchwork object

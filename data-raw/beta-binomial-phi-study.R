@@ -15,7 +15,7 @@
 # Maintainer-run. NOT in CI. Re-run from the package root:
 #   Rscript data-raw/beta-binomial-phi-study.R          # full (~20 min)
 #   Rscript data-raw/beta-binomial-phi-study.R smoke     # tiny smoke run
-# Output: inst/extdata/beta_binomial_phi_results.rds (retained generated evidence;
+# Output: data-raw/results/beta_binomial_phi_results.rds (retained generated evidence;
 # no active article currently consumes it).
 # ---------------------------------------------------------------------------
 
@@ -106,7 +106,7 @@ out <- list(
                 "bootstrap is a middle ground. Not a clamping artefact.")))
 
 dir.create("inst/extdata", showWarnings = FALSE, recursive = TRUE)
-saveRDS(out, "inst/extdata/beta_binomial_phi_results.rds")
-cat(sprintf("\nwrote inst/extdata/beta_binomial_phi_results.rds (%.1f min)\n", elapsed))
+saveRDS(out, "data-raw/results/beta_binomial_phi_results.rds")
+cat(sprintf("\nwrote data-raw/results/beta_binomial_phi_results.rds (%.1f min)\n", elapsed))
 cat("\n--- phi summary ---\n"); print(phi_summary, row.names = FALSE)
 cat("\n--- coverage ---\n"); print(coverage, row.names = FALSE)

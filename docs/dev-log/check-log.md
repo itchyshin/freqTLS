@@ -3849,3 +3849,20 @@ option and the fitting engines and defaults are outside its scope.
   comparison passed. An explicit zero correlation also reproduces the
   omitted-argument result.
 - Regenerated the simulator reference with the roxygen2 Rd roclet.
+
+## 2026-12-12 freqTLS 1.4.0 integration
+
+- `git merge-tree --write-tree 96ceb9b cee24d2` returned tree
+  `cdfbf4e700b9483462672d00668c459747cc910a`, equal to the prechecked
+  December merge `0ce8677`.
+- `Rscript --vanilla .unlazy/freqtls-140/check-fit-starts.R .` returned
+  50 finite pairs, 50 positive-definite automatic Hessians, and zero
+  material improvements from the warm start.
+- `Rscript --vanilla .unlazy/freqtls-140/check-comparator-designs.R . <library>`
+  matched four design spans against each of bayesTLS d8f4b12 and c908218.
+- `Rscript --vanilla tools/build-site.R .` and
+  `python3 tools/check-generated-site.py pkgdown-site` returned
+  `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK` for 103 pages and 106 images in
+  the integration checkout. The frozen-source replay remains open.
+- Source change and regression details are in
+  `docs/dev-log/after-task/2026-12-12-freqtls-140-review-implementation.md`.

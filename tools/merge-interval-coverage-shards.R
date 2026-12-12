@@ -14,7 +14,7 @@ if (is.na(shard_count) || shard_count < 1L ||
 }
 
 setwd(source_root)
-source("R/coverage_checks.R")
+source("tools/interval-coverage-checks.R")
 output_path <- coverage_canonical_output_path(output_path)
 merged_checkpoint <- paste0(output_path, ".checkpoint.rds")
 if (file.exists(output_path)) {
