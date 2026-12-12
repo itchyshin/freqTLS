@@ -5,6 +5,9 @@
 * The unpublished brown-shrimp and life-stage zebrafish datasets and their
   legacy caches are no longer bundled. The oxygen-gradient zebrafish dataset
   remains available as `zebrafish_o2`.
+* For a grouped prediction, the fitted factor column and the compatibility
+  `group` column must agree if you supply both. Supply either one to choose
+  the fitted group.
 * The default damage-rate floor in `derive_tcrit()` is the geometric midpoint
   of 0.1 and 1 percent per hour, matching the default in `tls()`. Supply
   `rate = 1` to reproduce the previous result.
