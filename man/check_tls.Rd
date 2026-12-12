@@ -14,23 +14,19 @@ check_tls(fit)
 Invisibly, a character vector of the diagnostic codes that fired.
 }
 \description{
-\code{check_tls()} re-runs the data-adequacy diagnostics
-on a fitted \code{profile_tls} object, including the two post-fit checks that
-\code{\link[=fit_tls]{fit_tls()}} cannot run before the model exists: whether any fitted \code{CTmax} is
-extrapolated beyond the assayed temperatures (item 7), and whether \code{phi} has
-reached the binomial limit (item 8). Each concern is emitted as a
-\code{\link[cli:cli_warn]{cli::cli_warn()}}. Use it to audit a fit, or after \code{\link[=suppressWarnings]{suppressWarnings()}} around
-\code{\link[=fit_tls]{fit_tls()}}.
-}
-\details{
-The profile-geometry diagnostics (items 9-12) are emitted by \code{\link[=confint]{confint()}} and
-\code{\link[=profile]{profile()}} when those are called, not here, because they require the profile
-likelihood.
+\code{check_tls()} reviews the data and design of a fitted model. It also
+reports \code{ctmax_extrapolated} when a fitted midpoint lies outside the assay
+temperatures, \code{phi_binomial_limit} when the beta-binomial dispersion is
+near the binomial limit, and \code{non_pd_hessian} when the fitted curvature
+cannot support Wald intervals. Use \code{\link[=confint]{confint()}} or \code{\link[=profile]{profile()}} to inspect
+interval and profile diagnostics for a specific parameter.
 }
 \section{Recovery guide}{
 
 The warning code returned by \code{check_tls()} identifies the next action:
 \itemize{
+\item \code{non_pd_hessian}: inspect \code{\link[=diagnose_tdt_fit]{diagnose_tdt_fit()}} and the fitted model.
+Simplify a weakly identified model before interpreting its estimates.
 \item \code{temps}: assay at least three distinct temperatures spanning the survival
 transition.
 \item \code{durations} / \code{durations_per_temp}: assay at least three distinct durations

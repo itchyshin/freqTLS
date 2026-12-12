@@ -156,6 +156,14 @@ is a cross-check, not proof of correctness; shared data or model errors can
 make both packages agree.
 }
 
+\section{Matching a grouped constant-shape fit}{
+
+Use explicit cell-mean formulas for the midpoint coordinates and set all
+three shape formulas to \code{~ 1} in both packages. For example,
+\code{bayesTLS::fit_4pl(std, ctmax = ~ 0 + group, z = ~ 0 + group, low = ~ 1, up = ~ 1, k = ~ 1)}
+matches the corresponding constant-shape specification in freqTLS.
+}
+
 \section{Before interpretation}{
 
 Run \code{\link[=check_tls]{check_tls()}} before interpreting the fit. It gives a concrete recovery

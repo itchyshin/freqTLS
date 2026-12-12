@@ -220,8 +220,11 @@ increase in exposure duration lowers the fitted midpoint temperature by
 about 3.9 °C.
 
 `fit_4pl()` prints its effective `low`, `up`, and `k` formulas. The
-defaults are constant (`~ 1`) to match the benchmark configuration. For
-an explicit matched comparison, pass the same shape formulas to each
+defaults are constant (`~ 1`) in the ungrouped default benchmark
+configuration. The `by` shortcut fits temperature-varying shapes by
+group. Explicit midpoint formulas retain constant shapes unless you also
+supply shape formulas or select the compatibility preset. For an
+explicit matched comparison, pass the same shape formulas to each
 package; for example, keep `low = ~ 1`, `up = ~ 1`, and `k = ~ 1` in
 freqTLS when the comparator uses constant asymptotes and steepness. See
 the comparison vignette for complete specifications.
@@ -262,7 +265,8 @@ parameters; this example demonstrates the interface, not recovery
 guarantees for every design.
 
 For per-group `CTmax` and `z`, standardize a dataset that contains the
-grouping column, then pass matching formulas exactly as in `bayesTLS`:
+grouping column and supply explicit cell means for both parameters. This
+example uses constant shapes:
 
 ``` r
 grouped_dat <- simulate_tls(
@@ -284,11 +288,14 @@ tidy_parameters(grouped_fit)[
 ]
 ```
 
-For a matched constant-shape comparison, pass the shape formulas
-explicitly to **both** fitters. For example, use `ctmax = ~ 0 + group`,
-`z = ~ 0 + group`, and `low = ~ 1, up = ~ 1, k = ~ 1`. The `by`
-shorthand instead gives groups separate shape intercepts and temperature
-slopes.
+Match the model in bayesTLS by specifying its shape formulas explicitly:
+
+``` r
+bayesTLS::fit_4pl(
+  grouped_std, ctmax = ~ 0 + group, z = ~ 0 + group,
+  low = ~ 1, up = ~ 1, k = ~ 1, t_ref = 60
+)
+```
 
 Use `tls()` for headline estimates, `get_tls_est()` for tables and
 draws, `predict_survival_curves()` for survival bands, and
@@ -514,10 +521,10 @@ introduced by **Daniel W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa,
 and Patrice Pottier** in the
 [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package. The
 model and the mapping from the 4PL midpoint slope to `z` and `CTmax` are
-theirs. `freqTLS` is a likelihood implementation of that framework.
-Please cite the paper: Noble et al. (2026, *bioRxiv*,
-[doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378));
-when you use `freqTLS`; run `citation("freqTLS")` for all entries.
+theirs. `freqTLS` is a likelihood implementation of that framework. Cite
+Noble et al. (2026, *bioRxiv*,
+[doi:10.64898/2026.07.16.738378](https://doi.org/10.64898/2026.07.16.738378))
+when you use `freqTLS`. Run `citation("freqTLS")` for all entries.
 `freqTLS` contributes a TMB implementation for maximum-likelihood
 fitting, the direct `CTmax`/`z` reparameterisation that makes both
 quantities directly profile-able, and profile-likelihood confidence

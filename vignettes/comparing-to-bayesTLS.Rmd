@@ -46,6 +46,29 @@ identical:
 5. resolved reference-time unit;
 6. relative or absolute threshold and reported estimand.
 
+The grouped `by` shortcut fits a shape intercept and temperature slope in
+each group. To compare a grouped constant-shape model, use explicit group
+formulas and `low = ~ 1`, `up = ~ 1`, and `k = ~ 1` in both packages.
+For example, with minute-scale standardized data and a grouping column
+called `group`:
+
+```{r matched-bayes-formula, eval = FALSE}
+bayesTLS::fit_4pl(
+  std, ctmax = ~ 0 + group, z = ~ 0 + group,
+  low = ~ 1, up = ~ 1, k = ~ 1, t_ref = 60
+)
+```
+
+| freqTLS | bayesTLS |
+|---|---|
+| `CTmax` in degrees Celsius | `CTmaxdev + T_bar` |
+| `log_z` and `log_k` | `logz` and `logk` |
+| `low` and `up` coefficients on their half-band logit scales | `lowraw` and `upraw` |
+
+Use `freqTLS::` and `bayesTLS::` prefixes when both packages are loaded.
+Several exported names coincide, including `fit_4pl()`, `tls()`, and
+`standardize_data()`.
+
 The comparison uses the
 [pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd) rendered
 2026-07-14 from commit

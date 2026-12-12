@@ -1,15 +1,8 @@
 #' Identifiability and data-adequacy diagnostics for thermal-load-sensitivity fits
 #'
-#' freqTLS emits explicit identifiability warnings rather than letting weak
-#' data quietly produce confident-looking estimates. This is the package's
-#' clearest value-add over the Bayesian path. The diagnostic contract splits into
-#' two groups:
-#'
-#' * **Data-adequacy (1-8)** depend only on the data and design and are checked by
-#'   `check_tls_data()`, which [fit_tls()] runs before optimising. They are also
-#'   surfaced after the fact by [check_tls()].
-#' * **Profile-geometry (9-12)** depend on the profile likelihood and are emitted
-#'   by the profiling code in `R/profile.R` / `R/confint.R`.
+#' Data-adequacy diagnostics check whether the assay supports a fitted thermal
+#' curve. Profile diagnostics check whether a confidence interval closes
+#' on both sides of the estimate.
 #'
 #' All warnings use [cli::cli_warn()] so they can be caught with
 #' [withCallingHandlers()] / [tryCatch()] and silenced with
@@ -237,21 +230,18 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 
 #' Report identifiability diagnostics for a fitted model
 #'
-#' `check_tls()` re-runs the data-adequacy diagnostics
-#' on a fitted `profile_tls` object, including the two post-fit checks that
-#' [fit_tls()] cannot run before the model exists: whether any fitted `CTmax` is
-#' extrapolated beyond the assayed temperatures (item 7), and whether `phi` has
-#' reached the binomial limit (item 8). Each concern is emitted as a
-#' [cli::cli_warn()]. Use it to audit a fit, or after [suppressWarnings()] around
-#' [fit_tls()].
-#'
-#' The profile-geometry diagnostics (items 9-12) are emitted by [confint()] and
-#' [profile()] when those are called, not here, because they require the profile
-#' likelihood.
+#' `check_tls()` reviews the data and design of a fitted model. It also
+#' reports `ctmax_extrapolated` when a fitted midpoint lies outside the assay
+#' temperatures, `phi_binomial_limit` when the beta-binomial dispersion is
+#' near the binomial limit, and `non_pd_hessian` when the fitted curvature
+#' cannot support Wald intervals. Use [confint()] or [profile()] to inspect
+#' interval and profile diagnostics for a specific parameter.
 #'
 #' @section Recovery guide:
 #' The warning code returned by `check_tls()` identifies the next action:
 #'
+#' * `non_pd_hessian`: inspect [diagnose_tdt_fit()] and the fitted model.
+#'   Simplify a weakly identified model before interpreting its estimates.
 #' * `temps`: assay at least three distinct temperatures spanning the survival
 #'   transition.
 #' * `durations` / `durations_per_temp`: assay at least three distinct durations

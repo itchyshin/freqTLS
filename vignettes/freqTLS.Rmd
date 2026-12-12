@@ -28,9 +28,8 @@ Bayesian [`bayesTLS`](https://github.com/daniel1noble/bayesTLS) package.
 The default is the log-logistic 4PL used for the matched bayesTLS benchmark;
 `fit_tls()` also supports log-normal and two midpoint-centred Weibull curves
 (see `vignette("model-math")`). The thermal-load-sensitivity modelling framework
-was introduced by Daniel W. A. Noble,
-Pieter A. Arnold, and Patrice Pottier; see
-`vignette("comparing-to-bayesTLS")` for the comparison boundary.
+is described by Daniel W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa, and
+Patrice Pottier. See `vignette("comparing-to-bayesTLS")` for the comparison.
 
 This tutorial simulates a survival assay, fits the thermal curve, and shows how to
 read the estimates and confidence intervals. After installation, the example runs
@@ -126,7 +125,8 @@ at the same relative threshold by that amount.
 ### Formula interface
 
 Use `ctmax` and `z` to model supported moderators in `fit_4pl()`. Use the `by`
-shorthand, such as `by = "population"`, to apply the same grouping to both. The engine also exposes the explicit 4PL formula grammar
+shorthand, such as `by = "population"`, to fit a separate `CTmax`, `z`, and set of temperature-varying shape formulas
+for each observed group. The engine also exposes the explicit 4PL formula grammar
 through `tls_bf()`: the response is survival counts, `time()` identifies duration,
 and `temp()` identifies assay temperature. The following formula fits the
 default log-logistic 4PL rather than an ordinary linear model; it matches the
@@ -196,8 +196,8 @@ A tidy, broom-style table reports constant and cell-mean shapes on the natural
 scale, while general shape coefficients and their Wald limits remain on the
 fitted link scale. Its `scale` column describes the displayed estimate and
 confidence limits: it says `natural` for response-scale estimates and names the
-link for general shape coefficients. Covariate-model `z` rows are exponentiated
-multipliers on the natural scale. Dedicated extractors are useful when a later
+link for general coefficients. A `z` row gives thermal sensitivity on the
+response scale, while a general `log_z:` coefficient is on the log scale. Dedicated extractors are useful when a later
 analysis needs only the headline quantities:
 
 ```{r tidy}
@@ -280,14 +280,14 @@ covariate, and hierarchical models.
 
 **Other families.** Besides `"beta_binomial"`, `fit_tls()` accepts `"binomial"`
 (no overdispersion) and `"beta"` (a continuous proportion in (0, 1) with no trials
-column; the runnable example below uses simulated beta data).
+column). The detection-limit example uses simulated Beta data.
 
 **Grouped `CTmax` and `z`.** Put a grouping factor on a sub-parameter to estimate a
 separate, directly profile-able `CTmax` and `z` per group, with one shared curve
-shape (the `bayesTLS` constant-shape configuration). In the formula, `z` enters on
-its internal log scale as `log_z` (and steepness as `log_k`), so the grouped term is
-written `log_z ~ group`. Intervals are still requested by the natural-scale name
-(`z:cool`, not `log_z:cool`) — `confint()` converts internally:
+shape. This explicit formula differs from the temperature-varying shape
+defaults of the `fit_4pl(by = "group")` shortcut. In the formula, write
+`log_z ~ group`. Request intervals for the response-scale quantity using a
+name such as `z:cool`.
 
 ```{r grouped}
 dat_grp <- simulate_tls(

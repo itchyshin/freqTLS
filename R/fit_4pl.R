@@ -205,6 +205,12 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #' @return A `freq_tls` workflow with `$call`, `$fit` (the engine fit), `$data`,
 #'   `$formula`, and `$meta` (threshold, t_ref, bounds, temp_mean, response_type,
 #'   family, grouped, moderators, method).
+#' @section Matching a grouped constant-shape fit:
+#' Use explicit cell-mean formulas for the midpoint coordinates and set all
+#' three shape formulas to `~ 1` in both packages. For example,
+#' `bayesTLS::fit_4pl(std, ctmax = ~ 0 + group, z = ~ 0 + group, low = ~ 1, up = ~ 1, k = ~ 1)`
+#' matches the corresponding constant-shape specification in freqTLS.
+#'
 #' @section Before interpretation:
 #' Run [check_tls()] before interpreting the fit. It gives a concrete recovery
 #' action for each data-adequacy warning; `vignette("profile-likelihood")`
