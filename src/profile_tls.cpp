@@ -33,6 +33,25 @@ TMB_ATOMIC_VECTOR_FUNCTION(profile_tls_expm1, 1,
   px[0] = py[0] * exp(tx[0]);
 )
 
+// For b ~ N(0, sd^2 L L^T), solve L v = b and account for the Jacobian
+// of the solve. The parameters b remain the actual group deviations.
+template<class Type>
+Type profile_tls_covariance_nll(const vector<Type>& b, int offset,
+                                const matrix<Type>& L, const Type& sd)
+{
+  vector<Type> v(L.rows());
+  Type nll = Type(0.0);
+  for (int i = 0; i < L.rows(); ++i) {
+    Type residual = b(offset + i);
+    for (int j = 0; j < i; ++j) {
+      residual -= L(i, j) * v(j);
+    }
+    v(i) = residual / L(i, i);
+    nll += log(L(i, i)) - dnorm(v(i), Type(0.0), sd, true);
+  }
+  return nll;
+}
+
 template<class Type>
 Type objective_function<Type>::operator()()
 {
@@ -73,7 +92,7 @@ Type objective_function<Type>::operator()()
   DATA_IVECTOR(re_index);  // legacy first CTmax random-intercept index
   DATA_IMATRIX(re_index_CT); // flattened indices, one crossed CTmax RE per column
   DATA_IVECTOR(re_sd_index_CT); // SD component index per flattened CTmax level
-  DATA_INTEGER(n_re_CT_terms); // number of independent CTmax grouping factors
+  DATA_INTEGER(n_re_CT_terms); // number of CTmax grouping factors
   DATA_IVECTOR(re_index_logz); // 0-based random-intercept group per obs (log_z RE)
   DATA_IVECTOR(re_index_low);  // 0-based random-intercept group per obs (low RE)
   DATA_IVECTOR(re_index_logk); // 0-based random-intercept group per obs (log_k RE)
@@ -86,7 +105,7 @@ Type objective_function<Type>::operator()()
   PARAMETER_VECTOR(beta_logz);  // log(z) coefficients (per design column)
   PARAMETER(log_phi);           // log precision (beta-binomial and Beta)
   PARAMETER_VECTOR(b_CT);       // CTmax random intercepts (empty vector => no RE)
-  PARAMETER_VECTOR(log_sd_CT);  // one log SD per independent CTmax grouping factor
+  PARAMETER_VECTOR(log_sd_CT);  // one log SD per CTmax grouping factor
   PARAMETER_VECTOR(b_logz);     // log(z) random intercepts (empty vector => no RE)
   PARAMETER(log_sd_logz);       // log SD of the log(z) random intercept
   PARAMETER_VECTOR(b_low);      // lower-asymptote random intercepts (empty => no RE)
@@ -256,8 +275,21 @@ Type objective_function<Type>::operator()()
   // Random-intercept prior on CTmax. Skipped when there is no RE, so the no-RE
   // negative log-likelihood is byte-identical to the fixed-effects model.
   if (b_CT.size() > 0) {
+    // Optional fields are absent for independent blocks and older TMB inputs.
+    int structured_term = -1;
+    if (!Rf_isNull(getListElement(this->data, "re_covariance_chol_CT"))) {
+      DATA_MATRIX(re_covariance_chol_CT);
+      DATA_INTEGER(re_covariance_CT_term);
+      DATA_INTEGER(re_covariance_CT_offset);
+      structured_term = re_covariance_CT_term;
+      Type sd_CT = exp(log_sd_CT(structured_term));
+      nll += profile_tls_covariance_nll(b_CT, re_covariance_CT_offset,
+                                        re_covariance_chol_CT, sd_CT);
+    }
     for (int j = 0; j < b_CT.size(); ++j) {
-      Type sd_CT_j = exp(log_sd_CT(re_sd_index_CT(j)));
+      int term = re_sd_index_CT(j);
+      if (term == structured_term) continue;
+      Type sd_CT_j = exp(log_sd_CT(term));
       nll -= dnorm(b_CT(j), Type(0.0), sd_CT_j, true);
     }
   }
@@ -265,7 +297,12 @@ Type objective_function<Type>::operator()()
   // negative log-likelihood is byte-identical to the fixed-effects model.
   if (b_logz.size() > 0) {
     Type sd_logz = exp(log_sd_logz);
-    nll -= dnorm(b_logz, Type(0.0), sd_logz, true).sum();
+    if (!Rf_isNull(getListElement(this->data, "re_covariance_chol_logz"))) {
+      DATA_MATRIX(re_covariance_chol_logz);
+      nll += profile_tls_covariance_nll(b_logz, 0, re_covariance_chol_logz, sd_logz);
+    } else {
+      nll -= dnorm(b_logz, Type(0.0), sd_logz, true).sum();
+    }
   }
   // Random-intercept priors on low / log_k. Skipped when absent (byte-identical).
   if (b_low.size() > 0) {

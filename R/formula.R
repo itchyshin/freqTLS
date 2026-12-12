@@ -28,10 +28,10 @@
 #' `low`, and `log_k` accept at most one grouping factor each. All random
 #' intercepts are independent; putting the same grouping factor on two or more
 #' coordinates fits separate variances (no correlation term) and warns. Random
-#' intercepts are not supported on the upper asymptote `up`. Phylogenetic
-#' covariance structures (for
-#' example, `gr(species, cov = tree)`) are not implemented; use `bayesTLS` for
-#' that model.
+#' intercepts are not supported on the upper asymptote `up`. A known covariance
+#' matrix may be supplied on `CTmax` or `log_z` using
+#' `(1 | gr(species, cov = A))` and `data2 = list(A = A)` in [fit_tls()].
+#' At most one matrix-backed term is supported per coordinate.
 #'
 #' @section Parser provenance:
 #' The shape of the parser (variadic capture via [substitute()], a per-entry
@@ -237,12 +237,20 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE,
         x = "Got {.code ({deparse1(re_lhs)} | {deparse1(re_group)})}; random slopes are not supported."
       ))
     }
-    if (is.call(re_group) && identical(as.character(re_group[[1L]]), "gr")) {
-      cli::cli_abort(c(
-        "Phylogenetic covariance random effects are not implemented in {.pkg freqTLS}.",
-        x = "Got {.code (1 | {deparse1(re_group)})}.",
-        i = "freqTLS supports only independent {.code (1 | group)} intercepts; use {.pkg bayesTLS} for {.code gr(..., cov = ...)} phylogenetic structures."
-      ))
+    covariance_name <- NULL
+    if (is.call(re_group) && identical(re_group[[1L]], as.name("gr"))) {
+      if (!param %in% c("CTmax", "log_z")) {
+        cli::cli_abort("Matrix-backed random intercepts are supported only on {.code CTmax} and {.code log_z}.")
+      }
+      args <- as.list(re_group)[-1L]
+      arg_names <- names(args)
+      if (length(args) != 2L || is.null(arg_names) ||
+          !identical(arg_names, c("", "cov")) ||
+          !is.name(args[[1L]]) || !is.name(args[[2L]])) {
+        cli::cli_abort("Use {.code gr(group, cov = A)} with bare column and matrix names.")
+      }
+      covariance_name <- as.character(args[[2L]])
+      re_group <- args[[1L]]
     }
     if (!is.name(re_group)) {
       cli::cli_abort(c(
@@ -250,7 +258,7 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE,
         x = "Got {.code {deparse1(re_group)}}; nested / interaction groupings are not supported."
       ))
     }
-    gname <- deparse1(re_group)
+    gname <- as.character(re_group)
     if (!gname %in% names(data)) {
       cli::cli_abort("The random-effects grouping column {.code {gname}} is not in {.arg data}.")
     }
@@ -265,9 +273,14 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE,
         i = "Small-sample coverage of Wald, profile, and bootstrap intervals is under evaluation; no method is recommended here."
       ))
     }
-    list(index = as.integer(g) - 1L, n = nlevels(g),
-         group_levels = levels(g), group_var = gname)
+    spec <- list(index = as.integer(g) - 1L, n = nlevels(g),
+                 group_levels = levels(g), group_var = gname)
+    if (!is.null(covariance_name)) spec$covariance_name <- covariance_name
+    spec
   })
+  if (sum(vapply(re_specs, function(x) !is.null(x$covariance_name), logical(1))) > 1L) {
+    cli::cli_abort("At most one matrix-backed random intercept is supported on {.code {param}}.")
+  }
   if (length(re_specs) > 1L) {
     group_vars <- vapply(re_specs, `[[`, character(1), "group_var")
     if (anyDuplicated(group_vars)) {
@@ -279,7 +292,7 @@ tls_extract_re <- function(rhs_expr, data, param = "CTmax", quiet = FALSE,
         if (tls_same_partition(re_specs[[i]]$index, re_specs[[j]]$index)) {
           cli::cli_abort(c(
             "Random-intercept grouping columns {.val {group_vars[[j]]}} and {.val {group_vars[[i]]}} encode the same grouping partition.",
-            i = "Only one variance component is identifiable for this partition; keep a single random-intercept term."
+            i = "freqTLS supports one random-intercept term per grouping partition on each model coordinate."
           ))
         }
       }
@@ -433,7 +446,7 @@ tls_parse_formula <- function(formula, data, quiet = FALSE) {
       cli::cli_warn(c(
         "Random intercepts on {.val {shared}} share the grouping {.code {gv}}.",
         i = "freqTLS fits these as {.strong independent} variances (no correlation term); any true correlation between the group-level deviations is absorbed into the marginal SDs and the fixed-effect intervals.",
-        i = "For a correlated random effect, use {.pkg bayesTLS}."
+        i = "To estimate correlation between these coordinates' random effects, use {.pkg bayesTLS}."
       ))
     }
   }
