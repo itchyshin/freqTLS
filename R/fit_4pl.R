@@ -150,7 +150,7 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #' @param threshold `"relative"` (default; CTmax/z at the curve midpoint) or
 #'   `"absolute"` (at the `p`-survival level). The fitting backbone currently
 #'   accepts only `"relative"`; obtain absolute-threshold quantities post fit
-#'   with [extract_tdt()] and `target_surv = "absolute"`.
+#'   with [tls()] and `target_surv = "absolute"`.
 #' @param p Survival level for the absolute threshold (default 0.5).
 #' @param t_ref Positive reference exposure time at which CTmax is reported,
 #'   in minutes. When `NULL` (the default), it is `60` minutes (one hour).

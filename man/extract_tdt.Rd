@@ -65,15 +65,11 @@ which thermal sensitivity is reported. \verb{$meta$interval_counts} records usab
 the status of each percentile interval.
 }
 \description{
-Runs a parametric bootstrap. For the shared workflow with current bayesTLS,
-start with \code{\link[=tls]{tls()}} and \code{\link[=get_tls_est]{get_tls_est()}}.
-(via the freqTLS engine), derives the thermal-death-time quantities on each
-replicate, and returns the same nested \verb{$z} / \verb{$CTmax} / \verb{$T_crit} structure
-(each a list of \code{draws} + \code{summary}). Each row of a per-replicate table is a
-derived estimate from one parametric-bootstrap refit: it is a resampled
-frequentist estimate, not a posterior draw. \verb{*_median} is the
-maximum-likelihood point estimate and \verb{*_lower} / \verb{*_upper} are bootstrap
-percentiles.
+Runs a parametric bootstrap and returns \verb{$z}, \verb{$CTmax} and
+optionally \verb{$T_crit}, each with a summary and one estimate per refit.
+Use \code{\link[=tls]{tls()}} with \code{method = "bootstrap"} and \code{\link[=get_tls_est]{get_tls_est()}} for new code.
+\verb{*_median} stores the maximum-likelihood point estimate. The interval
+columns give bootstrap percentiles.
 Absolute-target bootstrap values are calculated or inverted for each refit.
 A draw whose target lies outside its refit's asymptotes, or has no unique
 crossing for a temperature-varying shape, is retained as \code{NA} with

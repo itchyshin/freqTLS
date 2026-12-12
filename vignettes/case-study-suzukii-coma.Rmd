@@ -88,9 +88,11 @@ coma_shape
 coma_table <- tls(coma_fit, by = "sex", lethal = FALSE, method = "wald")$summary
 names(coma_table)[names(coma_table) == "median"] <- "estimate"
 coma_table
+coma_female <- subset(coma_table, quantity == "CTmax" &
+                      tolower(substr(sex, 1, 1)) == "f")$estimate
 ```
 
-For females, the fitted one-hour relative `CTmax` is 36.5 °C. At that
+For females, the fitted one-hour relative `CTmax` is `r sprintf("%.1f", coma_female)` °C. At that
 temperature, the fitted proportion with no recorded coma after one hour
 is halfway between the model's lower and upper limits. The shape table's
 large standard errors flag limited information about how the curve shape

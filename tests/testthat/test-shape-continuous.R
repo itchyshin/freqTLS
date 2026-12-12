@@ -166,7 +166,7 @@ test_that("canonical group predictions work for a shared non-group factor design
   nd <- data.frame(temp = 36, duration = 1, group = "A")
   expect_true(is.finite(predict(fit$fit, nd, type = "survival")))
   expect_error(predict(fit$fit, transform(nd, population = "B"),
-                       type = "parameters"), "same fitted levels")
+                       type = "parameters"), "same\\s+fitted\\s+levels")
   nd_explicit <- data.frame(temp = 36, duration = 1, population = "B")
   pars_explicit <- predict(fit$fit, nd_explicit, type = "parameters")
   low_b <- fit$fit$estimates$estimate[fit$fit$estimates$parameter == "low:B"]

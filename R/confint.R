@@ -13,7 +13,7 @@
 #'   prior-free and respect asymmetry. They are equivariant under monotone
 #'   reparameterisation, so the `z` interval equals `exp()` of the internal
 #'   `log_z` interval.
-#' * `method = "wald"` reuses the Phase-2 Wald path: `estimate +/- t * se` (with
+#' * `method = "wald"` reuses the Wald calculation: `estimate +/- t * se` (with
 #'   `t = qt(1 - alpha/2, df)` on `df = n - p`) on the internal (link) scale,
 #'   back-transformed.
 #' * `method = "bootstrap"` returns prior-free parametric-bootstrap percentile
@@ -331,7 +331,7 @@ tls_confint_profile_re <- function(object, parm, level, npoints, trace, fallback
 
 #' Wald confidence-interval tibble for named targets
 #'
-#' Reuses the Phase-2 Wald path (`tls_wald_natural()`) and selects the requested
+#' Reuses the Wald calculation (`tls_wald_natural()`) and selects the requested
 #' targets, returning the same tibble shape as the profile path.
 #' @keywords internal
 #' @noRd

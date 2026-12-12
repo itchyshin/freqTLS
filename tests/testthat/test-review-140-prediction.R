@@ -30,7 +30,7 @@ test_that("an independently grouped z uses the same source labels for point and 
                  family = "binomial", quiet = TRUE)
   nd <- data.frame(temp = 37, duration = 120, site = "B")
   expect_equal(predict(fit, nd), predict(fit, transform(nd, group = "B")))
-  expect_error(predict(fit, transform(nd, group = "A")), "same fitted levels")
+  expect_error(predict(fit, transform(nd, group = "A")), "same\\s+fitted\\s+levels")
   bands <- predict_survival_curves(fit, temps = 37, durations = 120,
                                     cell = list(site = "B"), nboot = 3, seed = 5)
   expect_identical(as.character(bands$summary$site), "B")
@@ -50,6 +50,14 @@ test_that("standardized data retain explicit column arguments in curve fitters",
   fit <- fit_lognormal(dat, y = n_surv, n = n_total, time = duration, temp = temp,
                        family = "binomial", tref = 60, quiet = TRUE)
   expect_s3_class(fit, "profile_tls")
+  positional <- fit_lognormal(dat, n_surv, n_total, duration, temp,
+                              family = "binomial", quiet = TRUE)
+  expect_s3_class(positional, "profile_tls")
+  expect_identical(positional$curve, "lognormal")
+  weibull <- fit_weibull(dat, n_surv, n_total, duration, temp,
+                         type = 2, family = "binomial", quiet = TRUE)
+  expect_s3_class(weibull, "profile_tls")
+  expect_identical(weibull$curve, "weibull2")
 })
 
 test_that("coincident training partitions retain separate prediction coordinates", {

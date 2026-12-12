@@ -411,11 +411,14 @@ mort_compare$difference_freq_minus_bayes <-
   mort_compare$freq_estimate - mort_compare$bayes_median
 stopifnot(nrow(mort_compare) == 2L)
 mort_compare
+mort_female <- subset(mort_compare, tolower(substr(group, 1, 1)) == "f")
 ```
 
 For females, the estimated temperature at 50% survival after four hours is
-35.156 °C from freqTLS and the cached bayesTLS median is 35.136 °C.
-The 0.020 °C difference describes these two fitted summaries.
+`r sprintf("%.3f", mort_female$freq_estimate)` °C from freqTLS. The cached
+bayesTLS median is `r sprintf("%.3f", mort_female$bayes_median)` °C.
+The two fitted summaries differ by
+`r sprintf("%.3f", abs(mort_female$difference_freq_minus_bayes))` °C.
 
 The inversion counts show how many requested and converged refits bracketed
 the absolute target and, for a temperature-varying shape, had one crossing in

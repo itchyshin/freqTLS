@@ -78,7 +78,7 @@ not \code{qchisq(level, 1)}; the two coincide as \code{df -> Inf}. These interva
 prior-free and respect asymmetry. They are equivariant under monotone
 reparameterisation, so the \code{z} interval equals \code{exp()} of the internal
 \code{log_z} interval.
-\item \code{method = "wald"} reuses the Phase-2 Wald path: \verb{estimate +/- t * se} (with
+\item \code{method = "wald"} reuses the Wald calculation: \verb{estimate +/- t * se} (with
 \code{t = qt(1 - alpha/2, df)} on \code{df = n - p}) on the internal (link) scale,
 back-transformed.
 \item \code{method = "bootstrap"} returns prior-free parametric-bootstrap percentile

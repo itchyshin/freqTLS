@@ -96,8 +96,9 @@ A \code{ggplot} object.
 \description{
 \code{plot_heat_injury()} draws the point-estimate survival trajectory from
 \code{\link[=predict_heat_injury]{predict_heat_injury()}} inside the pointwise parametric-bootstrap confidence
-band from \code{\link[=heat_injury_envelope]{heat_injury_envelope()}}. The band is prior-free -- a confidence
-band, never a posterior or credible band.
+band from \code{\link[=heat_injury_envelope]{heat_injury_envelope()}}. A freqTLS prediction alone gives one
+survival panel. Use \code{bayesTLS::plot_heat_injury()} for that package's
+survival and cumulative-injury panels.
 }
 \examples{
 raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),

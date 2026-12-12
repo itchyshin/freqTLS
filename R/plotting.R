@@ -457,7 +457,10 @@ plot_survival_curves <- function(object, temps = NULL, times = NULL, ..., fit, d
     fit <- fit$fit
   }
   if (!inherits(fit, "profile_tls")) {
-    cli::cli_abort("{.arg fit} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
+    cli::cli_abort(c(
+      "{.arg object} must be a {.cls freq_tls} workflow or {.cls profile_tls} fit.",
+      i = "Pass a freqTLS fit or bands from {.fn freqTLS::predict_survival_curves}. Plot bayesTLS predictions with {.fn bayesTLS::plot_survival_curves}."
+    ))
   }
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     cli::cli_abort("{.pkg ggplot2} is required for {.fn plot_survival_curves}.")
@@ -639,7 +642,10 @@ plot_tdt_curve <- function(object, p = NULL, temps = NULL,
     fit <- fit$fit
   }
   if (!inherits(fit, "profile_tls")) {
-    cli::cli_abort("{.arg fit} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
+    cli::cli_abort(c(
+      "{.arg object} must be a {.cls freq_tls} workflow or {.cls profile_tls} fit.",
+      i = "Supply a freqTLS fit. Plot results of {.fn bayesTLS::derive_tdt_curve} with {.fn bayesTLS::plot_tdt_curve}."
+    ))
   }
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     cli::cli_abort("{.pkg ggplot2} is required for {.fn plot_tdt_curve}.")

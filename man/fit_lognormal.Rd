@@ -10,9 +10,9 @@ fit_lognormal(x, ..., curve = NULL)
 \item{x}{A standardized data frame from \code{\link[=standardize_data]{standardize_data()}}, raw data, or
 a \code{\link[=tls_bf]{tls_bf()}} formula.}
 
-\item{...}{Arguments forwarded to \code{\link[=fit_4pl]{fit_4pl()}} for standardized data, or to
-\code{\link[=fit_tls]{fit_tls()}} for its column or
-formula interface. The curve is fixed to \code{"lognormal"}.}
+\item{...}{Named workflow arguments are forwarded to \code{\link[=fit_4pl]{fit_4pl()}} for
+standardized data. Explicit column arguments, including positional ones,
+go to \code{\link[=fit_tls]{fit_tls()}}. Raw data and formulas also use \code{\link[=fit_tls]{fit_tls()}}. The curve is fixed to \code{"lognormal"}.}
 
 \item{curve}{Do not supply. This fitter fixes the curve to \code{"lognormal"}.}
 }

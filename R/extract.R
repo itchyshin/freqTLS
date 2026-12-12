@@ -237,6 +237,7 @@ tls_report_scale <- function(parameter, fit) {
     # CTmax rows are additive temperature estimates and z rows are exponentiated
     # z multipliers in fit_tls(); both are displayed on their response scale.
     if (natural %in% c("CTmax", "z")) return("natural")
+    if (identical(natural, "log_z")) return("log")
     X <- design_for(natural)
     if (!grepl(":", p) || is.null(X) || tls_is_constant_design(X) ||
         tls_is_onehot(X)) return("natural")

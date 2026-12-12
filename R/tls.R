@@ -164,6 +164,7 @@ tls <- function(object, by = NULL, params = "all",
   } else {
     cli::cli_abort("{.arg object} must be a {.cls freq_tls} fit from {.fn fit_4pl} (or a {.cls profile_tls} fit).")
   }
+  fitted_tref <- fit$tref
   t_ref <- tls_summary_reference(t_ref, fit)
   tls_validate_summary_by(by, fit, meta, object)
   if (!is.character(params) || !length(params) || anyNA(params) ||
@@ -241,7 +242,7 @@ tls <- function(object, by = NULL, params = "all",
         meta = list(params = qsel, mode = target_surv, method = "wald",
                     z_definition = "relative-midpoint thermal sensitivity",
                     pdHess = pd_hessian, level = level, by = cells$by,
-                    tref = fit$tref, t_ref = t_ref,
+                    tref = fitted_tref, t_ref = t_ref,
                     duration_unit = meta$duration_unit, temp_mean = meta$temp_mean)
       )
       class(out) <- c("freq_tls_summary", "tls", "list")
@@ -266,7 +267,7 @@ tls <- function(object, by = NULL, params = "all",
   use_bootstrap <- !identical(target_surv, "relative") || include_tcrit ||
     identical(method, "bootstrap")
   if (use_bootstrap) {
-    et <- extract_tdt(object, target_surv = target_surv, lethal = include_tcrit,
+    et <- tls_extract_tdt(object, target_surv = target_surv, lethal = include_tcrit,
                       TC_rate_range = TC_rate_range, nboot = nboot,
                       level = level, seed = seed, by = by, t_ref = t_ref)
     summ <- tls_order_quantity_rows(tls_flatten_tdt(et, qsel, include_tcrit), et$meta$by)
@@ -305,7 +306,7 @@ tls <- function(object, by = NULL, params = "all",
                   mode = et$meta$target_surv, threshold_mode = et$meta$mode,
                   p = et$meta$p, method = "bootstrap", level = level,
                   z_definition = et$meta$z_definition,
-                  by = et$meta$by, tref = fit$tref,
+                  by = et$meta$by, tref = fitted_tref,
                   pdHess = pd_hessian,
                   nboot_requested = et$meta$nboot_requested,
                   n_converged = et$meta$n_converged,
@@ -385,7 +386,7 @@ tls <- function(object, by = NULL, params = "all",
                 conf.status = stats::setNames(ci$conf.status[idx], rows$parameter),
                 level = level, by = if (grouped) by_name else NULL,
                 pdHess = pd_hessian,
-                tref = fit$tref, t_ref = t_ref,
+                tref = fitted_tref, t_ref = t_ref,
                 duration_unit = meta$duration_unit %||% NULL,
                 temp_mean = meta$temp_mean)
   )
@@ -643,7 +644,8 @@ diagnose_tdt_fit <- function(object) {
 #' beta/beta-binomial precision
 #' or overdispersion. The `median` name is retained for table compatibility; for
 #' frequentist Wald or profile output it contains the maximum-likelihood point
-#' estimate, not a posterior median.
+#' estimate. The `scale` column distinguishes response values from fitted
+#' coefficients such as `log_z` in models with general predictors.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
 #' @param method Interval method: `"wald"` or `"profile"`. With `NULL`, use
@@ -676,7 +678,8 @@ tdt_parameter_table <- function(object, method = NULL, level = 0.95, by = NULL) 
   tls_validate_summary_by(by, fit, meta, object)
   tp <- tidy_parameters(fit, conf.int = TRUE, conf.level = level, method = method)
   out <- tibble::tibble(parameter = tp$parameter, group = tp$group,
-                        median = tp$estimate, lower = tp$conf.low, upper = tp$conf.high)
+                        median = tp$estimate, lower = tp$conf.low, upper = tp$conf.high,
+                        scale = tp$scale)
   source_data <- if (inherits(object, "freq_tls")) object$data else NULL
   design <- fit$tmb_inputs$data
   specs <- list(
@@ -697,8 +700,8 @@ tdt_parameter_table <- function(object, method = NULL, level = 0.95, by = NULL) 
     values <- tls_centered_shape_rows(fit, spec, name, source_data, by, level)
     out <- tls_replace_shape_rows(out, values, name)
   }
-  label_cols <- setdiff(names(out), c("parameter", "group", "median", "lower", "upper"))
-  out[, c(label_cols, "parameter", "group", "median", "lower", "upper")]
+  label_cols <- setdiff(names(out), c("parameter", "group", "median", "lower", "upper", "scale"))
+  out[, c(label_cols, "parameter", "group", "median", "lower", "upper", "scale")]
 }
 
 tls_replace_shape_rows <- function(out, values, name) {
@@ -753,7 +756,7 @@ tls_centered_shape_rows <- function(fit, spec, name, source_data, by, level) {
   }
   if (!"group" %in% names(labels)) labels$group <- NA_character_
   tibble::as_tibble(data.frame(
-    labels, parameter = name,
+    labels, parameter = name, scale = "natural",
     median = backtransform(eta), lower = backtransform(eta - half_width),
     upper = backtransform(eta + half_width), check.names = FALSE
   ))

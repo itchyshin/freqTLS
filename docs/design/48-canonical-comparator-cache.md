@@ -50,8 +50,8 @@ The builder refuses CI, requires `OPENBLAS_NUM_THREADS=1`, and caps parallelism
 at 16 cores. The default is four. `BAYESTLS_SOURCE_DIR` is mandatory: the
 builder verifies that checkout's clean Git state and exact commit, then loads
 bayesTLS from that source tree rather than trusting an environment label or an
-unrelated installed namespace. It likewise loads freqTLS from the clean current
-checkout, so both recorded commits identify the executed code.
+unrelated installed namespace. It loads freqTLS from a clean version 0.1.0 checkout. Use the freqTLS
+commit recorded in the cache metadata to rebuild the historical comparison.
 
 Raw `brms` fits and the first curated candidate remain under
 `FREQTLS_CANONICAL_RAW_DIR`, outside the repository. The candidate build never

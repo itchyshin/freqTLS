@@ -29,7 +29,8 @@ get_tcrit_draws(et)
 A tibble (see \code{\link[=extract_tdt]{extract_tdt()}} for the column contract).
 }
 \description{
-Analogues of the bayesTLS \verb{get_*_summary} / \verb{get_*_draws} accessors. \verb{*_summary}
+These accessors preserve the nested bootstrap format. In new code, pass
+the result of \code{\link[=tls]{tls()}} to \code{\link[=get_tls_est]{get_tls_est()}}. A \verb{*_summary} accessor
 returns the maximum-likelihood point estimate (in the compatibility-named
 \verb{*_median} column) and its bootstrap-percentile interval. \verb{*_draws} returns
 one derived estimate from each parametric-bootstrap refit; these are resampled

@@ -36,8 +36,8 @@ test_that("tls_bf() stores sub-formulas by handle and prints a readable summary"
   expect_s3_class(bf, "tls_formula")
   expect_named(bf$sub_formulas, c("CTmax", "log_z"))
   expect_identical(deparse1(bf$sub_formulas$CTmax), "CTmax ~ group")
-  expect_message(print(bf), "CTmax ~ group")
-  expect_message(print(bf), "log_z ~ 1")
+  expect_output(print(bf), "CTmax ~ group")
+  expect_output(print(bf), "log_z ~ 1")
   expect_identical(suppressMessages(print(bf)), bf)
 })
 

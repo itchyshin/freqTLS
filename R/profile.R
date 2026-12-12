@@ -1055,17 +1055,17 @@ tls_up_wald_profile <- function(fit, level, parm = "up") {
 #'   `4`).
 #' @export
 print.profile_tls_profile <- function(x, digits = 4, ...) {
-  cli::cli_text("<freqTLS profile: {.val {x$parm}}>")
-  cli::cli_text(
-    "estimate {tls_fmt(x$estimate, digits)} | {round(100 * x$level)}% interval [",
-    "{tls_fmt(x$conf.low, digits)}, {tls_fmt(x$conf.high, digits)}]"
-  )
+  cat(sprintf("<freqTLS profile: %s>\n", x$parm))
+  cat(sprintf("estimate %s | %g%% interval [%s, %s]\n",
+              tls_fmt(x$estimate, digits), round(100 * x$level),
+              tls_fmt(x$conf.low, digits), tls_fmt(x$conf.high, digits)))
   type <- if (identical(x$conf.status, "wald_fallback")) "Wald/delta" else "profile"
-  cli::cli_text("interval type: {type} | scale: {x$scale} | status: {x$conf.status}")
+  cat(sprintf("interval type: %s | scale: %s | status: %s\n",
+              type, x$scale, x$conf.status))
   if (length(x$deviance) > 0L) {
-    cli::cli_text(
-      "deviance grid: {length(x$deviance)} points | min D {tls_fmt(suppressWarnings(min(x$deviance, na.rm = TRUE)), digits)} | cutoff {tls_fmt(x$cutoff, digits)}"
-    )
+    minimum <- suppressWarnings(min(x$deviance, na.rm = TRUE))
+    cat(sprintf("deviance grid: %d points | min D %s | cutoff %s\n",
+                length(x$deviance), tls_fmt(minimum, digits), tls_fmt(x$cutoff, digits)))
   }
   invisible(x)
 }

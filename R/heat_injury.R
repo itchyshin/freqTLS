@@ -449,6 +449,13 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
   shape <- match.arg(shape)
   irreversible_missing <- missing(irreversible)
   if (inherits(object, "freq_tls")) object <- object$fit
+  if (!inherits(object, "profile_tls")) {
+    cli::cli_abort(c(
+      "{.arg object} must be a {.cls freq_tls} workflow or {.cls profile_tls} fit.",
+      i = "Pass a fitted model and its temperature trace to compute a freqTLS envelope."
+    ))
+  }
+  if (missing(trace)) cli::cli_abort("Supply the temperature {.arg trace} for the fitted model.")
   if (!is.numeric(conf.level) || length(conf.level) != 1L ||
       !is.finite(conf.level) || conf.level <= 0 || conf.level >= 1) {
     cli::cli_abort("{.arg conf.level} must be a single number in (0, 1).")
@@ -517,8 +524,9 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
 #'
 #' `plot_heat_injury()` draws the point-estimate survival trajectory from
 #' [predict_heat_injury()] inside the pointwise parametric-bootstrap confidence
-#' band from [heat_injury_envelope()]. The band is prior-free -- a confidence
-#' band, never a posterior or credible band.
+#' band from [heat_injury_envelope()]. A freqTLS prediction alone gives one
+#' survival panel. Use `bayesTLS::plot_heat_injury()` for that package's
+#' survival and cumulative-injury panels.
 #'
 #' @param object A fitted workflow with a temperature trace, or the result of
 #'   [predict_heat_injury()] or [heat_injury_envelope()].
@@ -577,6 +585,11 @@ plot_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
       cli::cli_abort("Pass a fitted model with a trace, or output from {.fn predict_heat_injury} or {.fn heat_injury_envelope}.")
     }
     env <- object
+  } else if (!inherits(object, c("freq_tls", "profile_tls"))) {
+    cli::cli_abort(c(
+      "Supply a fitted freqTLS model with a trace or a freqTLS heat-injury prediction.",
+      i = "Plot bayesTLS heat-injury predictions with {.fn bayesTLS::plot_heat_injury}."
+    ))
   } else {
     options <- tls_resolve_heat_injury_options(
       target_surv, t_c, repair, irreversible, T_c,

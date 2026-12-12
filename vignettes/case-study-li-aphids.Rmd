@@ -63,11 +63,14 @@ aphid6_tls <- tls(aphid6_fit, by = "species", lethal = FALSE, method = "wald")
 aphid6_table <- aphid6_tls$summary
 names(aphid6_table)[names(aphid6_table) == "median"] <- "estimate"
 aphid6_table
+aphid6_ct <- subset(aphid6_table, quantity == "CTmax")
+padi_ct <- aphid6_ct$estimate[aphid6_ct$species == "Rhopalosiphum padi"]
+dirhodum_ct <- aphid6_ct$estimate[aphid6_ct$species == "Metopolophium dirhodum"]
 ```
 
 In the six-day fit, the one-hour relative `CTmax` estimate for *Rhopalosiphum
-padi* is 37.2 °C, about 2.0 °C above the estimate for *Metopolophium
-dirhodum*. The table shows each species' estimate and its Wald confidence
+padi* is `r sprintf("%.1f", padi_ct)` °C. It exceeds the estimate for
+*Metopolophium dirhodum* by `r sprintf("%.1f", padi_ct - dirhodum_ct)` °C. The table shows each species' estimate and its Wald confidence
 interval.
 
 This experimental freqTLS page reports `CTmax` and `z` only. The pinned

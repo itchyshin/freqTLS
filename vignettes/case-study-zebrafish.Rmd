@@ -78,6 +78,9 @@ zf_tls <- tls(zf_fit, by = "oxygen", lethal = FALSE, method = "wald")
 zf_table <- zf_tls$summary
 names(zf_table)[names(zf_table) == "median"] <- "estimate"
 zf_table
+zf_ct <- subset(zf_table, quantity == "CTmax")
+normoxia <- zf_ct$estimate[zf_ct$oxygen == "normoxia"]
+hyperoxia <- zf_ct$estimate[zf_ct$oxygen == "hyperoxia"]
 ```
 
 The reported quantities are `CTmax` and `z`. `Tcrit` is not reported: the
@@ -90,9 +93,9 @@ plot_confidence_eye(zf_fit, parm = c("CTmax", "z"), method = "wald")
 
 ## Interpretation and boundary
 
-The fitted one-hour relative `CTmax` is 38.7 °C under normoxia and 39.3 °C
-under hyperoxia. The fitted curves therefore reach their respective survival
-midpoints at temperatures about 0.6 °C apart. A formal comparison would
+The fitted one-hour relative `CTmax` is `r sprintf("%.1f", normoxia)` °C
+under normoxia and `r sprintf("%.1f", hyperoxia)` °C under hyperoxia. Their
+survival midpoints are about `r sprintf("%.1f", abs(hyperoxia - normoxia))` °C apart. A formal comparison would
 estimate the difference directly and account for uncertainty in that
 difference. `z` describes the change in midpoint temperature for a tenfold
 change in exposure duration.

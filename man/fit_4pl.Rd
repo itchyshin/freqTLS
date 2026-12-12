@@ -52,7 +52,7 @@ terms may differ.}
 \item{threshold}{\code{"relative"} (default; CTmax/z at the curve midpoint) or
 \code{"absolute"} (at the \code{p}-survival level). The fitting backbone currently
 accepts only \code{"relative"}; obtain absolute-threshold quantities post fit
-with \code{\link[=extract_tdt]{extract_tdt()}} and \code{target_surv = "absolute"}.}
+with \code{\link[=tls]{tls()}} and \code{target_surv = "absolute"}.}
 
 \item{p}{Survival level for the absolute threshold (default 0.5).}
 

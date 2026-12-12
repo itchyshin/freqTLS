@@ -72,9 +72,7 @@ test_that("raw_data adds an assay-temperature rug and the caption says so", {
 
 test_that("the line style draws interval bars instead of lenses", {
   fit <- pl_fit()
-  # geom_errorbarh() is deprecated in ggplot2 >= 4.0; the deprecation notice is
-  # not what is under test here.
-  p <- suppressWarnings(plot_confidence_eye(fit, method = "wald", style = "line"))
+  expect_no_warning(p <- plot_confidence_eye(fit, method = "wald", style = "line"))
   geoms <- layer_geoms(p)
   expect_false("GeomRibbon" %in% geoms)
   expect_true(any(grepl("Errorbar", geoms)))

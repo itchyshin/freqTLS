@@ -17,6 +17,14 @@ test_that("plot readers accept object and retain the legacy fit argument", {
   }
 })
 
+test_that("plot readers guide users of incompatible prediction objects", {
+  predictions <- list(summary = data.frame(temp = 36, duration_median = 60))
+  expect_error(plot_tdt_curve(predictions), "bayesTLS::plot_tdt_curve")
+  expect_error(plot_survival_curves(predictions), "bayesTLS::plot_survival_curves")
+  expect_error(plot_heat_injury(predictions), "bayesTLS::plot_heat_injury")
+  expect_error(heat_injury_envelope(predictions), "profile_tls")
+})
+
 test_that("summary readers reject unknown and random-effect groups", {
   raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
                       tref = 60, seed = 42, re_sd = 1.5, n_re_groups = 6,
@@ -51,6 +59,10 @@ test_that("changing the reference time preserves the likelihood and transforms C
   expect_lt(wald$summary$lower, expected)
   expect_gt(wald$summary$upper, expected)
   expect_equal(wald$meta$t_ref, 240)
+  profiled <- tls(fit, t_ref = 240, params = "ctmax", method = "profile")
+  expect_equal(profiled$meta$t_ref, 240)
+  expect_equal(profiled$meta$tref, 60)
+  expect_equal(wald$meta$tref, 60)
   expect_output(print(wald), "240 minutes")
   recoded <- freqTLS:::tls_refit_at_reference(fit, 240)
   expect_equal(as.numeric(logLik(recoded)), as.numeric(logLik(fit)), tolerance = 1e-7)
@@ -90,6 +102,7 @@ test_that("the parameter table reports evaluated shapes on the response scale", 
   k <- subset(table, parameter == "k")
   expected <- predict(fit, data.frame(temp = fit$meta$temp_mean), type = "parameters")$k
   expect_equal(k$median, expected)
+  expect_identical(k$scale, "natural")
   expect_true(k$lower > 0 && k$lower < k$median && k$median < k$upper)
   expect_false(any(startsWith(table$parameter, "k:")))
 })
@@ -109,4 +122,20 @@ test_that("grouped response-scale shape tables have one group column", {
   expect_setequal(evaluated$group, c("A", "B"))
   expect_identical(sum(names(table) == "group"), 1L)
   expect_equal(evaluated$median, expected)
+})
+
+test_that("general log_z coefficients are labelled on their fitted scale", {
+  d <- simulate_tls(family = "binomial", seed = 19)
+  d$modifier <- rep(c(-1, 0, 1), length.out = nrow(d))
+  dat <- standardize_data(d, temp = "temp", duration = "duration",
+                          n_total = "total", n_surv = "survived",
+                          duration_unit = "minutes")
+  fit <- fit_4pl(dat, z = ~ modifier, quiet = TRUE)
+  coefficients <- subset(tidy_parameters(fit), startsWith(parameter, "log_z:"))
+  table <- subset(tdt_parameter_table(fit, method = "wald"),
+                  startsWith(parameter, "log_z:"))
+  expect_equal(nrow(coefficients), 2)
+  expect_identical(coefficients$scale, c("log", "log"))
+  expect_identical(table$scale, coefficients$scale)
+  expect_equal(table$median, coefficients$estimate)
 })

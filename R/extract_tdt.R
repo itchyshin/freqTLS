@@ -1,22 +1,12 @@
-# The bayesTLS-analogue comprehensive extractor. extract_tdt() returns the nested
-# $z / $CTmax / $T_crit structure (draws + summary) bayesTLS produces, but the
-# per-"draw" rows are parametric-bootstrap replicates (the frequentist analogue
-# of posterior draws) rather than MCMC draws. Point estimates (`*_median`) are the
-# MLE; intervals are bootstrap percentiles. z is threshold-invariant under the
-# constant-shape model; CTmax shifts with the survival threshold; T_crit is the
-# damage-rate-floor critical temperature derived per replicate.
+# Compatibility accessor for the nested freqTLS bootstrap result.
 
 #' Extract z, CTmax and (optionally) T_crit with bootstrap confidence intervals
 #'
-#' Runs a parametric bootstrap. For the shared workflow with current bayesTLS,
-#' start with [tls()] and [get_tls_est()].
-#' (via the freqTLS engine), derives the thermal-death-time quantities on each
-#' replicate, and returns the same nested `$z` / `$CTmax` / `$T_crit` structure
-#' (each a list of `draws` + `summary`). Each row of a per-replicate table is a
-#' derived estimate from one parametric-bootstrap refit: it is a resampled
-#' frequentist estimate, not a posterior draw. `*_median` is the
-#' maximum-likelihood point estimate and `*_lower` / `*_upper` are bootstrap
-#' percentiles.
+#' Runs a parametric bootstrap and returns `$z`, `$CTmax` and
+#' optionally `$T_crit`, each with a summary and one estimate per refit.
+#' Use [tls()] with `method = "bootstrap"` and [get_tls_est()] for new code.
+#' `*_median` stores the maximum-likelihood point estimate. The interval
+#' columns give bootstrap percentiles.
 #' Absolute-target bootstrap values are calculated or inverted for each refit.
 #' A draw whose target lies outside its refit's asymptotes, or has no unique
 #' crossing for a temperature-varying shape, is retained as `NA` with
@@ -82,6 +72,16 @@
 extract_tdt <- function(object, target_surv = "relative", lethal = FALSE,
                         TC_rate_range = c(0.1, 1), nboot = 1000L,
                         level = 0.95, seed = NULL, by = NULL, t_ref = NULL) {
+  rlang::inform(
+    "For new code, use tls(method = \"bootstrap\") and get_tls_est(). extract_tdt() remains available for compatibility.",
+    .frequency = "once", .frequency_id = "freqTLS-extract-tdt-migration"
+  )
+  tls_extract_tdt(object, target_surv, lethal, TC_rate_range, nboot, level,
+                  seed, by, t_ref)
+}
+
+tls_extract_tdt <- function(object, target_surv, lethal, TC_rate_range,
+                            nboot, level, seed, by, t_ref) {
   if (inherits(object, "freq_tls")) {
     fit <- object$fit; meta <- object$meta
   } else if (inherits(object, "profile_tls")) {
@@ -530,16 +530,21 @@ print.freq_tdt <- function(x, ...) {
   invisible(x)
 }
 
-# ---- accessors (analogues of bayesTLS get_*_summary / get_*_draws) ------------
+# ---- compatibility accessors ----------------------------------------------
 
 stop_if_not_freq_tdt <- function(et) {
   if (!is.list(et) || is.null(et$z) || is.null(et$CTmax))
     cli::cli_abort("{.arg et} must be an {.fn extract_tdt} result (with {.field $z} and {.field $CTmax}).")
+  rlang::inform(
+    "For new code, use get_tls_est() on the result of tls(). These accessors remain available for compatibility.",
+    .frequency = "once", .frequency_id = "freqTLS-tdt-accessor-migration"
+  )
 }
 
 #' Accessors for an extract_tdt() result
 #'
-#' Analogues of the bayesTLS `get_*_summary` / `get_*_draws` accessors. `*_summary`
+#' These accessors preserve the nested bootstrap format. In new code, pass
+#' the result of [tls()] to [get_tls_est()]. A `*_summary` accessor
 #' returns the maximum-likelihood point estimate (in the compatibility-named
 #' `*_median` column) and its bootstrap-percentile interval. `*_draws` returns
 #' one derived estimate from each parametric-bootstrap refit; these are resampled

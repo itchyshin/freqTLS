@@ -136,10 +136,10 @@ tls_subparam_names <- function() {
 
 #' @export
 print.tls_formula <- function(x, ...) {
-  cli::cli_text("<tls_formula>")
-  cli::cli_text("  {deparse1(x$response)}")
-  for (handle in names(x$sub_formulas)) {
-    cli::cli_text("  {deparse1(x$sub_formulas[[handle]])}")
+  cat("<tls_formula>\n")
+  cat("  ", deparse1(x$response), "\n", sep = "")
+  for (sub_formula in x$sub_formulas) {
+    cat("  ", deparse1(sub_formula), "\n", sep = "")
   }
   invisible(x)
 }

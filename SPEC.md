@@ -13,7 +13,7 @@ constant-shape. Inference and uncertainty language remain explicitly
 frequentist.
 
 The design description below records the original 0.1.0 architecture and
-scope. The current implementation status, including 1.3.0 candidate additions
+scope. The current implementation status, including the 1.3.0 release additions
 and unsupported boundaries, is maintained in `docs/design/46-capability-matrix.md`
 and `docs/dev-log/known-limitations.md`.
 
@@ -163,7 +163,7 @@ bayesTLS constant-shape (`temp_effects="mid"`): `mid(T)=b_mid_Intercept + b_mid_
 | **2PL / custom asymptotes** | `bounds`, `fixed_low`, and `fixed_up` | The default 4PL estimates both asymptotes, with `bounds = c(0, 1)`. Fixing both values gives a 2PL with `low < up`. |
 | **Families in experimental 0.1.0** | binomial, beta-binomial(`phi`), beta(`phi`) | counts plus continuous proportions in `(0, 1)`. |
 | **Temp effect** | midpoint-only by default; optional independent fixed designs on `low/up/log_k` | the default matches bayesTLS constant-shape for a fair benchmark. |
-| **Predictors / groups** | Column and `tls_bf()` interfaces; fixed effects on direct coordinates; additive `CTmax` intercepts and one intercept on `log_z`, `low`, or `log_k`. The 1.3.0 candidate accepts one named covariance matrix per `CTmax` and `log_z` coordinate. | Covariance acts across levels of a term. Terms have separate variance multipliers and remain independent. |
+| **Predictors / groups** | Column and `tls_bf()` interfaces; fixed effects on direct coordinates; additive `CTmax` intercepts and one intercept on `log_z`, `low`, or `log_k`. Since 1.3.0 the package accepts one named covariance matrix per `CTmax` and `log_z` coordinate. | Covariance acts across levels of a term. Terms have separate variance multipliers and remain independent. |
 | **`y`,`n` in TMB** | `DATA_VECTOR` (Type) not IVECTOR | beta-binomial needs `lgamma(y+a)`, `a` a `Type`. |
 | **Uncertainty visuals** | **Confidence Eye, NOT posterior densities** (§13) | freqTLS yields *confidence* intervals; posterior visuals would mislead. Distinct identity vs bayesTLS; teaching contrast in the comparison vignette. Florence-owned gate. |
 | **Time unit** | `standardize_data()` records the supplied unit and converts duration to minutes; `tref` is in minutes (CTmax@1h); pin matching `t_ref`/`time_multiplier` when calling bayesTLS | avoids unit mismatch (R-UNITS). |

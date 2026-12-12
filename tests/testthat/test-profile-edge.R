@@ -66,9 +66,9 @@ test_that("profile objects print and plot with an honest confidence label", {
   expect_gt(pr$conf.high, pr$estimate)
   expect_identical(pr$conf.status, "ok")
 
-  expect_message(print(pr), "freqTLS profile")
-  expect_message(print(pr), "interval type: profile")
-  expect_message(print(pr), "deviance grid")
+  expect_output(print(pr), "freqTLS profile")
+  expect_output(print(pr), "interval type: profile")
+  expect_output(print(pr), "deviance grid")
   expect_identical(suppressMessages(print(pr)), pr)
 
   p <- plot(pr)
@@ -87,7 +87,7 @@ test_that("`up` uses a Wald interval, prints as such, and cannot be plotted", {
   expect_equal(pr$estimate, est, tolerance = 1e-8)
   expect_lt(pr$conf.low, est)
   expect_gt(pr$conf.high, est)
-  expect_message(print(pr), "interval type: Wald/delta")
+  expect_output(print(pr), "interval type: Wald/delta")
   expect_error(plot(pr), "no deviance curve to plot")
 })
 

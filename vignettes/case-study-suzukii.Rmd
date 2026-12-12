@@ -132,10 +132,13 @@ mort_absolute <- data.frame(
   interval_method = "not computed in this vignette"
 )
 mort_absolute
+mort_by_sex <- setNames(mort_absolute$temp_C_50pct_240min,
+                       tolower(substr(mort_absolute$sex, 1, 1)))
 ```
 
-The fitted temperatures at 50% survival after four hours are 35.156 °C for
-females and 35.174 °C for males. The table gives maximum-likelihood point
+The fitted temperatures at 50% survival after four hours are
+`r sprintf("%.3f", mort_by_sex[["f"]])` °C for females and
+`r sprintf("%.3f", mort_by_sex[["m"]])` °C for males. The table gives maximum-likelihood point
 estimates. The [bayesTLS comparison](comparing-to-bayesTLS.html#drosophila-mortality-match-the-reported-estimand)
 shows how to obtain a bootstrap confidence interval for the same quantity.
 

@@ -9,9 +9,9 @@
 #'
 #' @param x A standardized data frame from [standardize_data()], raw data, or
 #'   a [tls_bf()] formula.
-#' @param ... Arguments forwarded to [fit_4pl()] for standardized data, or to
-#'   [fit_tls()] for its column or
-#'   formula interface. The curve is fixed to `"lognormal"`.
+#' @param ... Named workflow arguments are forwarded to [fit_4pl()] for
+#'   standardized data. Explicit column arguments, including positional ones,
+#'   go to [fit_tls()]. Raw data and formulas also use [fit_tls()]. The curve is fixed to `"lognormal"`.
 #' @param curve Do not supply. This fitter fixes the curve to `"lognormal"`.
 #' @return A `freq_tls` workflow for standardized data, or a `profile_tls` fit
 #'   for the [fit_tls()] interfaces.
@@ -29,8 +29,8 @@ fit_lognormal <- function(x, ..., curve = NULL) {
     cli::cli_abort("{.arg curve} is fixed to {.val lognormal} in {.fn fit_lognormal}.")
   }
   if (missing(x)) return(fit_tls(..., curve = "lognormal"))
-  raw_arguments <- intersect(names(match.call(expand.dots = FALSE)$...), c("y", "n", "time", "temp", "tref"))
-  if (!length(raw_arguments) && is.data.frame(x) && !is.null(attr(x, "tdt_meta"))) {
+  dots <- match.call(expand.dots = FALSE)$...
+  if (tls_curve_uses_workflow(x, dots)) {
     return(fit_4pl(x, ..., curve = "lognormal"))
   }
   fit_tls(x, ..., curve = "lognormal")
@@ -47,9 +47,9 @@ fit_lognormal <- function(x, ..., curve = NULL) {
 #'
 #' @param x A standardized data frame from [standardize_data()], raw data, or
 #'   a [tls_bf()] formula.
-#' @param ... Arguments forwarded to [fit_4pl()] for standardized data, or to
-#'   [fit_tls()] for its column or
-#'   formula interface. The curve is fixed by `type`.
+#' @param ... Named workflow arguments are forwarded to [fit_4pl()] for
+#'   standardized data. Explicit column arguments, including positional ones,
+#'   go to [fit_tls()]. Raw data and formulas also use [fit_tls()]. The curve is fixed by `type`.
 #' @param type Integer `1` (default) for Weibull type 1 or `2` for Weibull type 2.
 #' @param curve Do not supply. This fitter selects the curve from `type`.
 #' @return A `freq_tls` workflow for standardized data, or a `profile_tls` fit
@@ -73,9 +73,16 @@ fit_weibull <- function(x, ..., type = 1, curve = NULL) {
   }
   curve <- if (type == 1) "weibull1" else "weibull2"
   if (missing(x)) return(fit_tls(..., curve = curve))
-  raw_arguments <- intersect(names(match.call(expand.dots = FALSE)$...), c("y", "n", "time", "temp", "tref"))
-  if (!length(raw_arguments) && is.data.frame(x) && !is.null(attr(x, "tdt_meta"))) {
+  dots <- match.call(expand.dots = FALSE)$...
+  if (tls_curve_uses_workflow(x, dots)) {
     return(fit_4pl(x, ..., curve = curve))
   }
   fit_tls(x, ..., curve = curve)
+}
+
+tls_curve_uses_workflow <- function(x, dots) {
+  if (!is.data.frame(x) || is.null(attr(x, "tdt_meta"))) return(FALSE)
+  args <- names(dots)
+  if (length(dots) && (is.null(args) || any(!nzchar(args)))) return(FALSE)
+  !any(args %in% c("y", "n", "time", "temp", "tref"))
 }

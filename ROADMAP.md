@@ -11,12 +11,12 @@ the live phase board is `docs/dev-log/dashboard/`.
 
 Version status: 0.2.0 is published on CRAN. Version 1.3.0 is on GitHub. Version 1.4.0 is in candidate verification.
 
-## 1.3.0 candidate
+## 1.3.0 GitHub release
 
 Support supplied genetic or phylogenetic covariance on random intercepts
 for `CTmax` and `log_z`. Add an opt-in preset for the bayesTLS 1.3.0
-duration and shape defaults. Qualify the candidate with objective checks,
-simulation recovery, a matched comparison, and installed-package checks.
+duration and shape defaults. The GitHub release includes simulation recovery,
+a matched comparison and installed-package checks.
 
 ## 0.2.0 correctness and compatibility release
 
@@ -129,8 +129,7 @@ then parallel P4 and P5, then P6.
 
 The earlier `v0.1`/`v0.2`/`v0.3` headings below are implementation milestones,
 not public-release labels. This section records the 0.1.0 baseline and later
-experimental additions. The 1.3.0 private review candidate and its validation state
-are summarized at the top of this roadmap.
+experimental additions. The status of each release appears at the top of this roadmap.
 
 The v0.1 milestone (core) is count data (binomial and beta-binomial), shared
 shape, grouped `CTmax`/`z`, profile CIs (and Wald), a brms/drmTMB-style formula
