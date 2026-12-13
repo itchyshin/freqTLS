@@ -40,7 +40,7 @@ prior_free <- fit_4pl(
   t_ref = 60, family = "binomial", quiet = TRUE
 )
 
-ctmax_term <- colnames(model.matrix(~ 1, assay))
+ctmax_term <- prior_free$fit$fixed_levels$CTmax
 ctmax_prior <- data.frame(
   parameter = "CTmax", term = ctmax_term, mean = 35, sd = 0.5
 )
@@ -53,9 +53,11 @@ penalized <- fit_4pl(
 rbind(prior_free = coef(prior_free), penalized = coef(penalized))
 ```
 
-The `term` field is the exact model-matrix column name, `(Intercept)` for
-`ctmax = ~ 1`. With predictors, the intercept applies at the model's reference
-covariate values. The example puts a Normal penalty on that intercept with a
+The `term` field matches a column of the design matrix used in the fit.
+freqTLS records those names in `fit$fixed_levels`, inside the workflow fit
+returned by `fit_4pl()`. For `ctmax = ~ 1`, the column is named `all`.
+With a contrast-coded formula, the intercept applies at the model's
+reference covariate values. The example puts a Normal penalty on that intercept with a
 mean of 35 °C and a standard deviation of 0.5 °C. Those values are illustrative.
 For a `log_z` coefficient, supply the mean and standard deviation on the
 natural-log scale. Use the corresponding fitted model-matrix column name when
