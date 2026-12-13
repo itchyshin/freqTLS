@@ -118,7 +118,7 @@ docs/dev-log/
 
 ## 4. Project docs (vision / roadmap / status) + sync protocol
 
-- **`docs/design/00-vision.md`** — freqTLS identity: *the fast, prior-free, profile-likelihood complement to bayesTLS*. Core idea: direct CTmax/z parameterisation → directly profile-able headline quantities + honest identifiability diagnostics. Signature features: profile-likelihood confidence intervals (Confidence Eyes) for CTmax & z, and the 12-warning identifiability story. Audience: thermal-biology ecologists. Sibling boundary: bayesTLS (Bayesian, broad workflow, heat-injury) and drmTMB (general distributional regression).
+- **`docs/design/00-vision.md`** — freqTLS identity: *a profile-likelihood complement to bayesTLS with prior-free fitting by default*. Core idea: direct CTmax/z parameterisation → directly profile-able headline quantities + honest identifiability diagnostics. Signature features: profile-likelihood confidence intervals (Confidence Eyes) for CTmax & z, and the 12-warning identifiability story. Audience: thermal-biology ecologists. Sibling boundary: bayesTLS (Bayesian, broad workflow, heat-injury) and drmTMB (general distributional regression).
 - **`ROADMAP.md`** — phases 0–N with status (implemented/planned), current version status, release boundary, and links to the capability matrix. It records the 0.1.0 boundary and the 0.2.0 extensions, including optional midpoint-centred curves and broader paper-model coverage.
 - **`README.Rmd`** — "Start here" links · **Credit / origins** (TLS framework is bayesTLS's; Noble/Arnold/Pottier are co-authors) · preview status (intentionally bounded) · install · quick example · model equation · experimental lifecycle badge · data credits.
 - **`NEWS.md`** — version history.
