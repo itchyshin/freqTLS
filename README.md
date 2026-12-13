@@ -151,7 +151,7 @@ represent the same fitted curve; their APIs and uncertainty objects are
 | Weak identification | Priors can still yield a finite posterior interval | Open profiles are flagged; bootstrap or Wald fallback depends on the fitted model |
 | Extras | Posterior propagation, heat-injury prediction with user-supplied repair parameters, priors | Explicit non-closing/identifiability flags, Confidence Eyes, profile/Wald/bootstrap intervals |
 
-Use [Optional priors and penalties](https://itchyshin.github.io/freqTLS/articles/priors.html)
+Use [Optional priors and penalties](vignettes/priors.Rmd)
 for point estimates and predictions with explicit Normal penalties on fixed
 `CTmax` or `log_z` coefficients.
 
