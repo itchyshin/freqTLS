@@ -317,7 +317,11 @@ check_tls <- function(fit) {
   if (!isTRUE(fit$convergence$pdHess)) {
     cli::cli_warn(c(
       "The fitted Hessian is not positive definite even though optimizer convergence may be reported.",
-      i = "Standard errors and Wald confidence intervals are unreliable; inspect the profile or refit with a better-supported design."
+      i = if (is.null(fit$priors)) {
+        "Standard errors and Wald confidence intervals are unreliable; inspect the profile or refit with a better-supported design."
+      } else {
+        "Inspect the MAP point estimates and refit with a better-supported design."
+      }
     ), .frequency = "regularly", .frequency_id = "freqtls-non-pd-hessian")
     codes <- c(codes, "non_pd_hessian")
   }

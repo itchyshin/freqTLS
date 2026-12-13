@@ -1,3 +1,12 @@
+# freqTLS 1.4.1
+
+- `fit_tls()` and `fit_4pl()` accept optional Normal penalties for named
+  fixed `CTmax` and `log_z` coefficients. Penalized (MAP) fits provide point
+  estimates and point predictions. Confidence intervals and likelihood-based
+  model comparisons are available for prior-free fits.
+- The new Optional priors and penalties article works through a sparse assay.
+  Prior-free maximum likelihood remains the default.
+
 # freqTLS 1.4.0
 
 - Formula and likelihood-profile objects now print complete summaries to standard

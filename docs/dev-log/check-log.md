@@ -3873,3 +3873,11 @@ option and the fitting engines and defaults are outside its scope.
 passed 139 assertions with no failures, warnings or skips. The tests cover
 60- and 240-minute references, both interval methods and the one-hour
 anchor used for `T_crit`.
+
+### Optional fixed-effect Normal penalties
+
+The baseline fixtures used installed freqTLS 1.4.0 at `9c7f0c6` and
+recorded estimates, likelihoods, predictions and Wald intervals for
+ungrouped and grouped binomial fits. The optional-penalties tests compare
+the objective with a direct binomial calculation and verify the marginal
+likelihood with an independently assembled unpenalized TMB objective.

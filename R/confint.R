@@ -103,6 +103,7 @@ confint.profile_tls <- function(object, parm = NULL, level = 0.95,
   if (!inherits(object, "profile_tls")) {
     cli::cli_abort("{.arg object} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
+  tls_require_unpenalized(object, "Confidence intervals")
   method <- match.arg(method)
   tls_validate_level(level)
 

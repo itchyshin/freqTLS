@@ -13,6 +13,12 @@ phase status is on the dashboard (`docs/dev-log/dashboard/status.json`).
 > supplement's censored-time and hurdle models use brms directly; both
 > packages require user-supplied repair parameters. Every implemented cell below remains experimental.
 
+> **1.4.1 optional penalties.** `fit_tls()` and `fit_4pl()` accept Normal
+> penalties for named fixed `CTmax` and `log_z` coefficients. Point estimates
+> and predictions are supported on penalized fits. Confidence intervals,
+> likelihood-ratio tests, and likelihood-based comparisons require prior-free
+> fits. Variance-component priors are outside this scope.
+
 > **1.4.0 source surface.** This describes the freqTLS review candidate.
 > The user-facing API is
 > `standardize_data()` -> `fit_4pl()` -> `tls()` / `extract_tdt()` /

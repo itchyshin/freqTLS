@@ -300,6 +300,20 @@ Type objective_function<Type>::operator()()
     nll -= dnorm(b_logk, Type(0.0), sd_logk, true).sum();
   }
 
+  // A fixed-coefficient penalty is constant with respect to integrated effects.
+  if (!Rf_isNull(getListElement(this->data, "prior_index"))) {
+    DATA_IVECTOR(prior_index);
+    DATA_IVECTOR(prior_is_logz);
+    DATA_VECTOR(prior_mean);
+    DATA_VECTOR(prior_sd);
+    for (int i = 0; i < prior_index.size(); ++i) {
+      Type coefficient = prior_is_logz(i) ? beta_logz(prior_index(i))
+                                          : beta_CT(prior_index(i));
+      Type standardized = (coefficient - prior_mean(i)) / prior_sd(i);
+      nll += Type(0.5) * standardized * standardized;
+    }
+  }
+
   vector<Type> z_group = exp(beta_logz);
 
   REPORT(low);

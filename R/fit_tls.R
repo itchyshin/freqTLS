@@ -78,6 +78,11 @@
 #' @param family One of `"beta_binomial"` (default), `"binomial"`, or `"beta"`
 #'   (a continuous proportion in `(0, 1)`), or a `tls_family` object from
 #'   [beta_binomial_tls()] / [binomial_tls()] / [beta_tls()].
+#' @param priors Optional data frame of independent Normal penalties on
+#'   named fixed coefficients. Columns are `parameter` (CTmax or log_z),
+#'   `term` (exact design-matrix column), `mean` and positive `sd`.
+#'   `NULL` fits by prior-free maximum likelihood. Penalized fits support
+#'   point estimates and point predictions. See `vignette("priors")`.
 #' @param curve Mean-survival curve: `"loglogistic"` (default), `"lognormal"`,
 #'   `"weibull1"`, or `"weibull2"`. This selects the curve shape independently
 #'   of the response family. All curves use `mid` for the halfway point between
@@ -110,11 +115,14 @@
 #'
 #' @return An object of class `c("profile_tls", "tls_fit")`: a list with the
 #'   call, the resolved `family`, `tref`, `group_levels`, a `data_summary`, the
-#'   internal-scale MLE `par`, an `estimates` data frame of natural-scale
+#'   internal-scale estimate `par`, an `estimates` data frame of natural-scale
 #'   parameters with standard errors, the `vcov` of the internal coordinates,
 #'   the `logLik`, residual `df`, `AIC`, a `convergence` list
 #'   (`code`/`pdHess`/`message`), the `name_map`, and the underlying TMB `obj`,
 #'   optimiser `opt`, and `sdreport`. `$curve` records the selected mean curve.
+#'   For penalized fits, `$priors` records the resolved specification and
+#'   `$data_logLik` records the unpenalized marginal log-likelihood at the MAP
+#'   estimate. See [diagnose_tdt_fit()] for that diagnostic.
 #'
 #' @section Before interpretation:
 #' Run [check_tls()] on the fitted object. Its help page maps every
@@ -145,7 +153,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
                     trace = FALSE, quiet = FALSE, data = NULL,
                     left_censored = NULL, censor_limit = NULL,
                     bounds = c(0, 1), fixed_low = NULL, fixed_up = NULL,
-                    curve = "loglogistic", data2 = NULL) {
+                    curve = "loglogistic", data2 = NULL, priors = NULL) {
   call <- match.call()
   if (!is.null(data2) &&
       (!is.list(data2) || is.data.frame(data2) ||
@@ -537,6 +545,14 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     log_sd_logz_start <- -log(max(abs(tmb_data$re_covariance_chol_logz)))
   }
 
+  priors <- tls_resolve_fixed_priors(priors, design)
+  if (!is.null(priors)) {
+    tmb_data$prior_index <- priors$index
+    tmb_data$prior_is_logz <- as.integer(priors$parameter == "log_z")
+    tmb_data$prior_mean <- priors$mean
+    tmb_data$prior_sd <- priors$sd
+  }
+
   # ---- starting values ------------------------------------------------------
   parameters <- tls_default_start(
     temp_v,
@@ -624,11 +640,20 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # number of free parameters (df = length of optimised par)
   df <- length(engine$par)
   logLik_val <- -engine$opt$objective
-  aic_val <- -2 * logLik_val + 2 * df
+  if (!is.null(priors)) {
+    coefficients <- list(CTmax = engine$par[names(engine$par) == "beta_CT"],
+                         log_z = engine$par[names(engine$par) == "beta_logz"])
+    values <- vapply(seq_len(nrow(priors)), function(i) {
+      coefficients[[priors$parameter[i]]][priors$index[i] + 1L]
+    }, numeric(1))
+    logLik_val <- logLik_val + sum(0.5 * ((values - priors$mean) / priors$sd)^2)
+  }
+  aic_val <- if (is.null(priors)) -2 * logLik_val + 2 * df else NA_real_
 
   estimates <- tls_estimates(engine, fam, design$levels, X_low, X_up, X_logk,
                              re_ct_terms = re_ct_terms)
-  vcov_mat <- tls_internal_vcov(engine)
+  if (!is.null(priors)) estimates$std.error[] <- NA_real_
+  vcov_mat <- if (is.null(priors)) tls_internal_vcov(engine)
 
   # Beta-binomial weak-dispersion advisory. When overdispersion is mild (phi
   # large, approaching the binomial limit) phi is weakly identified and its
@@ -638,7 +663,7 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
   # better coverage in tested designs, but this is not a guarantee for arbitrary
   # designs. Advisory; gated by
   # `quiet`. (Relative SE of phi is the delta-method SE of log phi.)
-  if (!isTRUE(quiet) && isTRUE(fam$family_code == 1L)) {
+  if (is.null(priors) && !isTRUE(quiet) && isTRUE(fam$family_code == 1L)) {
     phi_rel_se <- tls_phi_rel_se(estimates)
     if (is.finite(phi_rel_se) && phi_rel_se > 1) {
       cli::cli_warn(c(
@@ -701,6 +726,8 @@ fit_tls <- function(x, y, n, time, temp, group = NULL,
     estimates = estimates,
     vcov = vcov_mat,
     logLik = logLik_val,
+    data_logLik = logLik_val,
+    priors = priors,
     df = df,
     AIC = aic_val,
     convergence = list(

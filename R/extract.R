@@ -18,6 +18,9 @@
 #' only `interval_type` and the interval values differ. A profile that
 #' does not close returns `NA` on the open side (never a fabricated bound).
 #'
+#' For a penalized fit, use `conf.int = FALSE` to report point estimates.
+#' Standard errors are recorded as `NA` for these fits.
+#'
 #' @param fit A `profile_tls` fit from [fit_tls()].
 #' @param conf.int Logical; include `conf.low` / `conf.high` columns (default
 #'   `TRUE`).
@@ -53,6 +56,7 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
   if (!inherits(fit, "profile_tls")) {
     cli::cli_abort("{.arg fit} must be a {.cls profile_tls} object from {.fn fit_tls}.")
   }
+  if (isTRUE(conf.int)) tls_require_unpenalized(fit, "Confidence intervals")
   conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   if (!is.numeric(conf.level) || length(conf.level) != 1L || !is.finite(conf.level) ||
       conf.level <= 0 || conf.level >= 1) {
@@ -96,7 +100,7 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
     parameter = est$parameter,
     group = est$group,
     estimate = est$estimate,
-    std.error = est$std.error,
+    std.error = if (is.null(fit$priors)) est$std.error else rep(NA_real_, nrow(est)),
     conf.low = conf.low,
     conf.high = conf.high,
     interval_type = interval_type,
@@ -259,6 +263,7 @@ tls_report_scale <- function(parameter, fit) {
 #' @keywords internal
 #' @noRd
 tls_wald_natural <- function(fit, conf.level) {
+  tls_require_unpenalized(fit, "Wald intervals")
   est <- fit$estimates
   zq <- stats::qt(1 - (1 - conf.level) / 2, df = tls_ci_df(fit))
 

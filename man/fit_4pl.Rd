@@ -32,7 +32,8 @@ fit_4pl(
   compat = c("freqTLS", "bayesTLS_1.3.0"),
   temp_effects = NULL,
   random_effects = NULL,
-  curve = "loglogistic"
+  curve = "loglogistic",
+  priors = NULL
 )
 }
 \arguments{
@@ -131,6 +132,9 @@ are expressed as CTmax random intercepts. In direct mode or with \code{by}, use
 an explicit \code{ctmax} formula to specify the desired variance structure.}
 
 \item{curve}{The mean-curve family, as in \code{\link[=fit_tls]{fit_tls()}}.}
+
+\item{priors}{Optional Normal penalties on named fixed coefficients, as in
+\code{\link[=fit_tls]{fit_tls()}}. See \code{vignette("priors")}.}
 }
 \value{
 A \code{freq_tls} workflow with \verb{$call}, \verb{$fit} (the engine fit), \verb{$data},

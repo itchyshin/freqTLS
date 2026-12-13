@@ -3,10 +3,9 @@
 
 # freqTLS
 
-> Fast, prior-free frequentist confidence intervals: Wald,
-> profile-likelihood, and bootstrap, for thermal-load-sensitivity
-> (thermal death-time) models; the maximum-likelihood complement to
-> `bayesTLS`.
+> Prior-free maximum likelihood by default for thermal-load-sensitivity
+> (thermal death-time) models. Prior-free fits support Wald,
+> profile-likelihood, and bootstrap confidence intervals.
 
 <!-- badges: start -->
 
@@ -43,7 +42,7 @@ curves are selected with `fit_tls(curve = ...)`; all four curves use
 thermal maximum at reference time `tref`) and `z` (thermal sensitivity,
 in degrees Celsius per order-of-magnitude change in exposure duration)
 retain the same midpoint meaning, while `k` has a curve-specific scale.
-It then returns prior-free **frequentist confidence intervals**: Wald,
+Prior-free fits return **frequentist confidence intervals**: Wald,
 profile-likelihood (asymmetry-respecting), and bootstrap, for binomial
 and beta-binomial survival counts, and for continuous **proportion**
 responses in `(0, 1)` via the beta family.
@@ -145,12 +144,16 @@ represent the same fitted curve; their APIs and uncertainty objects are
 
 |  | `bayesTLS` | `freqTLS` |
 |----|----|----|
-| Inference | Bayesian posterior (MCMC / Stan) | Maximum likelihood + profile likelihood |
-| Intervals | Credible intervals (prior-informed) | Confidence intervals (prior-free) |
+| Inference | Bayesian posterior (MCMC / Stan) | Prior-free maximum likelihood by default |
+| Intervals | Credible intervals (prior-informed) | Confidence intervals for prior-free fits |
 | Needs Stan / MCMC | Yes | No |
 | Speed | Sampling (seconds to minutes) | Likelihood optimisation |
 | Weak identification | Priors can still yield a finite posterior interval | Open profiles are flagged; bootstrap or Wald fallback depends on the fitted model |
 | Extras | Posterior propagation, heat-injury prediction with user-supplied repair parameters, priors | Explicit non-closing/identifiability flags, Confidence Eyes, profile/Wald/bootstrap intervals |
+
+Use [Optional priors and penalties](https://itchyshin.github.io/freqTLS/articles/priors.html)
+for point estimates and predictions with explicit Normal penalties on fixed
+`CTmax` or `log_z` coefficients.
 
 Use `freqTLS` when you want fast, prior-free, asymmetry-respecting
 intervals and an explicit identifiability check. A non-closing
@@ -528,8 +531,7 @@ when you use `freqTLS`. Run `citation("freqTLS")` for all entries.
 `freqTLS` contributes a TMB implementation for maximum-likelihood
 fitting, the direct `CTmax`/`z` reparameterisation that makes both
 quantities directly profile-able, and profile-likelihood confidence
-intervals, a likelihood complement to the Bayesian path (no priors, no
-MCMC, no Stan).
+intervals for prior-free fits.
 
 ## Data credits
 
@@ -542,5 +544,5 @@ Snow-gum dataset comes from the MIT-licensed data component of bayesTLS
 1.3.0. Retain its notice in `inst/COPYRIGHTS` when reusing it.
 
 The brown-shrimp and life-stage zebrafish datasets shipped in older
-versions are excluded from the 1.4.0 source archive. Cite each original
+versions are excluded from the source archive. Cite each original
 data source when using the teaching datasets above.

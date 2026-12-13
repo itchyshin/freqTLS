@@ -72,12 +72,11 @@ A prior is a double-edged tool.
   the prior, and a reader must trust (and the analyst must defend) that choice. A
   confident-looking posterior may be reporting the prior as much as the data.
 
-`freqTLS` takes the opposite trade. Being prior-free, it needs nothing to
-defend and reports only what the data carry — but it offers **no free
-regularisation**: when the data are thin, the likelihood is flat and the
-interval is wide or fails to close. That is not a defect to paper over; it is
-information (see the next section). When you genuinely have prior knowledge and
-want to use it, that is a positive reason to reach for `bayesTLS`.
+`freqTLS` fits by prior-free maximum likelihood by default. When the
+data barely constrain a parameter, the confidence interval can be wide or
+fail to close. If you want a regularized point estimate, see
+[Optional priors and penalties](priors.html). Use `bayesTLS` when you need
+to carry prior information through to posterior uncertainty.
 
 ## Identifiability: revealing versus masking
 

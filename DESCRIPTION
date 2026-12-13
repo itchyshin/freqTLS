@@ -1,6 +1,6 @@
 Package: freqTLS
 Title: Frequentist Inference for Thermal Load Sensitivity Models
-Version: 1.4.0
+Version: 1.4.1
 Authors@R: c(
     person("Shinichi", "Nakagawa", email = "itchyshin@gmail.com",
            role = c("aut", "cre", "cph"),
@@ -24,7 +24,9 @@ Description: Fits frequentist thermal-load-sensitivity models using the
     Weibull curves share those midpoint coordinates but use curve-specific
     steepness scales. The package fits binomial and beta-binomial survival
     counts and beta-distributed proportions, and reports Wald, profile-likelihood,
-    and parametric-bootstrap confidence intervals. Column and
+    and parametric-bootstrap confidence intervals for prior-free fits.
+    Optional Normal penalties regularize selected fixed coefficients for
+    point estimation. Column and
     formula interfaces support fixed effects and random intercepts, including
     supplied covariance matrices for CTmax and log(z). Prediction includes
     survival curves and deterministic heat-injury scenarios.

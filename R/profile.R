@@ -72,6 +72,7 @@ profile.profile_tls <- function(fitted, parm, level = 0.95, npoints = 30L,
   if (!inherits(fitted, "profile_tls")) {
     cli::cli_abort("{.arg fitted} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
+  tls_require_unpenalized(fitted, "Profile likelihood")
   if (missing(parm) || is.null(parm) || length(parm) != 1L || !is.character(parm)) {
     cli::cli_abort(c(
       "{.arg parm} must be a single target name.",

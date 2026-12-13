@@ -90,6 +90,7 @@ tls_extract_tdt <- function(object, target_surv, lethal, TC_rate_range,
     cli::cli_abort("{.arg object} must be a {.cls freq_tls} or {.cls profile_tls} fit.")
   }
 
+  tls_require_unpenalized(fit, "Bootstrap quantity intervals")
   tls_validate_level(level)
   if (isTRUE(lethal) &&
       (!is.numeric(TC_rate_range) || length(TC_rate_range) != 2L ||

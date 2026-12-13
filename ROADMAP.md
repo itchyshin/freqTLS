@@ -1,7 +1,8 @@
 # freqTLS Roadmap
 
 freqTLS is the maximum-likelihood / profile-likelihood complement to
-`bayesTLS`: it fits single-stage thermal-load-sensitivity models by ML via
+`bayesTLS`: it fits single-stage thermal-load-sensitivity models by prior-free
+maximum likelihood by default via
 TMB, parameterised directly in `CTmax` and `z`, and returns Wald,
 profile-likelihood, and bootstrap confidence intervals. This roadmap lists the
 build phases and their status.
@@ -10,6 +11,12 @@ The authoritative fitted/planned/unsupported boundary is
 the live phase board is `docs/dev-log/dashboard/`.
 
 Version status: 0.2.0 is published on CRAN. Version 1.3.0 is on GitHub. Version 1.4.0 is in candidate verification.
+
+## 1.4.1 optional penalties
+
+Normal penalties target named fixed `CTmax` and `log_z` coefficients.
+The penalized workflow reports point estimates and predictions. Confidence
+intervals and likelihood-based model comparisons use prior-free fits.
 
 ## 1.3.0 GitHub release
 
