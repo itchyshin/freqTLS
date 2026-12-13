@@ -3,8 +3,8 @@
 freqTLS is the maximum-likelihood / profile-likelihood complement to
 `bayesTLS`: it fits single-stage thermal-load-sensitivity models by prior-free
 maximum likelihood by default via
-TMB, parameterised directly in `CTmax` and `z`, and returns Wald,
-profile-likelihood, and bootstrap confidence intervals. This roadmap lists the
+TMB, parameterised directly in `CTmax` and `z`. Prior-free fits support
+Wald, profile-likelihood, and bootstrap confidence intervals. This roadmap lists the
 build phases and their status.
 The authoritative fitted/planned/unsupported boundary is
 `docs/dev-log/known-limitations.md` and `docs/design/46-capability-matrix.md`;
