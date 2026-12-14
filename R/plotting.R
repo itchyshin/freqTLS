@@ -99,7 +99,8 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #' Parameters on different scales (temperature for `CTmax`, a positive
 #' multiplier for `z`) are stacked in separate panels with a free x-axis.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param fit Deprecated name for `object`.
 #' @param parm Character vector of target parameter names. Defaults to
 #'   `c("CTmax", "z")`. Grouped names (e.g.
 #'   `"CTmax:larva"`) are accepted.
@@ -131,14 +132,15 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #' plot_confidence_eye(fit, parm = c("CTmax", "z"))
 #'
 #' @export
-plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
+plot_confidence_eye <- function(object, parm = c("CTmax", "z"),
                                 method = c("profile", "wald", "bootstrap"),
                                 level = 0.95,
                                 style = c("eye", "line"),
                                 raw_data = FALSE, annotate = FALSE,
                                 legend = FALSE,
                                 fallback = TRUE, nboot = 1000L,
-                                boot_seed = NULL, cores = 1L, ...) {
+                                boot_seed = NULL, cores = 1L, ..., fit) {
+  fit <- tls_plot_object(object, fit)
   dots <- list(...)
   if (length(dots) > 0L) {
     cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
@@ -750,7 +752,8 @@ plot_tdt_curve <- function(object, p = NULL, temps = NULL,
 #' [predict_survival_surface()]. Duration is on a log10 axis. For a grouped fit
 #' the surface is faceted by group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
+#' @param fit Deprecated name for `object`.
+#' @param object A `profile_tls` fit from [fit_tls()] or workflow object from
 #'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
 #' @param durations Durations in minutes. Supply either `durations` or `times`.
 #' @param temps,times Numeric grids passed to [predict_survival_surface()].
@@ -770,8 +773,9 @@ plot_tdt_curve <- function(object, p = NULL, temps = NULL,
 #' plot_survival_surface(fit)
 #'
 #' @export
-plot_survival_surface <- function(fit, temps = NULL, times = NULL,
-                                  contour = TRUE, ..., durations = NULL) {
+plot_survival_surface <- function(object, temps = NULL, times = NULL,
+                                  contour = TRUE, ..., durations = NULL, fit) {
+  fit <- tls_plot_object(object, fit)
   times <- tls_plot_durations(times, durations)
   dots <- list(...)
   if (length(dots) > 0L) {

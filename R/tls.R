@@ -92,7 +92,8 @@ tls_validate_summary_by <- function(by, fit, meta, object) {
 #' @param ... Recognized Bayesian-only arguments are rejected with guidance
 #'   when freqTLS cannot honor them. Unknown names also raise an explicit error.
 #' @return A `tls` object with `$summary` (`[<group>,] quantity, median, lower,
-#'   upper`) and `$meta`. The threshold mode and probability are stored in
+#'   upper`) and `$meta`. The `median` column holds the fitted point estimate.
+#'   The threshold mode and probability are stored in
 #'   `$meta$mode` and `$meta$p` and apply to CTmax and `Tcrit`. `$meta$z_definition` identifies relative-midpoint sensitivity or
 #'   the mean local sensitivity of the absolute lethal-time curve. The explicit bootstrap extraction path also returns `$draws`.
 #'   When [confint.profile_tls()] supplies intervals, `$meta$methods` and
@@ -494,7 +495,8 @@ tls_flatten_tdt_draws <- function(et, qsel, lethal) {
 #' @param params Optional case-insensitive quantity names such as "z",
 #'   "CTmax", or "Tcrit". Every requested name must be present in the result.
 #' @return A tibble. Summary output contains quantity, median, lower, and
-#'   upper, plus grouping columns. Draw output contains grouping columns,
+#'   upper, plus grouping columns. The `median` column holds the fitted point
+#'   estimate. Draw output contains grouping columns,
 #'   .draw, value, quantity, and `.valid` for absolute-threshold refits.
 #' @examples
 #' d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),

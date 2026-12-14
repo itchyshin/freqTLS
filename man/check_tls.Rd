@@ -4,11 +4,15 @@
 \alias{check_tls}
 \title{Report identifiability diagnostics for a fitted model}
 \usage{
-check_tls(fit)
+check_tls(object, ..., fit)
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}, or a \code{freq_tls} workflow from
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}, or a \code{freq_tls} workflow from
 \code{\link[=fit_4pl]{fit_4pl()}}.}
+
+\item{...}{Reserved for future arguments.}
+
+\item{fit}{Deprecated name for \code{object}.}
 }
 \value{
 Invisibly, a character vector of the diagnostic codes that fired.

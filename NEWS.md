@@ -1,5 +1,9 @@
 # freqTLS 1.4.0
 
+- Seven fitting and reporting functions now take `object`. The old named
+  `fit` argument prints a migration message. Heat-injury functions print the
+  minute assumption when a trace is supplied without `trace_unit`.
+
 - Formula and likelihood-profile objects now print complete summaries to standard
   output. General `log_z` coefficients carry the log-scale label in
   `tidy_parameters()`. Old positional column calls still work in the

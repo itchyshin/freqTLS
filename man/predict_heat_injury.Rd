@@ -108,7 +108,7 @@ treating the accumulated dose as an equivalent \code{log10}-time:
 
 The trace \code{time} and the fit's duration / \code{tref} \strong{must share a time unit}.
 Supported fits use minutes, so \code{trace_unit = NULL} means that trace time is
-already in minutes. Supply \code{trace_unit} to convert hours, seconds, or days to
+already in minutes. Omitting \code{trace_unit} prints this assumption. Supply \code{trace_unit} to convert hours, seconds, or days to
 minutes. With \code{irreversible = TRUE} (default)
 survival is monotone non-increasing. A damage cutoff \code{t_c} (for example from
 \code{\link[=derive_tcrit]{derive_tcrit()}}) sets the damage rate to zero at or below \code{t_c}.

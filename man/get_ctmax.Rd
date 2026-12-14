@@ -5,15 +5,17 @@
 \title{Extract the CTmax estimate(s)}
 \usage{
 get_ctmax(
-  fit,
+  object,
   conf.int = TRUE,
   conf.level = 0.95,
   method = c("wald", "profile"),
-  probs = NULL
+  probs = NULL,
+  ...,
+  fit
 )
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
 
 \item{conf.int}{Logical; include confidence-interval columns (default
 \code{TRUE}).}
@@ -25,6 +27,10 @@ get_ctmax(
 \item{probs}{Optional symmetric probabilities for the lower limit, midpoint
 probability (0.5), and upper limit. For example, \code{c(0.1, 0.5, 0.9)}
 selects an 80\% confidence interval. Supply either \code{probs} or \code{conf.level}.}
+
+\item{...}{Reserved for future arguments.}
+
+\item{fit}{Deprecated name for \code{object}.}
 }
 \value{
 A \link[tibble:tibble]{tibble} of the \code{CTmax} row(s) from

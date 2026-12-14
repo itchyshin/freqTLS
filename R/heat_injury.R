@@ -90,7 +90,7 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #'
 #' The trace `time` and the fit's duration / `tref` **must share a time unit**.
 #' Supported fits use minutes, so `trace_unit = NULL` means that trace time is
-#' already in minutes. Supply `trace_unit` to convert hours, seconds, or days to
+#' already in minutes. Omitting `trace_unit` prints this assumption. Supply `trace_unit` to convert hours, seconds, or days to
 #' minutes. With `irreversible = TRUE` (default)
 #' survival is monotone non-increasing. A damage cutoff `t_c` (for example from
 #' [derive_tcrit()]) sets the damage rate to zero at or below `t_c`.
@@ -196,6 +196,9 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
   temp <- trace$temp
   if (!is.numeric(time) || !is.numeric(temp)) {
     cli::cli_abort("{.code trace$time} and {.code trace$temp} must be numeric.")
+  }
+  if (missing(trace_unit)) {
+    cli::cli_inform("Assuming trace time is in minutes. Set {.arg trace_unit} explicitly if your trace uses another unit.")
   }
   if (!is.null(trace_unit)) time <- time * tls_minutes_multiplier(trace_unit)
   if (anyNA(time) || anyNA(temp)) {
@@ -470,6 +473,9 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
   t_c <- options$t_c
   repair <- options$repair
   irreversible <- options$irreversible
+  if (missing(trace_unit)) {
+    cli::cli_inform("Assuming trace time is in minutes. Set {.arg trace_unit} explicitly if your trace uses another unit.")
+  }
   point <- predict_heat_injury(
     object, trace, group = group, target_surv = target_surv, t_c = t_c,
     repair = repair, irreversible = irreversible, trace_unit = trace_unit,
@@ -595,6 +601,9 @@ plot_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
       target_surv, t_c, repair, irreversible, T_c,
       irreversible_mortality, repair_pars, irreversible_missing
     )
+    if (missing(trace_unit)) {
+      cli::cli_inform("Assuming trace time is in minutes. Set {.arg trace_unit} explicitly if your trace uses another unit.")
+    }
     env <- heat_injury_envelope(
       object, trace, group = group, target_surv = options$target_surv,
       t_c = options$t_c, repair = options$repair,

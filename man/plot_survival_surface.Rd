@@ -5,16 +5,17 @@
 \title{Plot the fitted survival surface over temperature and duration}
 \usage{
 plot_survival_surface(
-  fit,
+  object,
   temps = NULL,
   times = NULL,
   contour = TRUE,
   ...,
-  durations = NULL
+  durations = NULL,
+  fit
 )
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or workflow object from
 \code{\link[=fit_4pl]{fit_4pl()}}. Workflow objects retain the standardized duration unit.}
 
 \item{temps, times}{Numeric grids passed to \code{\link[=predict_survival_surface]{predict_survival_surface()}}.
@@ -25,6 +26,8 @@ Defaults span the observed ranges.}
 \item{...}{Reserved; must be empty.}
 
 \item{durations}{Durations in minutes. Supply either \code{durations} or \code{times}.}
+
+\item{fit}{Deprecated name for \code{object}.}
 }
 \value{
 A \code{ggplot} object.

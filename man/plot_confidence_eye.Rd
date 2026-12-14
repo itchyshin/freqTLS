@@ -5,7 +5,7 @@
 \title{Confidence-Eye (or line) display of headline confidence intervals}
 \usage{
 plot_confidence_eye(
-  fit,
+  object,
   parm = c("CTmax", "z"),
   method = c("profile", "wald", "bootstrap"),
   level = 0.95,
@@ -17,11 +17,12 @@ plot_confidence_eye(
   nboot = 1000L,
   boot_seed = NULL,
   cores = 1L,
-  ...
+  ...,
+  fit
 )
 }
 \arguments{
-\item{fit}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
 
 \item{parm}{Character vector of target parameter names. Defaults to
 \code{c("CTmax", "z")}. Grouped names (e.g.
@@ -51,6 +52,8 @@ reproducible, and parallelise their refits. Defaults \code{TRUE}, \code{1000},
 \code{NULL}, and \code{1}.}
 
 \item{...}{Reserved; must be empty.}
+
+\item{fit}{Deprecated name for \code{object}.}
 }
 \value{
 A \code{ggplot} object.

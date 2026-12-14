@@ -36,7 +36,9 @@ Each refit evaluates the same fitted formulas at the prediction grid.}
 
 \item{cell}{Optional named list or one-row data frame of fitted predictor
 values beyond temperature and duration. For a single-factor grouped fit,
-omit the group to predict for every observed level.}
+omit the group to predict for every observed level.
+The \code{survival_median} column holds the pointwise median across usable
+bootstrap predictions.}
 
 \item{probs}{Optional symmetric quantile probabilities. Supply either
 \code{probs} or \code{level}.}

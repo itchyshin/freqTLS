@@ -18,7 +18,8 @@
 #' only `interval_type` and the interval values differ. A profile that
 #' does not close returns `NA` on the open side (never a fabricated bound).
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param fit Deprecated name for `object`.
 #' @param conf.int Logical; include `conf.low` / `conf.high` columns (default
 #'   `TRUE`).
 #' @param conf.level Confidence level for the interval (default `0.95`).
@@ -46,9 +47,12 @@
 #' tidy_parameters(fit)
 #' tidy_parameters(fit, method = "profile")
 #'
+#' @param ... Reserved for future arguments.
 #' @export
-tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                            method = c("wald", "profile"), probs = NULL) {
+tidy_parameters <- function(object, conf.int = TRUE, conf.level = 0.95,
+                            method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   if (inherits(fit, "freq_tls")) fit <- fit$fit
   if (!inherits(fit, "profile_tls")) {
     cli::cli_abort("{.arg fit} must be a {.cls profile_tls} object from {.fn fit_tls}.")
@@ -113,7 +117,8 @@ tls_tidy_conf_level <- function(conf.level, probs, level_missing) {
 
 #' Extract the CTmax estimate(s)
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param fit Deprecated name for `object`.
 #' @param conf.int Logical; include confidence-interval columns (default
 #'   `TRUE`).
 #' @param conf.level Confidence level for the interval (default `0.95`).
@@ -127,9 +132,12 @@ tls_tidy_conf_level <- function(conf.level, probs, level_missing) {
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_ctmax(fit)
+#' @param ... Reserved for future arguments.
 #' @export
-get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                      method = c("wald", "profile"), probs = NULL) {
+get_ctmax <- function(object, conf.int = TRUE, conf.level = 0.95,
+                      method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   method <- match.arg(method)
   conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
@@ -148,9 +156,12 @@ get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_z(fit)
+#' @param ... Reserved for future arguments.
 #' @export
-get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                  method = c("wald", "profile"), probs = NULL) {
+get_z <- function(object, conf.int = TRUE, conf.level = 0.95,
+                  method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   method <- match.arg(method)
   conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
@@ -176,9 +187,12 @@ get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_shape(fit)
+#' @param ... Reserved for future arguments.
 #' @export
-get_shape <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                      method = c("wald", "profile"), probs = NULL) {
+get_shape <- function(object, conf.int = TRUE, conf.level = 0.95,
+                      method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   method <- match.arg(method)
   conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,

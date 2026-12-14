@@ -28,6 +28,9 @@
 #' @param cell Optional named list or one-row data frame of fitted predictor
 #'   values beyond temperature and duration. For a single-factor grouped fit,
 #'   omit the group to predict for every observed level.
+#' The `survival_median` column holds the pointwise median across usable
+#' bootstrap predictions.
+#'
 #' @return A `freq_surv_curves` object: `$summary` (a tibble of
 #'   `[<group>,] temp, duration, survival_lower, survival_median, survival_upper`)
 #'   and `$meta`, which records the requested, converged, failed, and usable

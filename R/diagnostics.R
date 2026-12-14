@@ -269,7 +269,8 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #' `fallback = FALSE` diagnostic. Fixed-effects fits can use a bootstrap fallback;
 #' random-effects fits use Wald intervals when a profile does not close.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()], or a `freq_tls` workflow from
+#' @param fit Deprecated name for `object`.
+#' @param object A `profile_tls` fit from [fit_tls()], or a `freq_tls` workflow from
 #'   [fit_4pl()].
 #' @return Invisibly, a character vector of the diagnostic codes that fired.
 #' @examples
@@ -279,8 +280,11 @@ check_tls_data <- function(y, n, time, temp, group = NULL,
 #'                family = "binomial", tref = 60)
 #' codes <- check_tls(fit)
 #' codes # character(0) means no data-adequacy diagnostic fired
+#' @param ... Reserved for future arguments.
 #' @export
-check_tls <- function(fit) {
+check_tls <- function(object, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   if (inherits(fit, "freq_tls")) fit <- fit$fit
   if (!inherits(fit, "profile_tls")) {
     cli::cli_abort("{.arg fit} must be a {.cls profile_tls} object from {.fn fit_tls} (or a {.cls freq_tls} workflow from {.fn fit_4pl}).")

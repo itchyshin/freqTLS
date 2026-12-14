@@ -3873,3 +3873,10 @@ option and the fitting engines and defaults are outside its scope.
 passed 139 assertions with no failures, warnings or skips. The tests cover
 60- and 240-minute references, both interval methods and the one-hour
 anchor used for `T_crit`.
+
+### Final 1.4.0 API review
+
+`Rscript --vanilla -e 'testthat::test_local(filter="dan-final-interface|heat-injury|followup-b-plot", stop_on_failure=TRUE)'`
+passed 197 assertions with zero failures, warnings or skips. It exercised
+the old named fitting argument, its replacement, omitted trace units and
+explicit hour conversion.

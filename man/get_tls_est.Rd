@@ -16,7 +16,8 @@ get_tls_est(x, what = c("summary", "draws"), params = NULL)
 }
 \value{
 A tibble. Summary output contains quantity, median, lower, and
-upper, plus grouping columns. Draw output contains grouping columns,
+upper, plus grouping columns. The \code{median} column holds the fitted point
+estimate. Draw output contains grouping columns,
 .draw, value, quantity, and \code{.valid} for absolute-threshold refits.
 }
 \description{
