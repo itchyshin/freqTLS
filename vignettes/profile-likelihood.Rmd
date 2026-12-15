@@ -196,20 +196,11 @@ ci_strict[, c("parameter", "conf.low", "conf.high", "estimate", "method",
               "conf.status")]
 ```
 
-The Confidence Eye follows the same contract. With its default `fallback = TRUE`, a
-successful bootstrap recovery draws a bootstrap lens. For the strict diagnostic below,
-`fallback = FALSE` preserves the open profile and draws a **hollow point with no lens**.
-
-```{r non-closing-eye, fig.width = 7, fig.cap = "The hollow circle marks the fitted CTmax. The horizontal axis is a display scale. Neither endpoint of the profile confidence interval could be estimated.", fig.alt = "A hollow circle marks the CTmax estimate near 36 degrees Celsius on a display scale from 34 to 38 degrees. Both confidence limits are unavailable."}
-suppressWarnings(plot_confidence_eye(sparse_fit, parm = "CTmax", method = "profile",
-                                     fallback = FALSE)) +
-  ggplot2::coord_cartesian(xlim = c(34, 38), expand = FALSE) +
-  ggplot2::labs(
-    subtitle = "Both profile confidence limits are unavailable",
-    x = "CTmax (°C)",
-    caption = NULL
-  )
-```
+The fit estimates a one-hour `CTmax` of about 36 °C. Both confidence
+limits are `NA` because the profile search found no crossing of the
+likelihood-ratio cutoff on either side of the estimate. The `open_both` status tells you
+that these data do not establish either bound. With `fallback = FALSE`,
+a Confidence Eye for this result would show only the point estimate.
 
 ### Optional interactive bootstrap
 
