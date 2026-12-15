@@ -1,0 +1,72 @@
+name: Intel macOS archive verification
+run-name: Intel macOS check for freqTLS 1.4.0 at 61164d4
+on:
+  push:
+    branches: [codex/freqtls-140-intel-check-61164d4]
+
+permissions:
+  contents: read
+
+env:
+  NOT_CRAN: "false"
+  TZ: UTC
+
+jobs:
+  macos:
+    name: macOS Intel R-devel archive check
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: r-hub/actions/checkout@31960d331f579d85cb0c868fce1dce2aaf132935
+      - name: Verify frozen archive checksum
+        shell: bash
+        run: |
+          bash .github/rhub-exact/check-macos.sh --verify-only
+          tar -xOf .github/rhub-exact/freqTLS_1.4.0.tar.gz freqTLS/DESCRIPTION > DESCRIPTION
+      - name: Install the signed R-devel build
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          installer="$RUNNER_TEMP/R-devel-x86_64.pkg"
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \
+            https://mac.r-project.org/big-sur-x86_64/R-devel/R-devel-x86_64.pkg -o "$installer"
+          shasum -a 256 "$installer"
+          pkgutil --check-signature "$installer"
+          sudo installer -pkg "$installer" -target /
+          rbin=/Library/Frameworks/R.framework/Resources/bin
+          "$rbin/Rscript" --vanilla -e 'stopifnot(grepl("development", R.version.string), R.version$arch == "x86_64"); print(R.version)'
+          fc=$("$rbin/R" CMD config FC | awk '{print $1}')
+          if ! command -v "$fc" >/dev/null; then
+            fortran="$RUNNER_TEMP/gfortran-14.2-universal.pkg"
+            curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \
+              https://mac.r-project.org/tools/gfortran-14.2-universal.pkg -o "$fortran"
+            shasum -a 256 "$fortran"
+            pkgutil --check-signature "$fortran"
+            sudo installer -pkg "$fortran" -target /
+            test -x "$fc" || command -v "$fc"
+          fi
+          echo "$rbin" >> "$GITHUB_PATH"
+      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05
+        with:
+          cache: false
+          packages: deps::., any::sessioninfo
+          dependencies: '"all"'
+          needs: check
+          install-pandoc: true
+          install-quarto: false
+      - name: Run archive check
+        shell: bash
+        run: bash .github/rhub-exact/check-macos.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: intel-macos-check-logs
+          path: |
+            check/archive.sha256
+            check/environment.log
+            check/console.log
+            check/freqTLS.Rcheck/00check.log
+            check/freqTLS.Rcheck/00install.out
+            check/freqTLS.Rcheck/tests/*.Rout*
