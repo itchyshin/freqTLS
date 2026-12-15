@@ -32,7 +32,9 @@ predict(
 - object:
 
   A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  or a `freq_tls` fit from
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
 
 - newdata:
 
@@ -140,7 +142,7 @@ predict(fit_x, data.frame(temp = 36, duration = 60, x = c(-1, 1)))
 # Choose population or fitted-group prediction explicitly for an RE fit.
 dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                     times = c(30, 60, 120, 240, 480), tref = 60,
-                    re_sd = 1, n_re_groups = 8, seed = 2)
+                    re_sd = 1, n_re_groups = 8, re_group_name = "colony", seed = 2)
 fit_re <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          CTmax ~ 1 + (1 | colony)),

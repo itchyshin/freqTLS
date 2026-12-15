@@ -9,12 +9,15 @@ time, `z` is thermal sensitivity in degrees per order-of-magnitude
 change in duration, and `phi` is beta/beta-binomial precision or
 overdispersion. The `median` name is retained for table compatibility;
 for frequentist Wald or profile output it contains the
-maximum-likelihood point estimate, not a posterior median.
+maximum-likelihood point estimate. A `log_z:` row gives a fitted
+coefficient on the log scale.
+[`tidy_parameters()`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)
+supplies a scale label for each coefficient.
 
 ## Usage
 
 ``` r
-tdt_parameter_table(object, method = NULL, level = 0.95)
+tdt_parameter_table(object, method = NULL, level = 0.95, by = NULL)
 ```
 
 ## Arguments
@@ -27,15 +30,28 @@ tdt_parameter_table(object, method = NULL, level = 0.95)
 
 - method:
 
-  Interval method: `"wald"` (default) or `"profile"`.
+  Interval method: `"wald"` or `"profile"`. With `NULL`, use the method
+  stored by
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+  or Wald for a direct
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  fit. For bootstrap intervals, use
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md) with
+  `method = "bootstrap"`.
 
 - level:
 
   Confidence level (default 0.95).
 
+- by:
+
+  Optional names of fitted grouping columns for evaluating shapes.
+
 ## Value
 
 A tibble with `parameter`, `group`, `median`, `lower`, `upper`.
+Temperature-dependent shapes are evaluated on their response scale at
+the centering temperature, with Wald intervals for those derived values.
 
 ## See also
 

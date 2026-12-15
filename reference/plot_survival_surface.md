@@ -10,12 +10,20 @@ group.
 ## Usage
 
 ``` r
-plot_survival_surface(fit, temps = NULL, times = NULL, contour = TRUE, ...)
+plot_survival_surface(
+  object,
+  temps = NULL,
+  times = NULL,
+  contour = TRUE,
+  ...,
+  durations = NULL,
+  fit
+)
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
@@ -36,6 +44,14 @@ plot_survival_surface(fit, temps = NULL, times = NULL, contour = TRUE, ...)
 - ...:
 
   Reserved; must be empty.
+
+- durations:
+
+  Durations in minutes. Supply either `durations` or `times`.
+
+- fit:
+
+  Deprecated name for `object`.
 
 ## Value
 

@@ -3,9 +3,9 @@
 Standard extractor and display methods for the `profile_tls` object
 returned by
 [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md):
-`print`, `summary`, `coef`, `vcov`, `logLik`, `AIC`, and `nobs`. They
-mirror the drmTMB method idioms
-(`drmTMB::R/methods.R:2-40,1826-1864,2025-2037`).
+`print`, `summary`, `coef`, `vcov`, `logLik`, `AIC`, and `nobs`. The
+same extractors also accept fitted workflows from
+[`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
 
 ## Usage
 
@@ -76,8 +76,9 @@ the extractors return the quantities named in their titles.
   and the convergence state.
 
 - `summary(profile_tls)`: Build a `summary.profile_tls` object carrying
-  the estimates table (with Wald z-statistics and p-values), the family,
-  `tref`, the data summary, and the convergence state.
+  the estimates table (with Wald t-statistics and p-values for slopes
+  and contrasts), the family, `tref`, the data summary, and the
+  convergence state.
 
 - `print(summary.profile_tls)`: Print a `summary.profile_tls` object.
 

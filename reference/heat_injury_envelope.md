@@ -28,7 +28,10 @@ heat_injury_envelope(
   T_c = NULL,
   trace_unit = NULL,
   irreversible_mortality = NULL,
-  repair_pars = NULL
+  repair_pars = NULL,
+  shape = c("constant", "varying"),
+  cell = NULL,
+  probs = NULL
 )
 ```
 
@@ -48,8 +51,8 @@ heat_injury_envelope(
 
 - group:
 
-  Optional single group level (grouped fits only; required when the fit
-  is grouped).
+  One observed group level for a single-factor grouped fit. Supply the
+  group here or as a predictor value in `cell`.
 
 - target_surv:
 
@@ -108,13 +111,30 @@ heat_injury_envelope(
   selects 0.5. `repair_pars` accepts either freqTLS parameter names or
   the uppercase names used by bayesTLS.
 
+- shape:
+
+  Evaluate the shape at the fitted centering temperature (constant,
+  default) or at each trace temperature (varying).
+
+- cell:
+
+  Optional named list or one-row data frame of fitted predictor values
+  beyond the trace temperature and group.
+
+- probs:
+
+  Optional symmetric quantile probabilities. Supply either `probs` or
+  `conf.level`.
+
 ## Value
 
 A [tibble](https://tibble.tidyverse.org/reference/tibble.html) with
-`time`, `temp`, `survival` (the point-estimate trajectory from
+`time_min`, `time` (an alias for `time_min`), `temp`, `survival` (the
+point-estimate trajectory from
 [`predict_heat_injury()`](https://itchyshin.github.io/freqTLS/reference/predict_heat_injury.md)),
 and `conf.low` / `conf.high` (the pointwise parametric-bootstrap
-confidence band).
+confidence band). The `bootstrap` attribute records the requested,
+converged, failed, and usable refit counts.
 
 ## See also
 
@@ -130,21 +150,23 @@ d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
                   CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
-trace <- data.frame(time = seq(0, 2, by = 0.1),
+trace <- data.frame(time = seq(0, 120, by = 6),
                     temp = 34 + 6 * sin(seq(0, 2, by = 0.1)))
 heat_injury_envelope(fit, trace, nboot = 50, seed = 1)
-#> # A tibble: 21 × 5
-#>     time  temp survival conf.low conf.high
-#>    <dbl> <dbl>    <dbl>    <dbl>     <dbl>
-#>  1   0    34      0.977    0.963     0.994
-#>  2   0.1  34.6    0.977    0.963     0.994
-#>  3   0.2  35.2    0.977    0.963     0.994
-#>  4   0.3  35.8    0.977    0.963     0.994
-#>  5   0.4  36.3    0.977    0.963     0.994
-#>  6   0.5  36.9    0.977    0.963     0.994
-#>  7   0.6  37.4    0.977    0.963     0.993
-#>  8   0.7  37.9    0.977    0.963     0.993
-#>  9   0.8  38.3    0.977    0.963     0.993
-#> 10   0.9  38.7    0.977    0.963     0.993
+#> Assuming trace time is in minutes. Set `trace_unit` explicitly if your trace
+#> uses another unit.
+#> # A tibble: 21 × 6
+#>    time_min  time  temp survival conf.low conf.high
+#>       <dbl> <dbl> <dbl>    <dbl>    <dbl>     <dbl>
+#>  1        0     0  34      0.977    0.962     0.995
+#>  2        6     6  34.6    0.977    0.962     0.993
+#>  3       12    12  35.2    0.973    0.959     0.986
+#>  4       18    18  35.8    0.962    0.947     0.975
+#>  5       24    24  36.3    0.935    0.910     0.952
+#>  6       30    30  36.9    0.878    0.830     0.908
+#>  7       36    36  37.4    0.776    0.717     0.827
+#>  8       42    42  37.9    0.629    0.558     0.692
+#>  9       48    48  38.3    0.462    0.397     0.520
+#> 10       54    54  38.7    0.314    0.255     0.362
 #> # ℹ 11 more rows
 ```

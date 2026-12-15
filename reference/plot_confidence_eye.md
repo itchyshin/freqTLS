@@ -14,7 +14,7 @@ Confidence-Eye contract.
 
 ``` r
 plot_confidence_eye(
-  fit,
+  object,
   parm = c("CTmax", "z"),
   method = c("profile", "wald", "bootstrap"),
   level = 0.95,
@@ -26,13 +26,14 @@ plot_confidence_eye(
   nboot = 1000L,
   boot_seed = NULL,
   cores = 1L,
-  ...
+  ...,
+  fit
 )
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
@@ -83,6 +84,10 @@ plot_confidence_eye(
 - ...:
 
   Reserved; must be empty.
+
+- fit:
+
+  Deprecated name for `object`.
 
 ## Value
 

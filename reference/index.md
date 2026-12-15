@@ -1,6 +1,6 @@
 # Package index
 
-## Fit and extract (shared-name workflow analogues)
+## Fit and summarize thermal tolerance
 
 The primary frequentist workflow: standardise the same data, fit the
 default 4PL or an optional midpoint-centred curve by maximum likelihood,
@@ -95,8 +95,8 @@ The TMB engine behind freqTLS; use it directly for full formula control.
   Extract the thermal-sensitivity (z) estimate(s)
 - [`get_shape()`](https://itchyshin.github.io/freqTLS/reference/get_shape.md)
   : Extract the shape parameters (low, up, k, and phi)
-- [`ranef()`](https://itchyshin.github.io/freqTLS/reference/ranef.md) :
-  Random-effect BLUPs (conditional modes) for a freqTLS fit
+- [`ranef(`*`<profile_tls>`*`)`](https://itchyshin.github.io/freqTLS/reference/ranef.md)
+  : Random-effect BLUPs (conditional modes) for a freqTLS fit
 - [`check_tls()`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)
   : Report identifiability diagnostics for a fitted model
 - [`binomial_tls()`](https://itchyshin.github.io/freqTLS/reference/tls_family.md)

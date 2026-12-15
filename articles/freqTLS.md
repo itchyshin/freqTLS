@@ -12,10 +12,11 @@ default is the log-logistic 4PL used for the matched bayesTLS benchmark;
 [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
 also supports log-normal and two midpoint-centred Weibull curves (see
 [`vignette("model-math")`](https://itchyshin.github.io/freqTLS/articles/model-math.md)).
-The thermal-load-sensitivity modelling framework was introduced by
-Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier; see
+The thermal-load-sensitivity modelling framework is described by Daniel
+W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier.
+See
 [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md)
-for the comparison boundary.
+for the comparison.
 
 This tutorial simulates a survival assay, fits the thermal curve, and
 shows how to read the estimates and confidence intervals. After
@@ -23,27 +24,25 @@ installation, the example runs offline.
 
 ## Install freqTLS
 
-Install from CRAN in your R console. The examples use version 0.2.0 or
-later.
+These examples use freqTLS 1.4.0. If you have the 1.4.0 source archive,
+install it in R as shown below. Use `install.packages("freqTLS")` for
+the current CRAN version and check its version before running the
+examples.
 
-``` r
+\
+[`install.packages`](https://rdrr.io/r/utils/install.packages.html)`(``"freqTLS_1.4.0.tar.gz"``, repos ``=`` ``NULL``, type ``=`` ``"source"``)`
 
-install.packages("freqTLS")
-```
-
-``` r
-
-packageVersion("freqTLS")
-#> [1] '0.2.0'
-library(freqTLS)
-#> freqTLS 0.2.0
-#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
-#>   modelling framework for estimating thermal tolerance and sensitivity.
-#>   bioRxiv. doi:10.64898/2026.07.16.738378
-#> Run  citation("freqTLS")  for all entries.
-#> 
-#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/
-```
+\
+[`packageVersion`](https://rdrr.io/r/utils/packageDescription.html)`(``"freqTLS"``)`\
+`#> [1] '1.4.0'`\
+[`library`](https://rdrr.io/r/base/library.html)`(`[`freqTLS`](https://github.com/itchyshin/freqTLS)`)`\
+`#> freqTLS 1.4.0`\
+`#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible`\
+`#>   modelling framework for estimating thermal tolerance and sensitivity.`\
+`#>   bioRxiv. doi:10.64898/2026.07.16.738378`\
+`#> Run  citation("freqTLS")  for all entries.`\
+`#> `\
+`#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/`
 
 ## Simulate a dataset
 
@@ -55,47 +54,43 @@ We use the overdispersed beta-binomial family here. As the precision
 parameter `phi` increases, overdispersion falls and the model approaches
 the ordinary binomial.
 
-``` r
-
-set.seed(1)
-dat <- simulate_tls(
-  temps  = seq(30, 42, by = 2),
-  times  = c(30, 60, 120, 240, 480),
-  reps   = 3,
-  n      = 20,
-  CTmax  = 36,
-  z      = 4,
-  phi    = 50,
-  family = "beta_binomial",
-  tref   = 60,
-  seed   = 1
-)
-head(dat)
-#>   temp duration total survived          p
-#> 1   30       30    20       20 0.97988215
-#> 2   32       30    20       18 0.97856626
-#> 3   34       30    20       20 0.96282035
-#> 4   36       30    20       17 0.80560767
-#> 5   38       30    20        3 0.27915697
-#> 6   40       30    20        2 0.04828075
-```
+\
+[`set.seed`](https://rdrr.io/r/base/Random.html)`(``1``)`\
+`dat`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
+`  temps  ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``30``, ``42``, by ``=`` ``2``)``,`\
+`  times  ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``,`\
+`  reps   ``=`` ``3``,`\
+`  n      ``=`` ``20``,`\
+`  CTmax  ``=`` ``36``,`\
+`  z      ``=`` ``4``,`\
+`  phi    ``=`` ``50``,`\
+`  family ``=`` ``"beta_binomial"``,`\
+`  tref   ``=`` ``60``,`\
+`  seed   ``=`` ``1`\
+`)`\
+[`head`](https://rdrr.io/r/utils/head.html)`(``dat``)`\
+`#>   temp duration         p total survived`\
+`#> 1   30       30 0.9798821    20       20`\
+`#> 2   30       30 0.9798821    20       20`\
+`#> 3   30       30 0.9798821    20       20`\
+`#> 4   30       60 0.9794693    20       20`\
+`#> 5   30       60 0.9794693    20       19`\
+`#> 6   30       60 0.9794693    20       20`
 
 Each row is one temperature-by-duration cell: `survived` out of `total`
 individuals survived the exposure. The true parameters used to generate
 the data are kept as an attribute, which is handy for checking recovery:
 
-``` r
-
-attr(dat, "truth")[c("CTmax", "z", "phi")]
-#> $CTmax
-#> [1] 36
-#> 
-#> $z
-#> [1] 4
-#> 
-#> $phi
-#> [1] 50
-```
+\
+[`attr`](https://rdrr.io/r/base/attr.html)`(``dat``, ``"truth"``)``[`[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"z"``, ``"phi"``)``]`\
+`#> $CTmax`\
+`#> [1] 36`\
+`#> `\
+`#> $z`\
+`#> [1] 4`\
+`#> `\
+`#> $phi`\
+`#> [1] 50`
 
 ## Standardise and fit the model
 
@@ -113,32 +108,28 @@ default is one hour (`t_ref = 60`). A supplied numeric reference is
 never converted: `t_ref = 1` deliberately means CTmax at one minute.
 Bare formula/column data must already use minutes.
 
-``` r
+\
+`std`` ``<-`` `[`standardize_data`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)`(`\
+`  ``dat``,`\
+`  temp     ``=`` ``"temp"``,`\
+`  duration ``=`` ``"duration"``,`\
+`  n_total  ``=`` ``"total"``,`\
+`  n_surv   ``=`` ``"survived"``,`\
+`  duration_unit ``=`` ``"minutes"`\
+`)`
 
-std <- standardize_data(
-  dat,
-  temp     = "temp",
-  duration = "duration",
-  n_total  = "total",
-  n_surv   = "survived",
-  duration_unit = "minutes"
-)
-```
-
-``` r
-
-fit <- fit_4pl(std, family = "beta_binomial")
-fit
-#> <freq_tls>
-#>   Data:    105 rows; 7 temperatures; 5 durations
-#>   T_bar:   36.00
-#>   Family:  beta_binomial (relative threshold, t_ref = 60 minutes)
-#>   Fit:     converged (pdHess = TRUE); default CI method = profile
-#>   Model:   low ~ 1; up ~ 1; k ~ 1
-diagnostic_codes <- check_tls(fit)
-diagnostic_codes
-#> character(0)
-```
+\
+`fit`` ``<-`` `[`fit_4pl`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)`(``std``, family ``=`` ``"beta_binomial"``)`\
+`fit`\
+`#> <freq_tls>`\
+`#>   Data:    105 rows; 7 temperatures; 5 durations`\
+`#>   T_bar:   36.00`\
+`#>   Family:  beta_binomial (relative threshold, t_ref = 60 minutes)`\
+`#>   Fit:     converged (pdHess = TRUE); default CI method = profile`\
+`#>   Model:   low ~ 1; up ~ 1; k ~ 1`\
+`diagnostic_codes`` ``<-`` `[`check_tls`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)`(``fit``)`\
+`diagnostic_codes`\
+`#> character(0)`
 
 `character(0)` means that the data-adequacy check found no issues. If
 your fit reports a warning, see
@@ -156,9 +147,10 @@ the temperature at the same relative threshold by that amount.
 
 Use `ctmax` and `z` to model supported moderators in
 [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
-Use the `by` shorthand, such as `by = "population"`, to apply the same
-grouping to both. The engine also exposes the explicit 4PL formula
-grammar through
+Use the `by` shorthand, such as `by = "population"`, to fit a separate
+`CTmax`, `z`, and set of temperature-varying shape formulas for each
+observed group. The engine also exposes the explicit 4PL formula grammar
+through
 [`tls_bf()`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md):
 the response is survival counts,
 [`time()`](https://rdrr.io/r/stats/time.html) identifies duration, and
@@ -166,16 +158,14 @@ the response is survival counts,
 default log-logistic 4PL rather than an ordinary linear model; it
 matches the preceding fit:
 
-``` r
-
-fit_f <- fit_tls(
-  tls_bf(survived | trials(total) ~ time(duration) + temp(temp)),
-  data   = dat,
-  family = "beta_binomial",
-  tref   = 60
-)
-stopifnot(isTRUE(all.equal(coef(fit_f), coef(fit), tolerance = 1e-8)))
-```
+\
+`fit_f`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
+`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``)``,`\
+`  data   ``=`` ``dat``,`\
+`  family ``=`` ``"beta_binomial"``,`\
+`  tref   ``=`` ``60`\
+`)`\
+[`stopifnot`](https://rdrr.io/r/base/stopifnot.html)`(`[`isTRUE`](https://rdrr.io/r/base/Logic.html)`(`[`all.equal`](https://rdrr.io/r/base/all.equal.html)`(`[`coef`](https://rdrr.io/r/stats/coef.html)`(``fit_f``)``, `[`coef`](https://rdrr.io/r/stats/coef.html)`(``fit``)``, tolerance ``=`` ``1e-8``)``)``)`
 
 The grammar also supports fixed effects on each model coordinate.
 Independent random intercepts are available for `CTmax`, `log_z`, `low`,
@@ -188,29 +178,26 @@ formulas, and convergence status. `summary(fit)` reports the parameter
 estimates and Wald tests; it marks continuous shape coefficients on
 their link scale and adds the log-likelihood:
 
-``` r
-
-summary(fit)
-#> <freqTLS beta_binomial loglogistic fit> summary
-#> Call: fit_tls(x = ff, family = fam_name, tref = t_ref, start = start, control =
-#> control, trace = trace, quiet = quiet, data = data, left_censored =
-#> left_censored_arg, censor_limit = censor_limit_arg, bounds = bounds, fixed_low
-#> = fixed_low, fixed_up = fixed_up)
-#> Reference time (tref): 60 | family: beta_binomial
-#> Data: 105 observations, ungrouped
-#> Shape formulas: low ~ 1; up ~ 1; k ~ 1
-#> 
-#> Coefficients (scale shown per row; Wald z-test):
-#>  parameter group   scale estimate std.error z value  Pr(>|z|)
-#>        low       natural   0.0328  0.008901   3.685 2.284e-04
-#>         up       natural   0.9761  0.009545 102.300 0.000e+00
-#>          k       natural   5.4080  0.684200   7.904 2.696e-15
-#>      CTmax   all natural  36.0000  0.129300 278.500 0.000e+00
-#>          z   all natural   3.9010  0.236600  16.490 4.262e-61
-#>        phi       natural  26.6800 10.640000   2.507 1.219e-02
-#> Optimiser: nlminb | code 0 | pdHess TRUE | converged (pdHess)
-#> logLik -152.8 | df 6 | AIC 317.6
-```
+\
+[`summary`](https://rdrr.io/r/base/summary.html)`(``fit``)`\
+`#> <freqTLS beta_binomial loglogistic fit>  summary`\
+`#> Call: fit_4pl(data = std, family = "beta_binomial")`\
+`#> Reference time (tref): 60 minutes  |  family: beta_binomial`\
+`#> T_bar: 36 degrees C`\
+`#> Data: 105 observations, ungrouped`\
+`#> Shape formulas: low ~ 1; up ~ 1; k ~ 1`\
+`#> `\
+`#> Coefficients (scale shown per row; Wald t-tests for slopes and contrasts):`\
+`#>  parameter group   scale estimate std.error t value Pr(>|t|)`\
+`#>        low       natural   0.0328  0.008901      NA       NA`\
+`#>         up       natural   0.9761  0.009545      NA       NA`\
+`#>          k       natural   5.4080  0.684200      NA       NA`\
+`#>      CTmax   all natural  36.0000  0.129300      NA       NA`\
+`#>          z   all natural   3.9010  0.236600      NA       NA`\
+`#>        phi       natural  26.6800 10.640000      NA       NA`\
+`#> `\
+`#> Optimiser: nlminb | code 0 | pdHess TRUE | converged (pdHess)`\
+`#> logLik -152.8 | df 6 | AIC 317.6`
 
 ## Continuous proportions with a detection limit
 
@@ -222,34 +209,32 @@ never infers censoring from a zero. This example creates thresholded
 observations from a simulated Beta dataset and reports the censor count
 and limit range in the fitted-model printout.
 
-``` r
-
-beta_raw <- simulate_tls(
-  family = "beta", times = c(30, 60, 120, 240, 480), reps = 5,
-  CTmax = 36, z = 4, phi = 35, tref = 60, seed = 22
-)
-detection_limit <- 0.02
-beta_raw$limit <- detection_limit
-beta_raw$below_limit <- beta_raw$prop <= detection_limit
-beta_raw$recorded_prop <- ifelse(beta_raw$below_limit, detection_limit,
-                                 beta_raw$prop)
-stopifnot(any(beta_raw$below_limit))
-
-beta_std <- standardize_data(
-  beta_raw, temp = "temp", duration = "duration", proportion = "recorded_prop",
-  left_censored = "below_limit", censor_limit = "limit",
-  duration_unit = "minutes"
-)
-beta_fit <- fit_4pl(beta_std, family = "beta", t_ref = 60, quiet = TRUE)
-beta_fit
-#> <freq_tls>
-#>   Data:    175 rows; 7 temperatures; 5 durations
-#>   T_bar:   36.00
-#>   Family:  beta (relative threshold, t_ref = 60 minutes)
-#>   Fit:     converged (pdHess = TRUE); default CI method = profile
-#>   Model:   low ~ 1; up ~ 1; k ~ 1
-#>   Left-censored Beta rows: 38; detection limits: 0.02 to 0.02
-```
+\
+`beta_raw`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
+`  family ``=`` ``"beta"``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, reps ``=`` ``5``,`\
+`  CTmax ``=`` ``36``, z ``=`` ``4``, phi ``=`` ``35``, tref ``=`` ``60``, seed ``=`` ``22`\
+`)`\
+`detection_limit`` ``<-`` ``0.02`\
+`beta_raw``$``limit`` ``<-`` ``detection_limit`\
+`beta_raw``$``below_limit`` ``<-`` ``beta_raw``$``prop`` ``<=`` ``detection_limit`\
+`beta_raw``$``recorded_prop`` ``<-`` `[`ifelse`](https://rdrr.io/r/base/ifelse.html)`(``beta_raw``$``below_limit``, ``detection_limit``,`\
+`                                 ``beta_raw``$``prop``)`\
+[`stopifnot`](https://rdrr.io/r/base/stopifnot.html)`(`[`any`](https://rdrr.io/r/base/any.html)`(``beta_raw``$``below_limit``)``)`\
+\
+`beta_std`` ``<-`` `[`standardize_data`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)`(`\
+`  ``beta_raw``, temp ``=`` ``"temp"``, duration ``=`` ``"duration"``, proportion ``=`` ``"recorded_prop"``,`\
+`  left_censored ``=`` ``"below_limit"``, censor_limit ``=`` ``"limit"``,`\
+`  duration_unit ``=`` ``"minutes"`\
+`)`\
+`beta_fit`` ``<-`` `[`fit_4pl`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)`(``beta_std``, family ``=`` ``"beta"``, t_ref ``=`` ``60``, quiet ``=`` ``TRUE``)`\
+`beta_fit`\
+`#> <freq_tls>`\
+`#>   Data:    175 rows; 7 temperatures; 5 durations`\
+`#>   T_bar:   36.00`\
+`#>   Family:  beta (relative threshold, t_ref = 60 minutes)`\
+`#>   Fit:     converged (pdHess = TRUE); default CI method = profile`\
+`#>   Model:   low ~ 1; up ~ 1; k ~ 1`\
+`#>   Left-censored Beta rows: 38; detection limits: 0.02 to 0.02`
 
 The likelihood uses exact Beta densities for uncensored proportions and
 the lower-tail probability for flagged rows. Use the fit diagnostics to
@@ -261,34 +246,32 @@ A tidy, broom-style table reports constant and cell-mean shapes on the
 natural scale, while general shape coefficients and their Wald limits
 remain on the fitted link scale. Its `scale` column describes the
 displayed estimate and confidence limits: it says `natural` for
-response-scale estimates and names the link for general shape
-coefficients. Covariate-model `z` rows are exponentiated multipliers on
-the natural scale. Dedicated extractors are useful when a later analysis
-needs only the headline quantities:
+response-scale estimates and names the link for general coefficients. A
+`z` row gives thermal sensitivity on the response scale, while a general
+`log_z:` coefficient is on the log scale. Dedicated extractors are
+useful when a later analysis needs only the headline quantities:
 
-``` r
-
-tidy_parameters(fit)
-#> # A tibble: 6 × 8
-#>   parameter group estimate std.error conf.low conf.high interval_type scale  
-#>   <chr>     <chr>    <dbl>     <dbl>    <dbl>     <dbl> <chr>         <chr>  
-#> 1 low       NA      0.0328   0.00890   0.0191    0.0557 wald          natural
-#> 2 up        NA      0.976    0.00954   0.957     0.995  wald          natural
-#> 3 k         NA      5.41     0.684     4.21      6.95   wald          natural
-#> 4 CTmax     all    36.0      0.129    35.7      36.3    wald          natural
-#> 5 z         all     3.90     0.237     3.46      4.40   wald          natural
-#> 6 phi       NA     26.7     10.6      12.1      58.9    wald          natural
-get_ctmax(fit)
-#> # A tibble: 1 × 8
-#>   parameter group estimate std.error conf.low conf.high interval_type scale  
-#>   <chr>     <chr>    <dbl>     <dbl>    <dbl>     <dbl> <chr>         <chr>  
-#> 1 CTmax     all       36.0     0.129     35.7      36.3 wald          natural
-get_z(fit)
-#> # A tibble: 1 × 8
-#>   parameter group estimate std.error conf.low conf.high interval_type scale  
-#>   <chr>     <chr>    <dbl>     <dbl>    <dbl>     <dbl> <chr>         <chr>  
-#> 1 z         all       3.90     0.237     3.46      4.40 wald          natural
-```
+\
+[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``fit``)`\
+`#> ``# A tibble: 6 × 8`\
+`#>   parameter group estimate std.error conf.low conf.high interval_type scale  `\
+`#>   ``<chr>``     ``<chr>``    ``<dbl>``     ``<dbl>``    ``<dbl>``     ``<dbl>`` ``<chr>``         ``<chr>``  `\
+`#> ``1`` low       ``NA``      0.032``8``   0.008``90``   0.019``1``    0.055``7`` wald          natural`\
+`#> ``2`` up        ``NA``      0.976    0.009``54``   0.957     0.995  wald          natural`\
+`#> ``3`` k         ``NA``      5.41     0.684     4.21      6.95   wald          natural`\
+`#> ``4`` CTmax     all    36.0      0.129    35.7      36.3    wald          natural`\
+`#> ``5`` z         all     3.90     0.237     3.46      4.40   wald          natural`\
+`#> ``6`` phi       ``NA``     26.7     10.6      12.1      58.9    wald          natural`\
+[`get_ctmax`](https://itchyshin.github.io/freqTLS/reference/get_ctmax.md)`(``fit``)`\
+`#> ``# A tibble: 1 × 8`\
+`#>   parameter group estimate std.error conf.low conf.high interval_type scale  `\
+`#>   ``<chr>``     ``<chr>``    ``<dbl>``     ``<dbl>``    ``<dbl>``     ``<dbl>`` ``<chr>``         ``<chr>``  `\
+`#> ``1`` CTmax     all       36.0     0.129     35.7      36.3 wald          natural`\
+[`get_z`](https://itchyshin.github.io/freqTLS/reference/get_z.md)`(``fit``)`\
+`#> ``# A tibble: 1 × 8`\
+`#>   parameter group estimate std.error conf.low conf.high interval_type scale  `\
+`#>   ``<chr>``     ``<chr>``    ``<dbl>``     ``<dbl>``    ``<dbl>``     ``<dbl>`` ``<chr>``         ``<chr>``  `\
+`#> ``1`` z         all       3.90     0.237     3.46      4.40 wald          natural`
 
 ## Profile-likelihood confidence intervals
 
@@ -302,19 +285,17 @@ degrees of freedom, not \chi^2_1; see
 [`vignette("frequentist-and-bayesian")`](https://itchyshin.github.io/freqTLS/articles/frequentist-and-bayesian.md)),
 found by root-finding on each side of the MLE.
 
-``` r
-
-confint(fit, parm = "CTmax", method = "profile")
-#> # A tibble: 1 × 8
-#>   parameter conf.low conf.high estimate level method  scale    conf.status
-#>   <chr>        <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr>    <chr>      
-#> 1 CTmax         35.7      36.3     36.0  0.95 profile identity ok
-confint(fit, parm = "z", method = "profile")
-#> # A tibble: 1 × 8
-#>   parameter conf.low conf.high estimate level method  scale conf.status
-#>   <chr>        <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr> <chr>      
-#> 1 z             3.43      4.38     3.90  0.95 profile log   ok
-```
+\
+[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit``, parm ``=`` ``"CTmax"``, method ``=`` ``"profile"``)`\
+`#> ``# A tibble: 1 × 8`\
+`#>   parameter conf.low conf.high estimate level method  scale    conf.status`\
+`#>   ``<chr>``        ``<dbl>``     ``<dbl>``    ``<dbl>`` ``<dbl>`` ``<chr>``   ``<chr>``    ``<chr>``      `\
+`#> ``1`` CTmax         35.7      36.3     36.0  0.95 profile identity ok`\
+[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit``, parm ``=`` ``"z"``, method ``=`` ``"profile"``)`\
+`#> ``# A tibble: 1 × 8`\
+`#>   parameter conf.low conf.high estimate level method  scale conf.status`\
+`#>   ``<chr>``        ``<dbl>``     ``<dbl>``    ``<dbl>`` ``<dbl>`` ``<chr>``   ``<chr>`` ``<chr>``      `\
+`#> ``1`` z             3.43      4.38     3.90  0.95 profile log   ok`
 
 These are **confidence** intervals, not posteriors: they carry no prior,
 and they need not be symmetric about the estimate. Check both `method`
@@ -328,15 +309,13 @@ profile-only result (see
 For comparison, the first-order Wald interval is available with
 `method = "wald"`:
 
-``` r
-
-confint(fit, parm = c("CTmax", "z"), method = "wald")
-#> # A tibble: 2 × 8
-#>   parameter conf.low conf.high estimate level method scale    conf.status
-#>   <chr>        <dbl>     <dbl>    <dbl> <dbl> <chr>  <chr>    <chr>      
-#> 1 CTmax        35.7      36.3     36.0   0.95 wald   identity ok         
-#> 2 z             3.46      4.40     3.90  0.95 wald   log      ok
-```
+\
+[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit``, parm ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"z"``)``, method ``=`` ``"wald"``)`\
+`#> ``# A tibble: 2 × 8`\
+`#>   parameter conf.low conf.high estimate level method scale    conf.status`\
+`#>   ``<chr>``        ``<dbl>``     ``<dbl>``    ``<dbl>`` ``<dbl>`` ``<chr>``  ``<chr>``    ``<chr>``      `\
+`#> ``1`` CTmax        35.7      36.3     36.0   0.95 wald   identity ok         `\
+`#> ``2`` z             3.46      4.40     3.90  0.95 wald   log      ok`
 
 ## Plot the fit
 
@@ -346,18 +325,16 @@ to see how fitted survival changes with duration. Here, separate panels
 make it easier to compare the fitted line with the observed proportions
 at each temperature.
 
-``` r
-
-plot_survival_curves(fit) +
-  ggplot2::facet_wrap(
-    ggplot2::vars(temp_f), ncol = 3,
-    labeller = ggplot2::as_labeller(function(labels) paste0(labels, " °C"))
-  ) +
-  ggplot2::scale_colour_manual(
-    values = rep("#005E61", length(unique(dat$temp))), guide = "none"
-  ) +
-  ggplot2::labs(x = "Exposure duration (minutes, log scale)", caption = NULL)
-```
+\
+[`plot_survival_curves`](https://itchyshin.github.io/freqTLS/reference/plot_survival_curves.md)`(``fit``)`` ``+`\
+`  ``ggplot2``::`[`facet_wrap`](https://ggplot2.tidyverse.org/reference/facet_wrap.html)`(`\
+`    ``ggplot2``::`[`vars`](https://ggplot2.tidyverse.org/reference/vars.html)`(``temp_f``)``, ncol ``=`` ``3``,`\
+`    labeller ``=`` ``ggplot2``::`[`as_labeller`](https://ggplot2.tidyverse.org/reference/as_labeller.html)`(``function``(``labels``)`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``labels``, ``" °C"``)``)`\
+`  ``)`` ``+`\
+`  ``ggplot2``::`[`scale_colour_manual`](https://ggplot2.tidyverse.org/reference/scale_manual.html)`(`\
+`    values ``=`` `[`rep`](https://rdrr.io/r/base/rep.html)`(``"#005E61"``, `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``dat``$``temp``)``)``)``, guide ``=`` ``"none"`\
+`  ``)`` ``+`\
+`  ``ggplot2``::`[`labs`](https://ggplot2.tidyverse.org/reference/labs.html)`(``x ``=`` ``"Exposure duration (minutes, log scale)"``, caption ``=`` ``NULL``)`
 
 ![Seven panels labelled 30 to 42 degrees Celsius show fitted survival
 lines and observed proportions. Survival drops at shorter exposure
@@ -379,11 +356,9 @@ enabled, the lens may show a Wald or bootstrap interval when a profile
 does not close, so check the `method` and `conf.status` columns returned
 by [`confint()`](https://rdrr.io/r/stats/confint.html).
 
-``` r
-
-plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile") +
-  ggplot2::labs(caption = NULL)
-```
+\
+[`plot_confidence_eye`](https://itchyshin.github.io/freqTLS/reference/plot_confidence_eye.md)`(``fit``, parm ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"z"``)``, method ``=`` ``"profile"``)`` ``+`\
+`  ``ggplot2``::`[`labs`](https://ggplot2.tidyverse.org/reference/labs.html)`(``caption ``=`` ``NULL``)`
 
 ![Confidence Eyes for CTmax and z. Each pale outlined lens spans the
 profile-likelihood interval around a hollow point
@@ -393,16 +368,14 @@ Hollow circles mark the estimates. Lenses span 95% profile-likelihood
 intervals for CTmax in degrees Celsius and z in degrees Celsius per
 tenfold change in duration.
 
-``` r
-
-profile_ci <- confint(fit, parm = c("CTmax", "z"), method = "profile")
-profile_ci[c("parameter", "method", "conf.status")]
-#> # A tibble: 2 × 3
-#>   parameter method  conf.status
-#>   <chr>     <chr>   <chr>      
-#> 1 CTmax     profile ok         
-#> 2 z         profile ok
-```
+\
+`profile_ci`` ``<-`` `[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit``, parm ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"z"``)``, method ``=`` ``"profile"``)`\
+`profile_ci``[`[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"method"``, ``"conf.status"``)``]`\
+`#> ``# A tibble: 2 × 3`\
+`#>   parameter method  conf.status`\
+`#>   ``<chr>``     ``<chr>``   ``<chr>``      `\
+`#> ``1`` CTmax     profile ok         `\
+`#> ``2`` z         profile ok`
 
 To inspect an open profile directly without an automatic fallback, set
 `fallback = FALSE`. An unavailable interval may reflect an open profile,
@@ -419,55 +392,49 @@ hierarchical models.
 **Other families.** Besides `"beta_binomial"`,
 [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
 accepts `"binomial"` (no overdispersion) and `"beta"` (a continuous
-proportion in (0, 1) with no trials column; the runnable example below
-uses simulated beta data).
+proportion in (0, 1) with no trials column). The detection-limit example
+uses simulated Beta data.
 
 **Grouped `CTmax` and `z`.** Put a grouping factor on a sub-parameter to
 estimate a separate, directly profile-able `CTmax` and `z` per group,
-with one shared curve shape (the `bayesTLS` constant-shape
-configuration). In the formula, `z` enters on its internal log scale as
-`log_z` (and steepness as `log_k`), so the grouped term is written
-`log_z ~ group`. Intervals are still requested by the natural-scale name
-(`z:cool`, not `log_z:cool`) —
-[`confint()`](https://rdrr.io/r/stats/confint.html) converts internally:
+with one shared curve shape. This explicit formula differs from the
+temperature-varying shape defaults of the `fit_4pl(by = "group")`
+shortcut. In the formula, write `log_z ~ group`. Request intervals for
+the response-scale quantity using a name such as `z:cool`.
 
-``` r
-
-dat_grp <- simulate_tls(
-  temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 3, n = 20,
-  group = c("cool", "warm"), CTmax = c(34, 38), z = c(3, 5),
-  phi = 50, family = "beta_binomial", tref = 60, seed = 2
-)
-fit_grp <- fit_tls(
-  tls_bf(
-    survived | trials(total) ~ time(duration) + temp(temp),
-    CTmax ~ group,
-    log_z ~ group
-  ),
-  data = dat_grp, family = "beta_binomial", tref = 60
-)
-tidy_parameters(fit_grp)
-#> # A tibble: 8 × 8
-#>   parameter  group estimate std.error conf.low conf.high interval_type scale  
-#>   <chr>      <chr>    <dbl>     <dbl>    <dbl>     <dbl> <chr>         <chr>  
-#> 1 low        NA      0.0199   0.00459   0.0127    0.0313 wald          natural
-#> 2 up         NA      0.979    0.00794   0.964     0.995  wald          natural
-#> 3 k          NA      4.79     0.404     4.06      5.66   wald          natural
-#> 4 CTmax:cool cool   33.9      0.103    33.7      34.1    wald          natural
-#> 5 CTmax:warm warm   37.9      0.148    37.6      38.2    wald          natural
-#> 6 z:cool     cool    2.82     0.180     2.49      3.20   wald          natural
-#> 7 z:warm     warm    4.98     0.254     4.50      5.51   wald          natural
-#> 8 phi        NA     27.5      8.26     15.3      49.8    wald          natural
-confint(fit_grp, c("CTmax:cool", "CTmax:warm", "z:cool", "z:warm"),
-        method = "profile")
-#> # A tibble: 4 × 8
-#>   parameter  conf.low conf.high estimate level method  scale    conf.status
-#>   <chr>         <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr>    <chr>      
-#> 1 CTmax:cool    33.7      34.1     33.9   0.95 profile identity ok         
-#> 2 CTmax:warm    37.6      38.2     37.9   0.95 profile identity ok         
-#> 3 z:cool         2.47      3.18     2.82  0.95 profile log      ok         
-#> 4 z:warm         4.48      5.49     4.98  0.95 profile log      ok
-```
+\
+`dat_grp`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
+`  temps ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``30``, ``42``, by ``=`` ``2``)``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, reps ``=`` ``3``, n ``=`` ``20``,`\
+`  group ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"cool"``, ``"warm"``)``, CTmax ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``34``, ``38``)``, z ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``3``, ``5``)``,`\
+`  phi ``=`` ``50``, family ``=`` ``"beta_binomial"``, tref ``=`` ``60``, seed ``=`` ``2`\
+`)`\
+`fit_grp`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
+`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(`\
+`    ``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
+`    ``CTmax`` ``~`` ``group``,`\
+`    ``log_z`` ``~`` ``group`\
+`  ``)``,`\
+`  data ``=`` ``dat_grp``, family ``=`` ``"beta_binomial"``, tref ``=`` ``60`\
+`)`\
+[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``fit_grp``)`\
+`#> ``# A tibble: 8 × 8`\
+`#>   parameter  group estimate std.error conf.low conf.high interval_type scale  `\
+`#>   ``<chr>``      ``<chr>``    ``<dbl>``     ``<dbl>``    ``<dbl>``     ``<dbl>`` ``<chr>``         ``<chr>``  `\
+`#> ``1`` low        ``NA``      0.019``9``   0.004``59``   0.012``7``    0.031``3`` wald          natural`\
+`#> ``2`` up         ``NA``      0.979    0.007``94``   0.964     0.995  wald          natural`\
+`#> ``3`` k          ``NA``      4.79     0.404     4.06      5.66   wald          natural`\
+`#> ``4`` CTmax:cool cool   33.9      0.103    33.7      34.1    wald          natural`\
+`#> ``5`` CTmax:warm warm   37.9      0.148    37.6      38.2    wald          natural`\
+`#> ``6`` z:cool     cool    2.82     0.180     2.49      3.20   wald          natural`\
+`#> ``7`` z:warm     warm    4.98     0.254     4.50      5.51   wald          natural`\
+`#> ``8`` phi        ``NA``     27.5      8.26     15.3      49.8    wald          natural`\
+[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit_grp``, `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax:cool"``, ``"z:cool"``)``,`\
+`        method ``=`` ``"profile"``)`\
+`#> ``# A tibble: 2 × 8`\
+`#>   parameter  conf.low conf.high estimate level method  scale    conf.status`\
+`#>   ``<chr>``         ``<dbl>``     ``<dbl>``    ``<dbl>`` ``<dbl>`` ``<chr>``   ``<chr>``    ``<chr>``      `\
+`#> ``1`` CTmax:cool    33.7      34.1     33.9   0.95 profile identity ok         `\
+`#> ``2`` z:cool         2.47      3.18     2.82  0.95 profile log      ok`
 
 **Shape predictors.** The shape parameters are no longer intercept-only:
 `low`, `up`, and `log_k` each take their own grouping factor or
@@ -479,53 +446,49 @@ See
 sub-parameter vary across groups drawn from a population — here `CTmax`
 varies by `colony`:
 
-``` r
-
-dat_re <- simulate_tls(
-  temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 2, n = 20,
-  CTmax = 36, z = 4, phi = 50, family = "beta_binomial",
-  re_sd = 1.2, n_re_groups = 10, tref = 60, seed = 3
-)
-fit_re <- fit_tls(
-  tls_bf(
-    survived | trials(total) ~ time(duration) + temp(temp),
-    CTmax ~ (1 | colony)
-  ),
-  data = dat_re, family = "beta_binomial", tref = 60
-)
-fit_re
-#> <freqTLS beta_binomial loglogistic fit>
-#> Call: fit_tls(x = tls_bf(survived | trials(total) ~ time(duration) +
-#> temp(temp), CTmax ~ (1 | colony)), family = "beta_binomial", tref = 60, data =
-#> dat_re)
-#> Reference time (tref): 60 | CTmax defined at this time
-#> Data: 700 observations, ungrouped; 7 temperatures in [30, 42], 5 durations in
-#> [30, 480]
-#> 5798 survivors of 14000 trials
-#> Random intercept on CTmax: (1 | colony), 10 groups
-#> 
-#>    parameter group estimate std.error
-#>          low        0.02283  0.002510
-#>           up        0.98090  0.003458
-#>            k        5.29100  0.215600
-#>        CTmax   all 35.92000  0.315400
-#>            z   all  4.03100  0.083040
-#>          phi       49.98000 11.580000
-#>  sigma_CTmax        0.98690  0.223500
-#> Optimiser: nlminb | code 0 | pdHess TRUE | converged (pdHess)
-#> Message: relative convergence (4)
-#> logLik -967.4 | df 7 | AIC 1949
-head(ranef(fit_re))
-#> # A tibble: 6 × 4
-#>   group term  estimate std.error
-#>   <chr> <chr>    <dbl>     <dbl>
-#> 1 g1    CTmax   -1.18      0.330
-#> 2 g10   CTmax    1.60      0.330
-#> 3 g2    CTmax   -0.173     0.330
-#> 4 g3    CTmax    0.257     0.329
-#> 5 g4    CTmax   -1.41      0.329
-#> 6 g5    CTmax    0.258     0.329
-```
+\
+`dat_re`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
+`  temps ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``30``, ``42``, by ``=`` ``2``)``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, reps ``=`` ``2``, n ``=`` ``20``,`\
+`  CTmax ``=`` ``36``, z ``=`` ``4``, phi ``=`` ``50``, family ``=`` ``"beta_binomial"``,`\
+`  re_sd ``=`` ``1.2``, n_re_groups ``=`` ``10``, re_group_name ``=`` ``"colony"``, tref ``=`` ``60``, seed ``=`` ``3`\
+`)`\
+`fit_re`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
+`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(`\
+`    ``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
+`    ``CTmax`` ``~`` ``(``1`` ``|`` ``colony``)`\
+`  ``)``,`\
+`  data ``=`` ``dat_re``, family ``=`` ``"beta_binomial"``, tref ``=`` ``60`\
+`)`\
+`fit_re`\
+`#> <freqTLS beta_binomial loglogistic fit>`\
+`#> Call: fit_tls(x = tls_bf(survived | trials(total) ~ time(duration) +      temp(temp), CTmax ~ (1 | colony)), family = "beta_binomial",      tref = 60, data = dat_re)`\
+`#> Reference time (tref): 60  |  CTmax defined at this time`\
+`#> Data: 700 observations, ungrouped; 7 temperatures in [30, 42], 5 durations in [30, 480]`\
+`#>       5798 survivors of 14000 trials`\
+`#> Random intercept on CTmax: (1 | colony), 10 groups`\
+`#> `\
+`#>    parameter group estimate std.error`\
+`#>          low        0.02283  0.002510`\
+`#>           up        0.98090  0.003458`\
+`#>            k        5.29100  0.215600`\
+`#>        CTmax   all 35.92000  0.315400`\
+`#>            z   all  4.03100  0.083040`\
+`#>          phi       49.98000 11.580000`\
+`#>  sigma_CTmax        0.98690  0.223500`\
+`#> `\
+`#> Optimiser: nlminb | code 0 | pdHess TRUE | converged (pdHess)`\
+`#> Message: relative convergence (4)`\
+`#> logLik -967.4 | df 7 | AIC 1949`\
+[`head`](https://rdrr.io/r/utils/head.html)`(`[`ranef`](https://itchyshin.github.io/freqTLS/reference/ranef.md)`(``fit_re``)``)`\
+`#> ``# A tibble: 6 × 4`\
+`#>   group   term  estimate std.error`\
+`#>   ``<chr>``   ``<chr>``    ``<dbl>``     ``<dbl>`\
+`#> ``1`` colony1 CTmax   -``1.18``      0.330`\
+`#> ``2`` colony2 CTmax   -``0.173``     0.330`\
+`#> ``3`` colony3 CTmax    0.257     0.329`\
+`#> ``4`` colony4 CTmax   -``1.41``      0.329`\
+`#> ``5`` colony5 CTmax    0.258     0.329`\
+`#> ``6`` colony6 CTmax    0.309     0.329`
 
 The intercept is integrated out by a Laplace approximation;
 `sigma_CTmax` is its standard deviation and

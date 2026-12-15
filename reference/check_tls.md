@@ -1,45 +1,49 @@
 # Report identifiability diagnostics for a fitted model
 
-`check_tls()` re-runs the data-adequacy diagnostics on a fitted
-`profile_tls` object, including the two post-fit checks that
-[`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
-cannot run before the model exists: whether any fitted `CTmax` is
-extrapolated beyond the assayed temperatures (item 7), and whether `phi`
-has reached the binomial limit (item 8). Each concern is emitted as a
-[`cli::cli_warn()`](https://cli.r-lib.org/reference/cli_abort.html). Use
-it to audit a fit, or after
-[`suppressWarnings()`](https://rdrr.io/r/base/warning.html) around
-[`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+`check_tls()` reviews the data and design of a fitted model. It also
+reports `ctmax_extrapolated` when a fitted midpoint lies outside the
+assay temperatures, `phi_binomial_limit` when the beta-binomial
+dispersion is near the binomial limit, and `non_pd_hessian` when the
+fitted curvature cannot support Wald intervals. Use
+[`confint()`](https://rdrr.io/r/stats/confint.html) or
+[`profile()`](https://rdrr.io/r/stats/profile.html) to inspect interval
+and profile diagnostics for a specific parameter.
 
 ## Usage
 
 ``` r
-check_tls(fit)
+check_tls(object, ..., fit)
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md),
   or a `freq_tls` workflow from
   [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
 
+- ...:
+
+  Reserved for future arguments.
+
+- fit:
+
+  Deprecated name for `object`.
+
 ## Value
 
 Invisibly, a character vector of the diagnostic codes that fired.
 
-## Details
-
-The profile-geometry diagnostics (items 9-12) are emitted by
-[`confint()`](https://rdrr.io/r/stats/confint.html) and
-[`profile()`](https://rdrr.io/r/stats/profile.html) when those are
-called, not here, because they require the profile likelihood.
-
 ## Recovery guide
 
 The warning code returned by `check_tls()` identifies the next action:
+
+- `non_pd_hessian`: inspect
+  [`diagnose_tdt_fit()`](https://itchyshin.github.io/freqTLS/reference/diagnose_tdt_fit.md)
+  and the fitted model. Simplify a weakly identified model before
+  interpreting its estimates.
 
 - `temps`: assay at least three distinct temperatures spanning the
   survival transition.

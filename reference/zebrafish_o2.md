@@ -63,14 +63,15 @@ A data frame with 905 rows and 10 variables:
 
 ## Source
 
-Saruhashi S, Boerrigter JGJ, Hooymans MHL, Sinclair BJ, Verberk WCEP
-(2026). Data and code for: Oxygen availability and oxygen delivery but
-not oxidative stress shape heat tolerance in diploid and triploid
-zebrafish larvae. Zenodo,
+Saruhashi S (2026). Data and code for: Oxygen availability and oxygen
+delivery but not oxidative stress shape heat tolerance in diploid and
+triploid zebrafish larvae. Zenodo,
 [doi:10.5281/zenodo.20075355](https://doi.org/10.5281/zenodo.20075355)
-(distributed under CC BY 4.0). Associated article: *Journal of
-Experimental Biology* 229(10): jeb251548,
-[doi:10.1242/jeb.251548](https://doi.org/10.1242/jeb.251548) . Raw file:
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The
+packaged table standardizes names and durations and records survival
+counts. Associated article: *Journal of Experimental Biology* 229(10):
+jeb251548, [doi:10.1242/jeb.251548](https://doi.org/10.1242/jeb.251548)
+. Raw file:
 `system.file("extdata", "data_lethal_TDT_zebrafish_oxygen.csv", package = "freqTLS")`.
 
 ## Examples
@@ -86,12 +87,13 @@ wf <- fit_4pl(std, ctmax = ~ 0 + oxygen, z = ~ 0 + oxygen,
               low = ~ 0 + oxygen, up = ~ 1, k = ~ 1, t_ref = 60)
 tls(wf, by = "oxygen", lethal = FALSE, method = "wald")
 #> <tls> z (relative-midpoint thermal sensitivity), CTmax at relative threshold (wald intervals, pdHess = TRUE)
+#> CTmax reference duration: 60 minutes
 #> # A tibble: 4 × 5
 #>   oxygen    quantity median lower upper
 #>   <fct>     <chr>     <dbl> <dbl> <dbl>
-#> 1 normoxia  CTmax     38.7  38.4  39.0 
-#> 2 hyperoxia CTmax     39.3  39.1  39.5 
-#> 3 normoxia  z          6.01  4.37  8.25
-#> 4 hyperoxia z          2.50  2.14  2.92
+#> 1 normoxia  z          6.01  4.37  8.25
+#> 2 normoxia  CTmax     38.7  38.4  39.0 
+#> 3 hyperoxia z          2.50  2.14  2.92
+#> 4 hyperoxia CTmax     39.3  39.1  39.5 
 # }
 ```

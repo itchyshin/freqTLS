@@ -27,7 +27,9 @@ standardize_data(
   duration_unit = NULL,
   temp_mean = NULL,
   left_censored = NULL,
-  censor_limit = NULL
+  censor_limit = NULL,
+  compat = c("freqTLS", "bayesTLS_1.3.0"),
+  detection_limit = NULL
 )
 ```
 
@@ -100,15 +102,16 @@ standardize_data(
 
   Unit of the input `duration` column. A recognised value (`"seconds"`,
   `"minutes"`, `"hours"`, or `"days"`, with common abbreviations) is
-  required. Durations are converted to minutes, so `tref` / `t_ref` is
-  always in minutes and the one-hour default is `60`. This argument is
-  required.
+  required unless the bayesTLS compatibility preset supplies hours.
+  Durations are converted to minutes, with a one-hour reference duration
+  of `60` by default.
 
 - temp_mean:
 
   Value to subtract from `temp` to form `temp_c`. `NULL` (default) uses
   `mean(temp)`. Supply a fixed value to align multiple datasets to a
-  common centre.
+  common centre. Rows with zero exposure duration are removed and
+  counted in a message, because the likelihood uses log duration.
 
 - left_censored:
 
@@ -121,7 +124,22 @@ standardize_data(
 - censor_limit:
 
   Optional numeric column name with one lower detection limit per
-  observation. Values must be finite and strictly inside `(0, 1)`.
+  observation. Use finite values strictly inside `(0, 1)`, or `NA` for
+  rows without a limit.
+
+- compat:
+
+  Defaults to `"freqTLS"`. The opt-in `"bayesTLS_1.3.0"` treats an
+  omitted `duration_unit` as hours. Explicit units still take
+  precedence.
+
+- detection_limit:
+
+  Optional numeric lower detection limit or single name of a numeric
+  column of lower limits. For proportion responses, readings below this
+  limit are left-censored and recorded at the limit. Readings at the
+  limit within floating-point rounding remain exact. Use `NA` in the
+  limit column for rows without a limit.
 
 ## Value
 

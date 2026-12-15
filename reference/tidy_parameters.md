@@ -7,7 +7,7 @@ natural-scale shape estimates. General shape designs report their
 regression coefficients on the fitted link scale because a slope has no
 natural-scale back-transform. Wald intervals for natural-scale
 parameters are computed on the internal (link) scale as
-`estimate +/- z * std.error` and then back-transformed to the natural
+`estimate +/- t * std.error` and then back-transformed to the natural
 scale, so they respect each parameter's bounds (for example `z > 0`,
 `0 < low < up`) and are equivariant under the link. For `CTmax`
 (identity link) this is the usual symmetric Wald interval.
@@ -16,16 +16,19 @@ scale, so they respect each parameter's bounds (for example `z > 0`,
 
 ``` r
 tidy_parameters(
-  fit,
+  object,
   conf.int = TRUE,
   conf.level = 0.95,
-  method = c("wald", "profile")
+  method = c("wald", "profile"),
+  probs = NULL,
+  ...,
+  fit
 )
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
@@ -41,6 +44,21 @@ tidy_parameters(
 - method:
 
   Either `"wald"` (default) or `"profile"`.
+
+- probs:
+
+  Optional symmetric probabilities for the lower limit, midpoint
+  probability (0.5), and upper limit. For example, `c(0.1, 0.5, 0.9)`
+  selects an 80% confidence interval. Supply either `probs` or
+  `conf.level`.
+
+- ...:
+
+  Reserved for future arguments.
+
+- fit:
+
+  Deprecated name for `object`.
 
 ## Value
 
@@ -84,7 +102,7 @@ tidy_parameters(fit)
 #> 4 CTmax     all    35.9      0.105    35.7      36.1    wald          natural
 #> 5 z         all     4.00     0.191     3.64      4.40   wald          natural
 tidy_parameters(fit, method = "profile")
-#> "up" is profiled with the delta-method Wald interval.
+#> "up" uses a delta-method Wald interval.
 #> ℹ The profile path is not yet wired for the disjoint-bounds "up" coordinate
 #>   `beta_up`; use the reported Wald interval or request a bootstrap interval.
 #> # A tibble: 5 × 8

@@ -1,26 +1,24 @@
 # Simulate survival-count data from a thermal-load-sensitivity model
 
-`simulate_tls()` draws survival counts from the locked data-generating
-process used throughout the freqTLS test suite and benchmarks. It builds
-a factorial grid of temperatures by durations by replicates, computes
-the true survival probability under the selected direct-`CTmax`/`z` mean
-curve (the same forward map as the TMB engine in `src/profile_tls.cpp`),
-and draws binomial or beta-binomial counts. The simulating truth is
-attached as `attr(, "truth")`.
+`simulate_tls()` computes survival probabilities on a grid of
+temperatures, exposure durations, and replicates from a
+thermal-load-sensitivity model. It draws binomial or beta-binomial
+counts or Beta proportions from the selected mean curve. The `truth`
+attribute records the parameters used.
 
 ## Usage
 
 ``` r
 simulate_tls(
   temps = seq(30, 42, by = 2),
-  times = c(0.5, 1, 2, 4, 8),
+  times = c(30, 60, 120, 240, 480),
   reps = 3,
   n = 20,
   low = 0.02,
   up = 0.98,
   k = 5,
   CTmax = 36,
-  z = 3,
+  z = 4,
   phi = NULL,
   family = c("binomial", "beta_binomial", "beta"),
   group = NULL,
@@ -29,11 +27,15 @@ simulate_tls(
   re_sd_low = NULL,
   re_sd_logk = NULL,
   n_re_groups = NULL,
-  re_group_name = "colony",
-  tref = 1,
+  re_group_name = "group",
+  tref = 60,
   seed = NULL,
   curve = "loglogistic",
-  re_cor = 0
+  re_cor = NULL,
+  re_rho = 0,
+  re_sd_ind = 0,
+  re_sd_z_ind = 0,
+  re_rho_ind = 0
 )
 ```
 
@@ -58,7 +60,7 @@ simulate_tls(
 
 - low, up:
 
-  Lower and upper survival asymptotes (`0 < low < up < 1`). A scalar
+  Lower and upper survival asymptotes (`0 <= low < up <= 1`). A scalar
   (shared) or, for a grouped simulation, one value per group.
 
 - k:
@@ -85,7 +87,7 @@ simulate_tls(
 - family:
 
   One of `"binomial"`, `"beta_binomial"`, or `"beta"` (a continuous
-  proportion in `(0, 1)`, returned in a `prop` column).
+  proportion returned in a `prop` column).
 
 - group:
 
@@ -99,24 +101,22 @@ simulate_tls(
 
 - re_sd:
 
-  Optional standard deviation of a **random intercept on `CTmax`**. When
-  supplied (with `n_re_groups`), `n_re_groups` group-level deviations
-  `b_g ~ N(0, re_sd)` are drawn and each group's data is generated with
-  `CTmax_g = CTmax + b_g`. This is the data-generating analogue of the
-  `CTmax ~ 1 + (1 | group)` engine; `CTmax` and `z` must be scalars and
-  it cannot be combined with a fixed `group`. The realised deviations
-  are returned in `attr(, "truth")$b`.
+  Optional standard deviation of a **random intercept on `CTmax`**.
+  Supply `n_re_groups` or a matrix in `re_cor` to define the groups.
+  Each group's data use `CTmax_g = CTmax + b_g`. Without a matrix, the
+  `b_g` have standard deviation `re_sd` and are independent across
+  groups. This is the data-generating analogue of
+  `CTmax ~ 1 + (1 | group)`. `CTmax` and `z` must be scalars and `group`
+  must be omitted. The realised deviations are returned in
+  `attr(data, "truth")$b`.
 
 - re_sd_z:
 
   Optional standard deviation of a **random intercept on `log(z)`**.
-  When supplied (with `n_re_groups`), `n_re_groups` group-level
-  deviations `c_g ~ N(0, re_sd_z)` are drawn on the log scale and each
-  group's data is generated with `z_g = exp(log(z) + c_g)` (a
-  multiplicative spread on `z`). This is the data-generating analogue of
-  the `log_z ~ 1 + (1 | group)` engine. It may be combined with `re_sd`
-  (both intercepts share the one `re_group_name` grouping); the realised
-  log-z deviations are returned in `attr(, "truth")$b_logz`.
+  Each group's data use `z_g = exp(log(z) + c_g)`. This is the
+  data-generating analogue of `log_z ~ 1 + (1 | group)`. The deviations
+  can share a grouping with the `CTmax` deviations. Their realised
+  values are returned in `attr(data, "truth")$b_logz`.
 
 - re_sd_low, re_sd_logk:
 
@@ -130,19 +130,20 @@ simulate_tls(
 
 - n_re_groups:
 
-  Number of random-effect groups (required with any `re_sd*`).
+  Number of random-effect groups. Adds a group column even when all
+  deviations are zero. Defaults to the size of `re_cor` when a matrix is
+  supplied.
 
 - re_group_name:
 
-  Name of the grouping column added to the output for the random-effect
-  mode (default `"colony"`).
+  Name of the random grouping column (default `"group"`). When the
+  matrix supplies no group labels, this name prefixes the numbered group
+  levels.
 
 - tref:
 
-  Reference time at which `CTmax` is defined, in minutes (default `1`,
-  one minute). To match the package's one-hour fitting default, supply
-  `tref = 60` together with minute-valued durations such as
-  `times = c(30, 60, 120, 240, 480)`.
+  Reference time at which `CTmax` is defined, in minutes. The default is
+  `60`, with durations `c(30, 60, 120, 240, 480)`.
 
 - seed:
 
@@ -155,31 +156,47 @@ simulate_tls(
 
 - re_cor:
 
-  Correlation between the simulated group deviations on `CTmax` and
-  `log(z)`. Defaults to zero (independent deviations). Supply a finite
-  number strictly between -1 and 1. A nonzero value requires positive,
-  finite `re_sd` and `re_sd_z` and is recorded in
-  `attr(data, "truth")$re_cor`. This argument controls simulation only.
+  Optional positive semidefinite correlation or covariance matrix among
+  groups for the `CTmax` and `log(z)` deviations. Its dimensions
+  determine the number of groups and its row names, when given,
+  determine their labels. A diagonal entry other than one scales that
+  group's variance. For existing calls, a scalar `re_cor` is accepted
+  with a message directing users to `re_rho`.
+
+- re_rho:
+
+  Correlation between a group's deviations on `CTmax` and `log(z)`, from
+  -1 to 1. Defaults to zero.
+
+- re_sd_ind, re_sd_z_ind, re_rho_ind:
+
+  Standard deviations for `CTmax` and `log(z)` and their within-group
+  correlation for the independent deviations added to the
+  matrix-correlated deviations. Require a matrix in `re_cor` when
+  nonzero. These arguments control simulation.
 
 ## Value
 
-A base `data.frame` with columns `temp`, `duration`, the true
-probability `p`, and (when grouped) `group`. The count families
-(`binomial`, `beta_binomial`) add `total` and `survived`; the `beta`
-family instead adds a single continuous proportion column `prop`. The
-data-generating parameters are attached as `attr(, "truth")`.
+A base `data.frame` with the group column first when grouped, followed
+by `temp`, `duration`, and survival probability `p`. The count families
+add `total` and `survived`. The Beta family adds `prop`. Rows are
+ordered by group, temperature, duration, and replicate, using their
+input order. The `truth` attribute records the data-generating
+parameters. For random groups it includes total deviations `b` and
+`b_logz`, their matrix-correlated components `b_cor` and `b_logz_cor`,
+and their additive independent components `b_ind` and `b_logz_ind`.
 
 ## Details
 
 ### The `phi` convention
 
 For the beta-binomial family, `phi` is the **sum of the Beta shape
-parameters**: counts are drawn as
-`prob <- rbeta(a = p * phi, b = (1 - p) * phi)` followed by
-`rbinom(n, prob)`. The Beta mean is `p` and its variance is
-`p (1 - p) / (phi + 1)`, so **larger `phi` means less overdispersion**
-and the binomial is recovered as `phi -> Inf`. This matches the engine's
-parameterisation in
+parameters**. For each observation the simulator draws
+`prob <- rbeta(1, p * phi, (1 - p) * phi)`, then
+`rbinom(1, size = n, prob = prob)`. The Beta mean is `p` and its
+variance is `p (1 - p) / (phi + 1)`, so **larger `phi` means less
+overdispersion** and the binomial is recovered as `phi -> Inf`. This
+matches the engine's parameterisation in
 [`beta_binomial_tls()`](https://itchyshin.github.io/freqTLS/reference/tls_family.md).
 
 ## Examples
@@ -187,13 +204,13 @@ parameterisation in
 ``` r
 d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
 head(d)
-#>   temp duration total survived          p
-#> 1   30      0.5    20       20 0.97988215
-#> 2   32      0.5    20       20 0.97856626
-#> 3   34      0.5    20       19 0.96282035
-#> 4   36      0.5    20       14 0.80560767
-#> 5   38      0.5    20        4 0.27915697
-#> 6   40      0.5    20        2 0.04828075
+#>   temp duration         p total survived
+#> 1   30       30 0.9798821    20       20
+#> 2   30       30 0.9798821    20       19
+#> 3   30       30 0.9798821    20       20
+#> 4   30       60 0.9794693    20       19
+#> 5   30       60 0.9794693    20       19
+#> 6   30       60 0.9794693    20       20
 attr(d, "truth")$CTmax
 #> [1] 36
 ```

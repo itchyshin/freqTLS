@@ -10,12 +10,19 @@ fitted/planned/unsupported boundary is
 `docs/design/46-capability-matrix.md`; the live phase board is
 `docs/dev-log/dashboard/`.
 
-Version status: 0.2.0 correctness candidate under validation; no release
-or CRAN submission has been made.
+Version status: 0.2.0 is published on CRAN. Version 1.3.0 is on GitHub.
+Version 1.4.0 is in candidate verification.
 
-## 0.2.0 correctness and compatibility candidate (under validation)
+## 1.3.0 GitHub release
 
-The candidate corrects likelihood diagnostics, duration-unit handling,
+Support supplied genetic or phylogenetic covariance on random intercepts
+for `CTmax` and `log_z`. Add an opt-in preset for the bayesTLS 1.3.0
+duration and shape defaults. The GitHub release includes simulation
+recovery, a matched comparison and installed-package checks.
+
+## 0.2.0 correctness and compatibility release
+
+Version 0.2.0 corrects likelihood diagnostics, duration-unit handling,
 one-hour threshold definitions, row-specific predictions, summary
 scales, and formula validation while keeping the log-logistic,
 constant-shape benchmark defaults. It also includes the completed
@@ -25,10 +32,9 @@ fixed-asymptote 2PL, varying-shape absolute inversion, and bounded
 plotting compatibility work. Optional log-normal and two
 midpoint-centred Weibull curves share the direct `CTmax`/`z` midpoint
 parameterisation; only the log-logistic configuration is matched to
-bayesTLS. These capabilities still need the candidate-level gates below;
-they are not released.
+bayesTLS. The published 0.2.0 source contains these capabilities.
 
-## Further work beyond the 0.2.0 candidate
+## Further work after 0.2.0
 
 - Compare interval coverage and failure rates for Wald, profile, and
   bootstrap procedures before changing few-group guidance or defaults.
@@ -51,8 +57,8 @@ threshold, and reference-time matching follows each case in the
 comparator manifest; aphid and Drosophila comparisons use explicit
 case-specific shape formulas while the package default remains
 constant-shape. Inference and uncertainty language remain frequentist.
-Brown shrimp and life-stage zebrafish remain benchmark-only legacy
-fixtures and leave active teaching surfaces.
+Brown shrimp and life-stage zebrafish are excluded from the package and
+teaching examples.
 
 Status legend: `initial` (scaffold only, not yet implemented),
 `implemented` (landed with tests, docs, examples, check-log, and an
@@ -109,12 +115,10 @@ Florence’s figure-audit passes.
 
 ### bayesTLS benchmark harness (implemented)
 
-Owners: Curie + Jason + Rose (parallel with Phase 4). The installed raw
-shrimp proportions and `standardize_data(mortality = ...)` reconstruct
-counts at fit time; `R/data.R`, `inst/CITATION`,
-`data-raw/build_benchmark_cache.R`, the cache, `test-benchmark-sanity`.
-**Gate:** the vendored shrimp counts are sane; the sanity test is green;
-no Stan in CI.
+The active comparison uses the canonical summaries and the four retained
+teaching datasets. Legacy shrimp and life-stage zebrafish benchmarks can
+be reproduced from the historical source revision that shipped their
+inputs.
 
 ### Phase 6 – Docs and pkgdown site (implemented)
 
@@ -123,7 +127,10 @@ literature-curator + Grace. README, the vignette suite (`freqTLS`,
 `model-math`, `profile-likelihood`, `random-effects`,
 `comparing-to-bayesTLS`, `frequentist-and-bayesian`, `heat-injury`, and
 five case-study articles), NEWS, the final `_pkgdown.yml`. **Gate:**
-`devtools::document()`, `devtools::test()`, `devtools::check()`, and
+[`devtools::document()`](https://devtools.r-lib.org/reference/document.html),
+[`devtools::test()`](https://devtools.r-lib.org/reference/test.html),
+[`devtools::check()`](https://devtools.r-lib.org/reference/check.html),
+and
 [`pkgdown::build_site()`](https://pkgdown.r-lib.org/reference/build_site.html)
 are clean locally.
 
@@ -138,8 +145,8 @@ P6.
 
 The earlier `v0.1`/`v0.2`/`v0.3` headings below are implementation
 milestones, not public-release labels. This section records the 0.1.0
-baseline and later experimental additions; the current 0.2.0 candidate
-and its validation state are summarized at the top of this roadmap.
+baseline and later experimental additions. The status of each release
+appears at the top of this roadmap.
 
 The v0.1 milestone (core) is count data (binomial and beta-binomial),
 shared shape, grouped `CTmax`/`z`, profile CIs (and Wald), a
@@ -154,9 +161,9 @@ default, a profile interval or random effect for the upper asymptote
 independent grouping terms are supported on `CTmax`; `log_z`, `low`, and
 `log_k` support one each, and grouping factors may differ across
 coordinates. Submission remains deferred until the exact-candidate
-ledger is complete. See `docs/design/46-capability-matrix.md`.
-Censored-time, hurdle-productivity, and fitted repair dynamics remain
-bayesTLS-only.
+ledger is complete. See `docs/design/46-capability-matrix.md`. The
+supplement uses brms directly for censored-time and hurdle-productivity
+analyses. Both packages take repair parameters as scenario inputs.
 
 ## Additional experimental capabilities and safeguards
 
@@ -207,11 +214,12 @@ the same model.
   an optional (unidentified) Sharpe-Schoolfield repair layer. One lethal
   dose maps to the **relative** midpoint survival by default, or to an
   **absolute** survival threshold via `target_surv`. It predicts from
-  the fitted curve and evaluates fitted shape formulas at each trace
-  temperature; fitting injury/repair models stays a bayesTLS concern.
-  The bootstrap envelope remains limited to constant or cell-mean shape
-  designs. Trace-unit, target, cutoff, repair, and irreversibility
-  aliases support common bayesTLS calls. Explicit trace units convert to
+  the fitted curve. By default, it holds shape parameters at their
+  values at the centering temperature. Use `shape = "varying"` to
+  evaluate them at each trace temperature, including in bootstrap
+  envelopes. Supply repair parameters to evaluate a repair scenario.
+  Trace-unit, target, cutoff, repair, and irreversibility aliases
+  support common bayesTLS calls. Explicit trace units convert to
   minutes; the default expects minute-valued traces for both
   [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
   and direct

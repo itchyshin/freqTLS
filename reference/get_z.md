@@ -5,12 +5,20 @@ Extract the thermal-sensitivity (z) estimate(s)
 ## Usage
 
 ``` r
-get_z(fit, conf.int = TRUE, conf.level = 0.95, method = c("wald", "profile"))
+get_z(
+  object,
+  conf.int = TRUE,
+  conf.level = 0.95,
+  method = c("wald", "profile"),
+  probs = NULL,
+  ...,
+  fit
+)
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
@@ -26,6 +34,21 @@ get_z(fit, conf.int = TRUE, conf.level = 0.95, method = c("wald", "profile"))
 - method:
 
   Either `"wald"` (default) or `"profile"`.
+
+- probs:
+
+  Optional symmetric probabilities for the lower limit, midpoint
+  probability (0.5), and upper limit. For example, `c(0.1, 0.5, 0.9)`
+  selects an 80% confidence interval. Supply either `probs` or
+  `conf.level`.
+
+- ...:
+
+  Reserved for future arguments.
+
+- fit:
+
+  Deprecated name for `object`.
 
 ## Value
 

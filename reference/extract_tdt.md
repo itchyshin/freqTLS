@@ -1,13 +1,12 @@
 # Extract z, CTmax and (optionally) T_crit with bootstrap confidence intervals
 
-The frequentist analogue of `bayesTLS::extract_tdt()`. Runs a parametric
-bootstrap (via the freqTLS engine), derives the thermal-death-time
-quantities on each replicate, and returns the same nested `$z` /
-`$CTmax` / `$T_crit` structure (each a list of `draws` + `summary`).
-Each row of a per-replicate table is a derived estimate from one
-parametric-bootstrap refit: it is a resampled frequentist estimate, not
-a posterior draw. `*_median` is the maximum-likelihood point estimate
-and `*_lower` / `*_upper` are bootstrap percentiles. Absolute-target
+Runs a parametric bootstrap and returns `$z`, `$CTmax` and optionally
+`$T_crit`, each with a summary and one estimate per refit. Use
+[`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md) with
+`method = "bootstrap"` and
+[`get_tls_est()`](https://itchyshin.github.io/freqTLS/reference/get_tls_est.md)
+for new code. `*_median` stores the maximum-likelihood point estimate.
+The interval columns give bootstrap percentiles. Absolute-target
 bootstrap values are calculated or inverted for each refit. A draw whose
 target lies outside its refit's asymptotes, or has no unique crossing
 for a temperature-varying shape, is retained as `NA` with
@@ -30,7 +29,8 @@ extract_tdt(
   nboot = 1000L,
   level = 0.95,
   seed = NULL,
-  by = NULL
+  by = NULL,
+  t_ref = NULL
 )
 ```
 
@@ -50,16 +50,17 @@ extract_tdt(
   Temperature-varying shapes also require one crossing inside the
   observed temperature range for each fitted group. Constant or
   cell-mean shapes use the closed form; temperature-varying shapes use a
-  bounded inverse. This target changes `CTmax` (and `T_crit` when
-  requested); returned `z` remains the model's thermal-sensitivity
-  coordinate at the relative curve midpoint.
+  bounded inverse. For temperature-varying shapes, absolute targets also
+  change the reported `z` to the mean local slope-derived sensitivity
+  over the assay temperature range. For constant shapes the relative and
+  absolute sensitivities coincide.
 
 - lethal:
 
   If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
   temperature, using a one-hour anchor for constant shapes and a bounded
-  inverse at the equivalent duration for temperature-varying shapes.
-  `rate` is log-uniform over `TC_rate_range`.
+  one-hour crossing with the mean local absolute-curve slope for varying
+  shapes). The rate is log-uniform over `TC_rate_range`.
 
 - TC_rate_range:
 
@@ -92,6 +93,11 @@ extract_tdt(
   the fit moderator. Crossed cell-means fits can report multiple
   columns.
 
+- t_ref:
+
+  Reference duration in minutes for the reported CTmax. The default uses
+  the fitted reference duration.
+
 ## Value
 
 A list with `$z`, `$CTmax`, (`$T_crit` when `lethal`), and `$meta`. Each
@@ -101,10 +107,9 @@ follow bayesTLS: `z_median/z_lower/z_upper` for z;
 value columns are `z` / `temp`. `$meta$tref` records the reference time;
 `$meta$duration_unit` is retained when the input is a
 [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
-workflow. `$meta$z_definition` clarifies that `z` remains the
-relative-midpoint model coordinate even when an absolute target was
-used. `$meta$interval_counts` records usable refits and the status of
-each percentile interval.
+workflow. `$meta$z_definition` clarifies which thermal sensitivity is
+reported. `$meta$interval_counts` records usable refits and the status
+of each percentile interval.
 
 ## See also
 
@@ -125,6 +130,8 @@ dat <- standardize_data(
 )
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 tdt <- extract_tdt(fit, nboot = 50, seed = 1)
+#> For new code, use tls(method = "bootstrap") and get_tls_est(). extract_tdt() remains available for compatibility.
+#> This message is displayed once per session.
 tdt$CTmax$summary
 #> # A tibble: 1 × 3
 #>   temp_median temp_lower temp_upper

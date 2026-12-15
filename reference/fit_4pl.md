@@ -36,7 +36,12 @@ fit_4pl(
   fixed_up = NULL,
   fix_asymptotes = NULL,
   lower = NULL,
-  upper = NULL
+  upper = NULL,
+  data2 = NULL,
+  compat = c("freqTLS", "bayesTLS_1.3.0"),
+  temp_effects = NULL,
+  random_effects = NULL,
+  curve = "loglogistic"
 )
 ```
 
@@ -48,24 +53,27 @@ fit_4pl(
   [`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md).
   The current function records input units there; for data created by an
   older release with a non-minute standardized-unit marker, `fit_4pl()`
-  converts durations to minutes and reports the conversion.
+  converts durations to minutes and reports the conversion. Beta data
+  standardized by bayesTLS 1.3.0 can supply the `censored` column and
+  lower `detection_limit` metadata for the same left-censored
+  likelihood.
 
 - ctmax, z, up, low, k, by:
 
   Direct-mode formula interface; see
   [`make_4pl_formula()`](https://itchyshin.github.io/freqTLS/reference/make_4pl_formula.md).
   `by` gives fixed cell means for both `ctmax` and `z`. When `ctmax` and
-  `z` are both supplied, their fixed-effect right-hand sides must
-  produce the same model-matrix columns; their optional random-intercept
-  terms may differ.
+  `z` are both supplied, their fixed-effect right-hand sides may use
+  different fixed predictors. Their optional random-intercept terms may
+  differ.
 
 - threshold:
 
   `"relative"` (default; CTmax/z at the curve midpoint) or `"absolute"`
   (at the `p`-survival level). The fitting backbone currently accepts
   only `"relative"`; obtain absolute-threshold quantities post fit with
-  [`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
-  and `target_surv = "absolute"`.
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md) and
+  `target_surv = "absolute"`.
 
 - p:
 
@@ -156,9 +164,42 @@ fit_4pl(
   of `bounds`; omitted endpoints retain 0 and 1. These aliases cannot be
   combined with a non-default `bounds` value.
 
+- data2:
+
+  Named list containing known covariance matrices referenced by
+  `gr(group, cov = A)` in `ctmax` or `z`.
+
+- compat:
+
+  Defaults to `"freqTLS"`. With `"bayesTLS_1.3.0"`, omitted shapes gain
+  a `temp_c` slope. They inherit the fixed predictors from `ctmax`, or
+  from `z` when `ctmax` is omitted, crossed with `temp_c`. An explicit
+  formula or fixed asymptote takes precedence.
+
+- temp_effects:
+
+  For the midpoint shorthand, names of coordinates that vary with
+  temperature. Include `"mid"` to estimate thermal sensitivity. For
+  example, `"mid"` shares all three shapes across temperature. Omitted
+  shapes named in the vector gain a `temp_c` slope. Explicit shape
+  formulas and the `by` shorthand take precedence. Direct mode uses its
+  formulas.
+
+- random_effects:
+
+  Optional character vector of midpoint random-intercept grouping
+  columns or terms such as `"(1 | batch)"`. With shared z, these are
+  expressed as CTmax random intercepts. In direct mode or with `by`, use
+  an explicit `ctmax` formula to specify the desired variance structure.
+
+- curve:
+
+  The mean-curve family, as in
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+
 ## Value
 
-A `freq_tls` object: a list with `$fit` (the engine fit), `$data`,
+A `freq_tls` workflow with `$call`, `$fit` (the engine fit), `$data`,
 `$formula`, and `$meta` (threshold, t_ref, bounds, temp_mean,
 response_type, family, grouped, moderators, method).
 
@@ -172,6 +213,13 @@ cross-checked with [bayesTLS](https://daniel1noble.github.io/bayesTLS/)
 ([source repository](https://github.com/daniel1noble/bayesTLS)).
 Agreement is a cross-check, not proof of correctness; shared data or
 model errors can make both packages agree.
+
+## Matching a grouped constant-shape fit
+
+Use explicit cell-mean formulas for the midpoint coordinates and set all
+three shape formulas to `~ 1` in both packages. For example,
+`bayesTLS::fit_4pl(std, ctmax = ~ 0 + group, z = ~ 0 + group, low = ~ 1, up = ~ 1, k = ~ 1)`
+matches the corresponding constant-shape specification in freqTLS.
 
 ## Before interpretation
 

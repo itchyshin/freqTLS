@@ -38,7 +38,8 @@ fit_tls(
   bounds = c(0, 1),
   fixed_low = NULL,
   fixed_up = NULL,
-  curve = "loglogistic"
+  curve = "loglogistic",
+  data2 = NULL
 )
 ```
 
@@ -106,7 +107,9 @@ fit_tls(
   Optional named list of starting values on the internal (unconstrained)
   scale, overriding the defaults. Names must match the parameters in
   `src/profile_tls.cpp` (`beta_low`, `beta_up`, `beta_logk`, `beta_CT`,
-  `beta_logz`, `log_phi`).
+  `beta_logz`, `log_phi`). With no supplied start, an ungrouped
+  fixed-effect log-logistic count fit can also try a start based on
+  empirical survival logits when CTmax, z, and k are shared.
 
 - control:
 
@@ -153,8 +156,9 @@ fit_tls(
 - censor_limit:
 
   Numeric scalar or one value per observation giving the explicit lower
-  detection limit for `left_censored` Beta observations. Values must be
-  finite and strictly between 0 and 1.
+  detection limit for `left_censored` Beta observations. Use `NA` for
+  rows without a limit. Values must be finite and strictly between 0 and
+  1.
 
 - bounds:
 
@@ -178,6 +182,15 @@ fit_tls(
   independently of the response family. All curves use `mid` for the
   halfway point between `low` and `up`, so `CTmax` and `z` retain their
   relative-midpoint meaning.
+
+- data2:
+
+  Optional named list of known covariance matrices for formula terms
+  such as `(1 | gr(species, cov = A))`. Supply each referenced matrix
+  under its formula name, e.g. `list(A = A)`. Rows and columns must have
+  matching names that cover all observed levels of the grouping factor.
+  The fitted variance component multiplies the supplied covariance by
+  `sigma^2`; the matrix scale is retained.
 
 ## Value
 

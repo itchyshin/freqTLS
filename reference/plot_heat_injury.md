@@ -4,8 +4,9 @@
 [`predict_heat_injury()`](https://itchyshin.github.io/freqTLS/reference/predict_heat_injury.md)
 inside the pointwise parametric-bootstrap confidence band from
 [`heat_injury_envelope()`](https://itchyshin.github.io/freqTLS/reference/heat_injury_envelope.md).
-The band is prior-free – a confidence band, never a posterior or
-credible band.
+A freqTLS prediction alone gives one survival panel. Use
+`bayesTLS::plot_heat_injury()` for that package's survival and
+cumulative-injury panels.
 
 ## Usage
 
@@ -27,7 +28,10 @@ plot_heat_injury(
   T_c = NULL,
   trace_unit = NULL,
   irreversible_mortality = NULL,
-  repair_pars = NULL
+  repair_pars = NULL,
+  shape = c("constant", "varying"),
+  cell = NULL,
+  probs = NULL
 )
 ```
 
@@ -35,10 +39,10 @@ plot_heat_injury(
 
 - object:
 
-  A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md),
-  or a `freq_tls` workflow from
-  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
+  A fitted workflow with a temperature trace, or the result of
+  [`predict_heat_injury()`](https://itchyshin.github.io/freqTLS/reference/predict_heat_injury.md)
+  or
+  [`heat_injury_envelope()`](https://itchyshin.github.io/freqTLS/reference/heat_injury_envelope.md).
 
 - trace:
 
@@ -47,8 +51,8 @@ plot_heat_injury(
 
 - group:
 
-  Optional single group level (grouped fits only; required when the fit
-  is grouped).
+  One observed group level for a single-factor grouped fit. Supply the
+  group here or as a predictor value in `cell`.
 
 - target_surv:
 
@@ -101,9 +105,8 @@ plot_heat_injury(
 
 - xlab, ylab:
 
-  Axis labels. `xlab = NULL` (default) labels the known standardized
-  scale in minutes, hours, or days according to `time_div`; direct
-  `profile_tls` fits without unit metadata use "input units".
+  Axis labels. `xlab = NULL` (default) labels the known scale in
+  minutes, hours, or days according to `time_div`.
 
 - T_c, trace_unit, irreversible_mortality, repair_pars:
 
@@ -119,6 +122,21 @@ plot_heat_injury(
   selects the default relative midpoint and `target_surv = "absolute"`
   selects 0.5. `repair_pars` accepts either freqTLS parameter names or
   the uppercase names used by bayesTLS.
+
+- shape:
+
+  Evaluate the shape at the fitted centering temperature (constant,
+  default) or at each trace temperature (varying).
+
+- cell:
+
+  Optional named list or one-row data frame of fitted predictor values
+  beyond the trace temperature and group.
+
+- probs:
+
+  Optional symmetric quantile probabilities. Supply either `probs` or
+  `conf.level`.
 
 ## Value
 
@@ -143,4 +161,6 @@ fit <- fit_4pl(dat, family = "binomial", t_ref = 60,
 trace <- data.frame(time = seq(0, 120, by = 5),
                     temp = 34 + 6 * sin(seq(0, 2 * pi, length.out = 25)))
 plot_heat_injury(fit, trace, nboot = 50, seed = 1)
+#> Assuming trace time is in minutes. Set `trace_unit` explicitly if your trace
+#> uses another unit.
 ```

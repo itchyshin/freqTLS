@@ -41,20 +41,21 @@ sub-parameter you omit defaults to `~ 1`. Each of `low`, `up`, and
 `log_k` may carry its **own** design independently — a grouping factor
 (`low ~ group`), a continuous covariate (`log_k ~ body_size`), or an
 intercept — and need not share one factor or match the
-headline-parameter grouping. `CTmax` and `log_z` accept fixed-effect
-formulas but must produce the same model-matrix columns (for example,
-use `CTmax ~ group, log_z ~ group`); their supported random- intercept
-groupings may differ. `CTmax` accepts multiple additive independent
-intercepts, such as `CTmax ~ 1 + (1 | plant) + (1 | meas_day)`, when
-they encode distinct grouping partitions. Aliased grouping columns are
-rejected because only the sum of their variances is identifiable.
-`log_z`, `low`, and `log_k` accept at most one grouping factor each. All
-random intercepts are independent; putting the same grouping factor on
-two or more coordinates fits separate variances (no correlation term)
-and warns. Random intercepts are not supported on the upper asymptote
-`up`. Phylogenetic covariance structures (for example,
-`gr(species, cov = tree)`) are not implemented; use `bayesTLS` for that
-model.
+headline-parameter grouping. `CTmax` and `log_z` also accept independent
+fixed-effect formulas (for example, `CTmax ~ group, log_z ~ 1`). Their
+supported random-intercept groupings may differ. `CTmax` accepts
+multiple additive independent intercepts, such as
+`CTmax ~ 1 + (1 | plant) + (1 | meas_day)`, when they encode distinct
+grouping partitions. Aliased grouping columns are rejected because only
+the sum of their variances is identifiable. `log_z`, `low`, and `log_k`
+accept at most one grouping factor each. Ordinary random-intercept terms
+use independent group effects. Putting the same grouping factor on two
+or more coordinates fits separate variances (no cross-coordinate
+correlation) and warns. Random intercepts are not supported on the upper
+asymptote `up`. A known covariance matrix may be supplied on `CTmax` or
+`log_z` using `(1 | gr(species, cov = A))` and `data2 = list(A = A)` in
+[`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+At most one matrix-backed term is supported per coordinate.
 
 ## Parser provenance
 
@@ -81,11 +82,11 @@ tls_bf(
   log_z ~ population
 )
 #> <tls_formula>
-#> survived | trials(total) ~ time(duration) + temp(temp)
-#> CTmax ~ population
-#> log_z ~ population
+#>   survived | trials(total) ~ time(duration) + temp(temp)
+#>   CTmax ~ population
+#>   log_z ~ population
 # cbind() response idiom, ungrouped:
 tls_bf(cbind(survived, died) ~ time(duration) + temp(temp))
 #> <tls_formula>
-#> cbind(survived, died) ~ time(duration) + temp(temp)
+#>   cbind(survived, died) ~ time(duration) + temp(temp)
 ```

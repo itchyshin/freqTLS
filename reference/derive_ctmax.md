@@ -8,13 +8,13 @@ the *relative* midpoint threshold `(low + up) / 2` and `duration` is
 an **absolute** `surv` gives the absolute- threshold critical
 temperature (the analogue of the `bayesTLS`
 [`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
-absolute mode), with the asymmetry correction family-specific inverse
-curve built in, including the exact log-logistic inverse for the default
-model. For a supplied absolute `surv` target, a temperature-varying
-shape uses a 201-point bounded scan and refines one crossing detected
-inside `temp_bounds` (the observed range by default). The relative
-default uses the analytic inverse. Crossings closer than the scan
-spacing may not be distinguished.
+absolute mode). Constant shapes use the inverse for the fitted survival
+curve, including the exact log-logistic inverse for the default model.
+For a supplied absolute `surv` target, a temperature-varying shape uses
+a 201-point bounded scan and refines one crossing detected inside
+`temp_bounds` (the observed range by default). The relative default uses
+the analytic inverse. Crossings closer than the scan spacing may not be
+distinguished.
 
 ## Usage
 
@@ -25,7 +25,10 @@ derive_ctmax(
   duration = NULL,
   group = NULL,
   temp_bounds = NULL,
-  cell = NULL
+  cell = NULL,
+  target_surv = NULL,
+  durations = NULL,
+  by = NULL
 )
 ```
 
@@ -34,7 +37,9 @@ derive_ctmax(
 - object:
 
   A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  or a `freq_tls` fit from
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
 
 - surv:
 
@@ -43,8 +48,8 @@ derive_ctmax(
 
 - duration:
 
-  Exposure duration(s) (native time unit; strictly positive). Defaults
-  to the fit's `tref`.
+  Exposure duration(s) in minutes for standardized workflows. Values
+  must be strictly positive. Defaults to the fit's `tref`.
 
 - group:
 
@@ -65,6 +70,21 @@ derive_ctmax(
   for `CTmax ~ group:site`. For an absolute inversion, omit `temp`,
   `temp_c`, and the source column named in `temp()`; the inversion sets
   those from its candidate temperature.
+
+- target_surv:
+
+  Alias for `surv`. `"relative"` uses the fitted midpoint and
+  `"absolute"` uses 0.5. Supply either `target_surv` or `surv`.
+
+- durations:
+
+  Alias for `duration`. Supply either `durations` or `duration`.
+
+- by:
+
+  Predictor-column names belong in grouped summaries such as
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md). Use
+  `group` to select a fitted level for this inverse.
 
 ## Value
 

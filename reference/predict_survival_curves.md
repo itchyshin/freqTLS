@@ -19,7 +19,9 @@ predict_survival_curves(
   nboot = 500L,
   level = 0.95,
   seed = NULL,
-  by = NULL
+  by = NULL,
+  cell = NULL,
+  probs = NULL
 )
 ```
 
@@ -44,11 +46,8 @@ predict_survival_curves(
 
 - nboot:
 
-  Number of bootstrap replicates for the bands (default 500). Bootstrap
-  bands currently require shared fixed-effect shape formulas
-  (`low = up = log_k = ~ 1`). For varying shapes, use
-  [`predict()`](https://rdrr.io/r/stats/predict.html) for the fitted
-  surface; a design-aware bootstrap surface is not yet available.
+  Number of bootstrap refits requested for the bands (default 500). Each
+  refit evaluates the same fitted formulas at the prediction grid.
 
 - level:
 
@@ -62,11 +61,25 @@ predict_survival_curves(
 
   Optional name for the grouping column.
 
+- cell:
+
+  Optional named list or one-row data frame of fitted predictor values
+  beyond temperature and duration. For a single-factor grouped fit, omit
+  the group to predict for every observed level.
+
+- probs:
+
+  Optional symmetric quantile probabilities. Supply either `probs` or
+  `level`.
+
 ## Value
 
 A `freq_surv_curves` object: `$summary` (a tibble of
 `[<group>,] temp, duration, survival_lower, survival_median, survival_upper`)
-and `$meta`.
+and `$meta`, which records the requested, converged, failed, and usable
+refit counts and the predictor values supplied in `cell`. The
+`survival_median` column holds the pointwise median across usable
+bootstrap predictions.
 
 ## See also
 
@@ -92,9 +105,9 @@ curves$summary
 #> # A tibble: 4 × 5
 #>    temp duration survival_lower survival_median survival_upper
 #>   <dbl>    <dbl>          <dbl>           <dbl>          <dbl>
-#> 1    34       60         0.868           0.888          0.919 
-#> 2    36       60         0.433           0.470          0.518 
-#> 3    34      240         0.331           0.363          0.399 
-#> 4    36      240         0.0452          0.0641         0.0773
+#> 1    34       60         0.871           0.897          0.916 
+#> 2    36       60         0.421           0.483          0.508 
+#> 3    34      240         0.344           0.364          0.398 
+#> 4    36      240         0.0481          0.0618         0.0766
 # }
 ```

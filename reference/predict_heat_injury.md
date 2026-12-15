@@ -4,13 +4,10 @@
 **prediction** analogue of `bayesTLS::predict_heat_injury()`: given a
 fitted thermal-load- sensitivity curve and a temperature time-series (a
 "trace"), it accumulates thermal damage as a fraction of the lethal dose
-and reads survival back off the fitted survival curve. It does **not**
-fit an injury or repair model – fitting injury / repair dynamics remains
-a `bayesTLS` concern (the complementary boundary);
-`predict_heat_injury()` only predicts injury from the already-fitted
-survival curve. For a random-effects fit it uses the population curve
-and does not add a fitted group BLUP (best linear unbiased predictor;
-see
+and reads survival back off the fitted survival curve. Supply repair
+parameters explicitly to evaluate a repair scenario. For a
+random-effects fit it uses the population curve and does not add a
+fitted group BLUP (best linear unbiased predictor; see
 [`ranef()`](https://itchyshin.github.io/freqTLS/reference/ranef.md)).
 
 ## Usage
@@ -27,7 +24,9 @@ predict_heat_injury(
   T_c = NULL,
   trace_unit = NULL,
   irreversible_mortality = NULL,
-  repair_pars = NULL
+  repair_pars = NULL,
+  shape = c("constant", "varying"),
+  cell = NULL
 )
 ```
 
@@ -47,8 +46,8 @@ predict_heat_injury(
 
 - group:
 
-  Optional single group level (grouped fits only; required when the fit
-  is grouped).
+  One observed group level for a single-factor grouped fit. Supply the
+  group here or as a predictor value in `cell`.
 
 - target_surv:
 
@@ -94,11 +93,21 @@ predict_heat_injury(
   selects 0.5. `repair_pars` accepts either freqTLS parameter names or
   the uppercase names used by bayesTLS.
 
+- shape:
+
+  Evaluate the shape at the fitted centering temperature (constant,
+  default) or at each trace temperature (varying).
+
+- cell:
+
+  Optional named list or one-row data frame of fitted predictor values
+  beyond the trace temperature and group.
+
 ## Value
 
-A data frame with columns `time`, `temp`, `dose` (cumulative, as a
-fraction of the lethal dose), `injury` (`dose * 100`, percent), and
-`survival`.
+A data frame with columns `time_min`, `time` (an alias for `time_min`),
+`temp`, `dose` (cumulative, as a fraction of the lethal dose), `injury`
+(`dose * 100`, percent), and `survival`.
 
 ## Details
 
@@ -126,14 +135,16 @@ dose) reaches exactly `target_surv` – the relative midpoint
 
 The trace `time` and the fit's duration / `tref` **must share a time
 unit**. Supported fits use minutes, so `trace_unit = NULL` means that
-trace time is already in minutes. Supply `trace_unit` to convert hours,
-seconds, or days to minutes. With `irreversible = TRUE` (default)
-survival is monotone non-increasing. A damage cutoff `t_c` (for example
-from
+trace time is already in minutes. Omitting `trace_unit` prints this
+assumption. Supply `trace_unit` to convert hours, seconds, or days to
+minutes. With `irreversible = TRUE` (default) survival is monotone
+non-increasing. A damage cutoff `t_c` (for example from
 [`derive_tcrit()`](https://itchyshin.github.io/freqTLS/reference/derive_tcrit.md))
-sets the damage rate to zero at or below `t_c`. `low`, `up`, and `k`
-formulas are evaluated at each trace temperature. Bootstrap confidence
-envelopes currently require constant or cell-mean shape designs.
+sets the damage rate to zero at or below `t_c`. By default, `low`, `up`,
+and `k` formulas are evaluated at the fitted centering temperature. Set
+`shape = "varying"` to evaluate them at each trace temperature.
+[`heat_injury_envelope()`](https://itchyshin.github.io/freqTLS/reference/heat_injury_envelope.md)
+applies the same rule to each refit.
 
 This integrator is forward Euler (left-endpoint, per actual step), not
 the single-`dt` scheme some implementations use; irregular traces are
@@ -168,12 +179,12 @@ fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
                family = "binomial", tref = 60)
 trace <- data.frame(time = seq(0, 2, by = 0.05),
                     temp = 34 + 6 * sin(seq(0, 2, by = 0.05)))
-head(predict_heat_injury(fit, trace))
-#>   time     temp         dose     injury  survival
-#> 1 0.00 34.00000 0.0000000000 0.00000000 0.9773287
-#> 2 0.05 34.29988 0.0002748631 0.02748631 0.9773287
-#> 3 0.10 34.59900 0.0006015428 0.06015428 0.9773286
-#> 4 0.15 34.89663 0.0009896399 0.09896399 0.9773283
-#> 5 0.20 35.19202 0.0014503037 0.14503037 0.9773278
-#> 6 0.25 35.48442 0.0019963975 0.19963975 0.9773270
+head(predict_heat_injury(fit, trace, trace_unit = "hours"))
+#>   time_min time     temp       dose    injury  survival
+#> 1        0    0 34.00000 0.00000000  0.000000 0.9773287
+#> 2        3    3 34.29988 0.01649179  1.649179 0.9771725
+#> 3        6    6 34.59900 0.03609257  3.609257 0.9765045
+#> 4        9    9 34.89663 0.05937839  5.937839 0.9749591
+#> 5       12   12 35.19202 0.08701822  8.701822 0.9720083
+#> 6       15   15 35.48442 0.11978385 11.978385 0.9668946
 ```

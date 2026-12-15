@@ -3,14 +3,14 @@
 `derive_lt()` solves the fitted four-parameter curve for the duration at
 which survival crosses a target probability `p` at each requested
 temperature (an "LT" / lethal- time-style quantity, e.g. `p = 0.5` gives
-the absolute 50% survival time). To obtain the curve's relative
-midpoint, use `p = (low + up) / 2`; that crossing has
-`log10(duration) = mid` exactly.
+the absolute 50% survival time). By default it solves for the curve's
+relative midpoint, `(low + up) / 2`. At that crossing,
+`log10(duration) = mid`.
 
 ## Usage
 
 ``` r
-derive_lt(object, p = 0.5, temp, group = NULL)
+derive_lt(object, p = NULL, temp, group = NULL, target_surv = NULL, by = NULL)
 ```
 
 ## Arguments
@@ -25,8 +25,8 @@ derive_lt(object, p = 0.5, temp, group = NULL)
 
 - p:
 
-  Absolute target survival probability in `(low, up)` (default `0.5`);
-  either one value or one value per temperature.
+  Absolute target survival probability, a vector of probabilities, or
+  `NULL` for the fitted relative midpoint (default).
 
 - temp:
 
@@ -37,6 +37,17 @@ derive_lt(object, p = 0.5, temp, group = NULL)
 
   Optional single group level (grouped fits only). Required when the fit
   is grouped.
+
+- target_surv:
+
+  Alias for `p`. Also accepts `"relative"` and `"absolute"` (absolute 50
+  percent survival).
+
+- by:
+
+  Predictor-column names belong in grouped summaries such as
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md). Use
+  `group` to select a fitted level for this inverse.
 
 ## Value
 

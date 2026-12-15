@@ -28,7 +28,9 @@ tls(
   seed = NULL,
   mode = NULL,
   p = NULL,
-  ...
+  ...,
+  t_ref = NULL,
+  probs = NULL
 )
 
 tls_z(object, ...)
@@ -121,13 +123,26 @@ tls_tcrit(object, ...)
   Recognized Bayesian-only arguments are rejected with guidance when
   freqTLS cannot honor them. Unknown names also raise an explicit error.
 
+- t_ref:
+
+  Reference duration in minutes for the reported CTmax. The default uses
+  the fitted reference duration.
+
+- probs:
+
+  Optional symmetric quantile probabilities (lower, 0.5, upper). Supply
+  either `probs` or `level`.
+
 ## Value
 
 A `tls` object with `$summary`
-(`[<group>,] quantity, median, lower, upper`) and `$meta`. The threshold
-in `$meta$mode` applies to CTmax and `T_crit`. `$meta$z_definition`
-describes `z` as relative-midpoint thermal sensitivity. The explicit
-bootstrap extraction path also returns `$draws`. When
+(`[<group>,] quantity, median, lower, upper`) and `$meta`. The `median`
+column holds the fitted point estimate. The threshold mode and
+probability are stored in `$meta$mode` and `$meta$p` and apply to CTmax
+and `Tcrit`. `$meta$z_definition` identifies relative-midpoint
+sensitivity or the mean local sensitivity of the absolute lethal-time
+curve. The explicit bootstrap extraction path also returns `$draws`.
+When
 [`confint.profile_tls()`](https://itchyshin.github.io/freqTLS/reference/confint.profile_tls.md)
 supplies intervals, `$meta$methods` and `$meta$conf.status` record each
 parameter's method and status. Printed summaries show those details when
@@ -155,11 +170,12 @@ fit <- fit_4pl(
 )
 tls(fit)
 #> <tls> z (relative-midpoint thermal sensitivity), CTmax at relative threshold (wald intervals, pdHess = TRUE)
+#> CTmax reference duration: 60 minutes
 #> # A tibble: 2 × 4
 #>   quantity median lower upper
 #>   <chr>     <dbl> <dbl> <dbl>
-#> 1 CTmax     35.9  35.7  36.1 
-#> 2 z          4.00  3.64  4.40
+#> 1 z          4.00  3.64  4.40
+#> 2 CTmax     35.9  35.7  36.1 
 tls_z(fit)
 #> <tls> z (relative-midpoint thermal sensitivity) (wald intervals, pdHess = TRUE)
 #> # A tibble: 1 × 4
@@ -168,6 +184,7 @@ tls_z(fit)
 #> 1 z          4.00  3.64  4.40
 tls_ctmax(fit)
 #> <tls> CTmax at relative threshold (wald intervals, pdHess = TRUE)
+#> CTmax reference duration: 60 minutes
 #> # A tibble: 1 × 4
 #>   quantity median lower upper
 #>   <chr>     <dbl> <dbl> <dbl>

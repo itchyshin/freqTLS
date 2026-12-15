@@ -1,8 +1,11 @@
 # Accessors for an extract_tdt() result
 
-Analogues of the bayesTLS `get_*_summary` / `get_*_draws` accessors.
-`*_summary` returns the maximum-likelihood point estimate (in the
-compatibility-named `*_median` column) and its bootstrap-percentile
+These accessors preserve the nested bootstrap format. In new code, pass
+the result of
+[`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md) to
+[`get_tls_est()`](https://itchyshin.github.io/freqTLS/reference/get_tls_est.md).
+A `*_summary` accessor returns the maximum-likelihood point estimate (in
+the compatibility-named `*_median` column) and its bootstrap-percentile
 interval. `*_draws` returns one derived estimate from each
 parametric-bootstrap refit; these are resampled frequentist estimates,
 not posterior draws.
@@ -50,23 +53,25 @@ dat <- standardize_data(
 fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
 tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 get_z_summary(tdt)
+#> For new code, use get_tls_est() on the result of tls(). These accessors remain available for compatibility.
+#> This message is displayed once per session.
 #> # A tibble: 1 × 3
 #>   z_median z_lower z_upper
 #>      <dbl>   <dbl>   <dbl>
-#> 1     4.00    3.56    4.36
+#> 1     4.00    3.64    4.29
 get_ctmax_draws(tdt)
 #> # A tibble: 50 × 2
 #>    .draw CTmax
 #>    <int> <dbl>
-#>  1     1  35.9
-#>  2     2  35.9
-#>  3     3  35.9
-#>  4     4  36.1
-#>  5     5  36.0
-#>  6     6  35.9
-#>  7     7  36.0
+#>  1     1  36.0
+#>  2     2  35.8
+#>  3     3  36.0
+#>  4     4  36.0
+#>  5     5  35.9
+#>  6     6  36.0
+#>  7     7  35.9
 #>  8     8  35.7
-#>  9     9  36.1
+#>  9     9  35.8
 #> 10    10  35.9
 #> # ℹ 40 more rows
 # }

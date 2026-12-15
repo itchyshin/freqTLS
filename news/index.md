@@ -1,5 +1,115 @@
 # Changelog
 
+## freqTLS 1.4.0
+
+- Seven fitting and reporting functions now take `object`. The old named
+  `fit` argument prints a migration message. Heat-injury functions print
+  the minute assumption when a trace is supplied without `trace_unit`.
+
+- Formula and likelihood-profile objects now print complete summaries to
+  standard output. General `log_z` coefficients carry the log-scale
+  label in
+  [`tidy_parameters()`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md).
+  Old positional column calls still work in the log-normal and Weibull
+  fitters.
+
+- Use `tls(method = "bootstrap")` and
+  [`get_tls_est()`](https://itchyshin.github.io/freqTLS/reference/get_tls_est.md)
+  for new extraction code. The nested
+  [`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
+  format and its accessors remain available. In
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md),
+  absolute thresholds now set `meta$mode = "absolute"` and record the
+  threshold probability in `meta$p`.
+
+### Breaking changes
+
+- Two-stage output uses `CTmax` at the reference duration recorded in
+  `t_ref` (minutes). Replace `CTmax_1hr` with `CTmax` and check that
+  `t_ref == 60` for a one-hour estimate. Both
+  [`ts_ci()`](https://itchyshin.github.io/freqTLS/reference/ts_ci.md)
+  methods report the reference duration alongside the corresponding
+  estimate or bounds.
+
+- The unpublished brown-shrimp and life-stage zebrafish datasets and
+  their legacy caches are no longer bundled. The oxygen-gradient
+  zebrafish dataset remains available as `zebrafish_o2`.
+
+- For a grouped prediction, the fitted factor column and the
+  compatibility `group` column must agree if you supply both. Supply
+  either one to choose the fitted group.
+
+- The default damage-rate floor in
+  [`derive_tcrit()`](https://itchyshin.github.io/freqTLS/reference/derive_tcrit.md)
+  is the geometric midpoint of 0.1 and 1 percent per hour, matching the
+  default in
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md).
+  Supply `rate = 1` to reproduce the previous result.
+
+- [`simulate_tls()`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)
+  now defaults to durations of 30–480 minutes, `tref = 60`, `z = 4`, and
+  the random grouping column `group`. Supply the earlier design and
+  names explicitly when reproducing a simulation. Use `re_rho` for
+  cross-trait correlation and a matrix `re_cor` for correlations among
+  groups.
+
+- With `by` alone,
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+  gives each observed group its own midpoint coordinates and
+  temperature-dependent shape curves. For constant shapes, specify the
+  grouped midpoint formulas directly and set `low = up = k = ~1` through
+  the individual arguments.
+
+- [`derive_lt()`](https://itchyshin.github.io/freqTLS/reference/derive_lt.md)
+  defaults to the fitted relative midpoint. Use `target_surv = 0.5` to
+  reproduce the former absolute default.
+
+- Absolute threshold summaries with temperature-varying shapes report
+  the mean local thermal sensitivity. Their critical damage-rate
+  temperature uses the one-hour crossing and a shift based on that local
+  sensitivity.
+
+- Heat-injury predictions and envelopes hold fitted shapes at the
+  centering temperature by default. Set `shape = "varying"` to use the
+  earlier rule. The returned `time_min` names the minute scale
+  explicitly.
+
+### Interface fixes
+
+- [`ranef()`](https://itchyshin.github.io/freqTLS/reference/ranef.md)
+  uses the shared `nlme` generic so both packages’ methods dispatch.
+- Use `object` as the first argument to
+  [`plot_survival_curves()`](https://itchyshin.github.io/freqTLS/reference/plot_survival_curves.md)
+  and
+  [`plot_tdt_curve()`](https://itchyshin.github.io/freqTLS/reference/plot_tdt_curve.md).
+  The old name `fit` is accepted with a migration message.
+- Summary readers report unsupported random-effect and unknown group
+  requests.
+  [`tdt_parameter_table()`](https://itchyshin.github.io/freqTLS/reference/tdt_parameter_table.md)
+  reports an error for an unsupported bootstrap request instead of
+  returning Wald limits.
+- Integrate the test coverage, survival-band diagnostics, and simulation
+  changes from PRs
+  [\#66](https://github.com/itchyshin/freqTLS/issues/66),
+  [\#70](https://github.com/itchyshin/freqTLS/issues/70), and
+  [\#71](https://github.com/itchyshin/freqTLS/issues/71).
+
+## freqTLS 1.3.0
+
+- Supply a named genetic or phylogenetic covariance matrix with
+  `(1 | gr(species, cov = A))` and `data2 = list(A = A)` for random
+  intercepts on `CTmax` and `log_z`. Conditional predictions and
+  bootstrap refits use the fitted covariance structure.
+- Request `compat = "bayesTLS_1.3.0"` in
+  [`standardize_data()`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)
+  and
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)
+  to use hours for unspecified input units and temperature-dependent
+  shape formulas for unspecified shapes. Existing calls retain their
+  current defaults.
+- Conditional prediction now uses the fitted deviations from each
+  separate crossed intercept on `CTmax`.
+
 ## freqTLS 0.2.0
 
 CRAN release: 2026-12-04
@@ -192,7 +302,11 @@ CRAN release: 2026-12-04
   half-integer ties; the R-SHRIMP reconstruction retains its observed
   0–11 deaths (738 total).
 
-### Post-0.1.0 development notes
+## freqTLS 0.1.0
+
+CRAN release: 2026-07-21
+
+### Subsequent development notes
 
 The entries below describe documentation, teaching-data, and interface
 work added after the public freqTLS 0.1.0 package archive. They are not

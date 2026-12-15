@@ -13,19 +13,20 @@ axis. For a grouped fit a line is drawn per group.
 
 ``` r
 plot_tdt_curve(
-  fit,
+  object,
   p = NULL,
   temps = NULL,
   panels = c("log", "linear", "both"),
   colour = NULL,
   target_surv = NULL,
-  ...
+  ...,
+  fit
 )
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
@@ -62,6 +63,10 @@ plot_tdt_curve(
 - ...:
 
   Reserved; must be empty.
+
+- fit:
+
+  Deprecated name for `object`.
 
 ## Value
 

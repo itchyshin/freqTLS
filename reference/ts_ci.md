@@ -61,44 +61,45 @@ ts_ci(
 
 - seed:
 
-  RNG seed (`"mvn"` only). Default 123.
+  Random seed for the MVN simulation. Default 123. A supplied seed is
+  local to this call. Use `NULL` to draw from the caller's random
+  stream.
 
 ## Value
 
 For `"delta"`, a list with `z` and `CTmax`, each
-`list(point, lower, upper, lower_t, upper_t, se)`, plus `df_resid`. When
-the recorded `t_ref` is exactly 60 minutes, the list also contains the
-compatibility alias `CTmax_1hr`, identical to `CTmax`; it is absent for
-other reference durations. For `"mvn"`, a list with `summary_ci`
-(z/CTmax/T_crit bounds) and `curve_ci` (per-`temp_grid` line band).
+`list(point, lower, upper, lower_t, upper_t, se)`, plus `t_ref` in
+minutes and `df_resid`. For `"mvn"`, a list with `summary_ci` (z, CTmax
+and T_crit bounds with `t_ref` in minutes) and `curve_ci`
+(per-`temp_grid` line band).
 
 ## Examples
 
 ``` r
 d <- simulate_tls(
   family = "binomial", temps = seq(30, 42, by = 2),
-  times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-  reps = 4, n = 50, CTmax = 36, z = 4, seed = 42
+  times = c(0.6, 1.8, 6, 18, 60, 180, 600, 1800, 6000),
+  reps = 4, n = 50, CTmax = 36, z = 4, tref = 60, seed = 42
 )
 s2 <- ts_stage2(ts_stage1(d, "temp", "duration", "survived", "total"),
-                t_ref = 60, time_multiplier = 60)
+                t_ref = 60)
 ts_ci(s2, method = "delta")$z
 #> $point
-#> [1] 4.083895
+#> [1] 4.096319
 #> 
 #> $lower
-#> [1] 4.002786
+#> [1] 3.996195
 #> 
 #> $upper
-#> [1] 4.165004
+#> [1] 4.196443
 #> 
 #> $lower_t
-#> [1] 3.977516
+#> [1] 3.965002
 #> 
 #> $upper_t
-#> [1] 4.190274
+#> [1] 4.227636
 #> 
 #> $se
-#> [1] 0.04138309
+#> [1] 0.05108437
 #> 
 ```

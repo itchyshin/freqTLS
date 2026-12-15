@@ -2,25 +2,31 @@
 
 `derive_tcrit()` returns the rate-multiplier critical temperature
 `T_crit`: the temperature at which the thermal-damage rate falls to a
-chosen low floor `rate`. It is the maximum-likelihood analogue of the
-`bayesTLS`
-[`extract_tdt()`](https://itchyshin.github.io/freqTLS/reference/extract_tdt.md)
-absolute-family `T_crit`. It first expresses the requested survival
+chosen low floor `rate`. It is the maximum-likelihood counterpart of
+`bayesTLS::tls_tcrit()`. It first expresses the requested survival
 threshold at one hour, then applies the rate floor:
 `T_crit = CTmax - z * log10(60 / tref) + z * eta_curve((target_surv - low) / (up - low)) / k + z * log10(rate / 100)`.
 The inverse uses the selected curve family, including the log-logistic
 default. At `rate = 100`, the result is the one-hour temperature at
 `target_surv`. Lower rates place `T_crit` below that one-hour threshold
-for constant shapes. For temperature-varying shapes, freqTLS instead
-solves for a unique crossing at the equivalent exposure
-`60 * 100 / rate` minutes inside the observed temperature range. It is
-the temperature cutoff that a heat-injury accumulation model treats as
+for constant shapes. For temperature-varying shapes and an absolute
+target, freqTLS finds the falling one-hour crossing in the observed
+temperature range. It uses the mean local thermal sensitivity of the
+absolute lethal-time curve for the rate adjustment. It is the
+temperature cutoff that a heat-injury accumulation model treats as
 negligible damage.
 
 ## Usage
 
 ``` r
-derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
+derive_tcrit(
+  object,
+  rate = sqrt(0.1 * 1),
+  group = NULL,
+  target_surv = NULL,
+  cell = NULL,
+  by = NULL
+)
 ```
 
 ## Arguments
@@ -28,12 +34,15 @@ derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
 - object:
 
   A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  or a `freq_tls` fit from
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
 
 - rate:
 
   Damage-rate floor(s), a percentage of the lethal dose per hour
-  (strictly positive). A scalar or a vector; default `1`.
+  (strictly positive). A scalar or a vector. The default is the
+  geometric midpoint of 0.1 and 1 percent per hour.
 
 - group:
 
@@ -43,7 +52,8 @@ derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
 - target_surv:
 
   One survival probability strictly between the fitted asymptotes.
-  `NULL` (default) selects the relative midpoint.
+  `NULL` (default) or `"relative"` selects the relative midpoint.
+  `"absolute"` selects 0.5.
 
 - cell:
 
@@ -51,6 +61,12 @@ derive_tcrit(object, rate = 1, group = NULL, target_surv = NULL, cell = NULL)
   design whose CTmax cells combine source columns. For an absolute
   inversion, omit `temp`, `temp_c`, and the source column named in
   `temp()`; the inversion sets those from its candidate temperature.
+
+- by:
+
+  Predictor-column names belong in grouped summaries such as
+  [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md). Use
+  `group` to select a fitted level for this inverse.
 
 ## Value
 

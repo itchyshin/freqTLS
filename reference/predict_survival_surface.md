@@ -14,7 +14,14 @@ columns supplied in `newdata`.
 ## Usage
 
 ``` r
-predict_survival_surface(object, temps = NULL, times = NULL, group = NULL)
+predict_survival_surface(
+  object,
+  temps = NULL,
+  times = NULL,
+  group = NULL,
+  durations = NULL,
+  by = NULL
+)
 ```
 
 ## Arguments
@@ -22,7 +29,9 @@ predict_survival_surface(object, temps = NULL, times = NULL, group = NULL)
 - object:
 
   A `profile_tls` fit from
-  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md).
+  [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
+  or a `freq_tls` fit from
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
 
 - temps:
 
@@ -40,6 +49,18 @@ predict_survival_surface(object, temps = NULL, times = NULL, group = NULL)
   Optional single group level (grouped fits only). When `NULL` (default)
   the surface is built for every group level and the result carries a
   `group` column.
+
+- durations:
+
+  Alias for `times`. Supply either `durations` or `times`.
+
+- by:
+
+  Optional name of the fitted grouping column for a single-factor
+  grouped fit. The surface returns one row per grid point and group
+  level. Use `group` to select one level. For a general design, supply
+  the predictor columns in
+  [`predict()`](https://rdrr.io/r/stats/predict.html)'s `newdata`.
 
 ## Value
 

@@ -8,18 +8,26 @@ For a grouped fit the curves are faceted by group.
 ## Usage
 
 ``` r
-plot_survival_curves(fit, temps = NULL, times = NULL, ...)
+plot_survival_curves(
+  object,
+  temps = NULL,
+  times = NULL,
+  ...,
+  fit,
+  durations = NULL
+)
 ```
 
 ## Arguments
 
-- fit:
+- object:
 
   A `profile_tls` fit from
   [`fit_tls()`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)
   or workflow object from
-  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md).
-  Workflow objects retain the standardized duration unit.
+  [`fit_4pl()`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md),
+  or a band object from
+  [`predict_survival_curves()`](https://itchyshin.github.io/freqTLS/reference/predict_survival_curves.md).
 
 - temps:
 
@@ -34,6 +42,14 @@ plot_survival_curves(fit, temps = NULL, times = NULL, ...)
 - ...:
 
   Reserved; must be empty.
+
+- fit:
+
+  Deprecated name for `object`.
+
+- durations:
+
+  Durations in minutes. Supply either `durations` or `times`.
 
 ## Value
 

@@ -108,7 +108,7 @@ row per target and columns `parameter`, `conf.low`, `conf.high`,
   interval equals [`exp()`](https://rdrr.io/r/base/Log.html) of the
   internal `log_z` interval.
 
-- `method = "wald"` reuses the Phase-2 Wald path: `estimate +/- t * se`
+- `method = "wald"` reuses the Wald calculation: `estimate +/- t * se`
   (with `t = qt(1 - alpha/2, df)` on `df = n - p`) on the internal
   (link) scale, back-transformed.
 
