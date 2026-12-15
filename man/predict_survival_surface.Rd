@@ -14,7 +14,7 @@ predict_survival_surface(
 )
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}}.}
 
 \item{temps}{Numeric vector of temperatures. Defaults to a length-60
 sequence spanning the fit's observed temperature range.}

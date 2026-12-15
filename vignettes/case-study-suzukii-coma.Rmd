@@ -98,8 +98,13 @@ is halfway between the model's lower and upper limits. The shape table's
 large standard errors flag limited information about how the curve shape
 changes with temperature. We report `CTmax` and `z` for this endpoint.
 
-```{r fitted-curves, fig.alt="Observed awake proportions and fitted Drosophila suzukii awake-coma curves, separated by sex and assay temperature."}
-plot_survival_curves(coma_fit)
+```{r fitted-curves, fig.cap="Observed and fitted proportions with no recorded coma by exposure duration, sex and assay temperature.", fig.alt="Observed awake proportions and fitted Drosophila suzukii awake-coma curves, separated by sex and assay temperature."}
+plot_survival_curves(coma_fit) +
+  ggplot2::labs(
+    title = "Fitted probability of no recorded coma",
+    y = "Probability of no recorded coma",
+    caption = NULL
+  )
 ```
 
 ## Unsupported arms

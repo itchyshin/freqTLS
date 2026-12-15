@@ -25,9 +25,9 @@
 #' intercepts, such as `CTmax ~ 1 + (1 | plant) + (1 | meas_day)`, when they
 #' encode distinct grouping partitions. Aliased grouping columns are rejected
 #' because only the sum of their variances is identifiable. `log_z`,
-#' `low`, and `log_k` accept at most one grouping factor each. All random
-#' intercepts are independent; putting the same grouping factor on two or more
-#' coordinates fits separate variances (no correlation term) and warns. Random
+#' `low`, and `log_k` accept at most one grouping factor each. Ordinary random-intercept terms use
+#' independent group effects. Putting the same grouping factor on two or more
+#' coordinates fits separate variances (no cross-coordinate correlation) and warns. Random
 #' intercepts are not supported on the upper asymptote `up`. A known covariance
 #' matrix may be supplied on `CTmax` or `log_z` using
 #' `(1 | gr(species, cov = A))` and `data2 = list(A = A)` in [fit_tls()].

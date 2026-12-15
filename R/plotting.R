@@ -369,7 +369,7 @@ plot_confidence_eye <- function(object, parm = c("CTmax", "z"),
   }
   if (re_wald) {
     subtitle_parts <- c(subtitle_parts,
-                        "Wald intervals (random-effects fit); use method = \"profile\" for the profile interval.")
+                        "Wald intervals (random-effects fit).")
   }
   if (any(irregular)) {
     subtitle_parts <- c(subtitle_parts,

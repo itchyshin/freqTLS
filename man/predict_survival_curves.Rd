@@ -36,9 +36,7 @@ Each refit evaluates the same fitted formulas at the prediction grid.}
 
 \item{cell}{Optional named list or one-row data frame of fitted predictor
 values beyond temperature and duration. For a single-factor grouped fit,
-omit the group to predict for every observed level.
-The \code{survival_median} column holds the pointwise median across usable
-bootstrap predictions.}
+omit the group to predict for every observed level.}
 
 \item{probs}{Optional symmetric quantile probabilities. Supply either
 \code{probs} or \code{level}.}
@@ -48,6 +46,8 @@ A \code{freq_surv_curves} object: \verb{$summary} (a tibble of
 \verb{[<group>,] temp, duration, survival_lower, survival_median, survival_upper})
 and \verb{$meta}, which records the requested, converged, failed, and usable
 refit counts and the predictor values supplied in \code{cell}.
+The \code{survival_median} column holds the pointwise median across usable
+bootstrap predictions.
 }
 \description{
 The frequentist analogue of \code{bayesTLS::predict_survival_curves()}. Evaluates the

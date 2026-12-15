@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-The active freqTLS case-study sequence mirrors the pinned
+The active freqTLS case-study sequence mirrors the
 [pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd). The table
 links to each walkthrough and shows the endpoint, response family,
 threshold, and reference time needed to interpret each `CTmax`.

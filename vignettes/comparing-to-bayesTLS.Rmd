@@ -409,7 +409,7 @@ direct `z` remains thermal sensitivity at that midpoint, in degrees per
 tenfold change in duration.
 
 The next chunk takes longer than the point comparisons because it runs
-50 bootstrap refits. Skip it when you only need the direct relative
+30 bootstrap refits. Skip it when you only need the direct relative
 coordinates in the earlier table.
 
 ```{r mortality-absolute}
@@ -460,10 +460,10 @@ missing interval as evidence of a precise estimate.
 
 The Bayesian cache also contains absolute-threshold `z`. In this temperature-
 varying-shape model, freqTLS does not return a temperature-specific local absolute
-`z`: its direct `z` is the relative-midpoint backbone sensitivity. The mortality
-case article reports that relative `z` explicitly and limits the absolute
-comparison to the point estimate of the temperature at 50% survival after
-four hours.
+`z`: its direct `z` is the relative-midpoint backbone sensitivity. The standalone mortality
+case article reports relative `z` and the four-hour absolute 50% survival
+temperature as a point estimate. The example above also attempts a bootstrap
+interval for that temperature.
 
 ## What agreement means
 

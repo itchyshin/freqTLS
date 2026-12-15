@@ -42,9 +42,9 @@ differ. \code{CTmax} accepts multiple additive independent
 intercepts, such as \code{CTmax ~ 1 + (1 | plant) + (1 | meas_day)}, when they
 encode distinct grouping partitions. Aliased grouping columns are rejected
 because only the sum of their variances is identifiable. \code{log_z},
-\code{low}, and \code{log_k} accept at most one grouping factor each. All random
-intercepts are independent; putting the same grouping factor on two or more
-coordinates fits separate variances (no correlation term) and warns. Random
+\code{low}, and \code{log_k} accept at most one grouping factor each. Ordinary random-intercept terms use
+independent group effects. Putting the same grouping factor on two or more
+coordinates fits separate variances (no cross-coordinate correlation) and warns. Random
 intercepts are not supported on the upper asymptote \code{up}. A known covariance
 matrix may be supplied on \code{CTmax} or \code{log_z} using
 \code{(1 | gr(species, cov = A))} and \code{data2 = list(A = A)} in \code{\link[=fit_tls]{fit_tls()}}.

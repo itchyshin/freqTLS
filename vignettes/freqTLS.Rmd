@@ -37,7 +37,9 @@ offline.
 
 ## Install freqTLS
 
-These examples use freqTLS 1.4.0. Install the candidate source archive in R.
+These examples use freqTLS 1.4.0. If you have the 1.4.0 source archive, install it in R as shown below.
+Use `install.packages("freqTLS")` for the current CRAN version and check
+its version before running the examples.
 
 ```{r install, eval = FALSE}
 install.packages("freqTLS_1.4.0.tar.gz", repos = NULL, type = "source")

@@ -14,7 +14,7 @@ derive_tcrit(
 )
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}}.}
 
 \item{rate}{Damage-rate floor(s), a percentage of the lethal dose per hour
 (strictly positive). A scalar or a vector. The default is the geometric midpoint of

@@ -20,7 +20,7 @@ a matched comparison and installed-package checks.
 
 ## 0.2.0 correctness and compatibility release
 
-The candidate corrects likelihood diagnostics, duration-unit handling,
+Version 0.2.0 corrects likelihood diagnostics, duration-unit handling,
 one-hour threshold definitions, row-specific predictions, summary scales, and
 formula validation while keeping the log-logistic, constant-shape benchmark
 defaults. It also
@@ -31,7 +31,7 @@ midpoint-centred Weibull curves share the direct `CTmax`/`z` midpoint
 parameterisation; only the log-logistic configuration is matched to bayesTLS.
 The published 0.2.0 source contains these capabilities.
 
-## Further work beyond the 0.2.0 candidate
+## Further work after 0.2.0
 
 * Compare interval coverage and failure rates for Wald, profile, and bootstrap
   procedures before changing few-group guidance or defaults. The DRAC study was
@@ -183,9 +183,10 @@ against `bayesTLS` -- the two packages are two valid lenses on the same model.
   cutoff and an optional (unidentified) Sharpe-Schoolfield repair layer. One
   lethal dose maps to the **relative** midpoint survival by default, or to an
   **absolute** survival threshold via `target_surv`. It predicts from the fitted
-  curve and evaluates fitted shape formulas at each trace temperature; fitting
-  injury/repair models stays a bayesTLS concern. The bootstrap envelope remains
-  limited to constant or cell-mean shape designs. Trace-unit, target, cutoff,
+  curve. By default, it holds shape parameters at their values at the centering
+  temperature. Use `shape = "varying"` to evaluate them at each trace
+  temperature, including in bootstrap envelopes. Supply repair parameters
+  to evaluate a repair scenario. Trace-unit, target, cutoff,
   repair, and irreversibility aliases support common bayesTLS calls. Explicit
   trace units convert to minutes; the default expects minute-valued traces for
   both `fit_4pl()` and direct `fit_tls()` fits.

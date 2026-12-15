@@ -142,8 +142,8 @@ The fitted temperatures at 50% survival after four hours are
 estimates. The [bayesTLS comparison](comparing-to-bayesTLS.html#drosophila-mortality-match-the-reported-estimand)
 shows how to obtain a bootstrap confidence interval for the same quantity.
 
-```{r fitted-curves, fig.alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature."}
-plot_survival_curves(mort_fit)
+```{r fitted-curves, fig.cap="Observed and fitted survival by exposure duration, sex and assay temperature.", fig.alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature."}
+plot_survival_curves(mort_fit) + ggplot2::labs(caption = NULL)
 ```
 
 The pinned bayesTLS comparison uses its recorded specification; current bayesTLS

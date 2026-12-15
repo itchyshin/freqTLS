@@ -42,6 +42,9 @@ format_interval <- function(median, lower, upper, digits = 2) {
 #' bare numeric minutes, and character strings: `"HH:MM:SS"`, `"HH:MM"`, bare
 #' numeric strings (minutes), and durations beyond 24 h (e.g. `"25:30:00"`).
 #' Character strings are parsed element-wise; malformed entries become `NA`.
+#' A numeric vector entirely in `[0, 1]` is treated as Excel fractions of
+#' a day. For durations already in minutes in this range, pass character
+#' numerals, such as `clock_to_minutes("0.5")`.
 #'
 #' @param x Time value(s).
 #' @return Numeric vector of minutes.
@@ -69,7 +72,7 @@ clock_to_minutes <- function(x) {
       message("clock_to_minutes(): all numeric values are in [0, 1]; ",
               "treating them as Excel day-fractions (x 1440 min). ",
               "If they are already minutes, pass them as values > 1 or ",
-              "convert with as.numeric() first.")
+              "pass character numerals, such as \"0.5\".")
       return(x * 24 * 60)
     }
     if (length(nona) && any(nona > 0 & nona < 1) && any(nona > 1))

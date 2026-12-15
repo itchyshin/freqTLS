@@ -46,9 +46,9 @@ a \code{NULL} fit and an \code{NA} summary rather than extrapolating a TDT line.
 \examples{
 d <- simulate_tls(
   family = "binomial", temps = seq(30, 42, by = 2),
-  times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-  reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = 42
+  times = c(0.6, 1.8, 6, 18, 60, 180, 600, 1800, 6000),
+  reps = 4, n = 50, CTmax = 36, z = 4, tref = 60, seed = 42
 )
 s1 <- ts_stage1(d, "temp", "duration", "survived", "total")
-ts_stage2(s1, t_ref = 60, time_multiplier = 60)$summary
+ts_stage2(s1, t_ref = 60)$summary
 }

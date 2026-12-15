@@ -51,8 +51,8 @@ responses in `(0, 1)` via the beta family.
 For assays with a known lower detection limit, the beta family can also
 use explicit left-censoring inputs. Mark censored rows and supply their
 detection limit; freqTLS then uses the probability below that limit. It
-never infers censoring from zeros. This option is distinct from the
-pinned Snow-gum example, which uses an ordinary beta likelihood after
+never infers censoring from zeros. The pinned Snow-gum comparison in the
+bayesTLS comparison article uses an ordinary beta likelihood after
 clamping boundary values.
 
 Its signature display is the **Confidence Eye**: a pale horizontal lens
@@ -164,9 +164,9 @@ scenarios. Repair parameters are inputs in both packages.
 ## Installation
 
 These examples use freqTLS 1.4.0, including covariance-backed random
-effects and the updated simulation interface. For candidate review,
-install the supplied source archive using an R package build toolchain,
-then confirm the version.
+effects and the updated simulation interface. If you have the 1.4.0
+source archive, install it using an R package build toolchain, then
+confirm the version.
 
 ``` r
 install.packages("freqTLS_1.4.0.tar.gz", repos = NULL, type = "source")

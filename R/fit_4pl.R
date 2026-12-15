@@ -14,7 +14,7 @@
 #' moderators. Omitted shapes then have their own intercept and temperature
 #' slope in each observed combination.
 #'
-#' Following the freqTLS constant-shape invariant, the asymptotes and steepness
+#' When `by` is omitted, the asymptotes and steepness
 #' (`up`, `low`, `k`) default to **shared** (`~ 1`) so the temperature effect runs
 #' through the midpoint (CTmax / z) only; pass an explicit formula to let a shape
 #' vary. `ctmax` and `z` accept independent fixed-effect designs.

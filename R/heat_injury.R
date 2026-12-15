@@ -60,10 +60,8 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #' analogue of `bayesTLS::predict_heat_injury()`: given a fitted thermal-load-
 #' sensitivity curve and a temperature time-series (a "trace"), it accumulates
 #' thermal damage as a fraction of the lethal dose and reads survival back off the
-#' fitted survival curve. It does **not** fit an injury or repair model -- fitting injury /
-#' repair parameters are supplied by the user in both packages;
-#' `predict_heat_injury()` only predicts injury from the already-fitted survival
-#' curve. For a random-effects fit it uses the population curve and does not add
+#' fitted survival curve. Supply repair parameters explicitly to evaluate a
+#' repair scenario. For a random-effects fit it uses the population curve and does not add
 #' a fitted group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
 #' @details

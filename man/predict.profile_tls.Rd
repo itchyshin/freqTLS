@@ -22,7 +22,7 @@
 )
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}}.}
 
 \item{newdata}{A data frame with numeric columns \code{temp} and \code{duration}, plus
 every predictor used in the fitted \code{CTmax}, \code{log_z}, \code{low}, \code{up}, and

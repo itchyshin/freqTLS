@@ -30,8 +30,8 @@ range. For constant shapes the relative and absolute sensitivities coincide.}
 
 \item{lethal}{If \code{TRUE}, also derive \code{T_crit} (the damage-rate-floor critical
 temperature, using a one-hour anchor for constant shapes and a bounded
-one-hour crossing with the mean local absolute-curve slope for varying shapes. \code{rate}
-is log-uniform over \code{TC_rate_range}.}
+one-hour crossing with the mean local absolute-curve slope for varying shapes).
+The rate is log-uniform over \code{TC_rate_range}.}
 
 \item{TC_rate_range}{Two finite positive damage-rate floor endpoints (percent
 of lethal dose per hour) for \code{T_crit}, in non-decreasing order. Equal

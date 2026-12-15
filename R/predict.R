@@ -38,7 +38,7 @@
 #' [tls_bf()] call when a transformed or interacted design cannot be recovered
 #' safely.
 #'
-#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()] or a `freq_tls` fit from [fit_4pl()].
 #' @param newdata A data frame with numeric columns `temp` and `duration`, plus
 #'   every predictor used in the fitted `CTmax`, `log_z`, `low`, `up`, and
 #'   `log_k` fixed designs. Include `group` for a grouped column-interface fit.
@@ -530,7 +530,7 @@ tls_predict_pars <- function(fit, newdata, re.form = "population",
 #' for known-group conditional predictions. General continuous fixed designs
 #' require `predict()` with their covariate columns supplied in `newdata`.
 #'
-#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()] or a `freq_tls` fit from [fit_4pl()].
 #' @param temps Numeric vector of temperatures. Defaults to a length-60
 #'   sequence spanning the fit's observed temperature range.
 #' @param times Numeric vector of durations (strictly positive). Defaults to a
@@ -956,9 +956,9 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #' `(low + up) / 2` and `duration` is `tref`, so `derive_ctmax(fit)` reproduces
 #' the fitted `CTmax`. Supplying an **absolute** `surv` gives the absolute-
 #' threshold critical temperature (the analogue of the `bayesTLS`
-#' `extract_tdt()` absolute mode), with the asymmetry correction
-#' family-specific inverse curve built in, including the exact log-logistic
-#' inverse for the default model.
+#' `extract_tdt()` absolute mode). Constant shapes use the inverse for the
+#' fitted survival curve, including the exact log-logistic inverse for the
+#' default model.
 #' For a supplied absolute `surv` target, a temperature-varying shape uses a
 #' 201-point bounded scan and refines one crossing detected inside `temp_bounds`
 #' (the observed range by default). The relative default uses the analytic
@@ -975,7 +975,7 @@ tls_fit_with_boot_draw <- function(fit, draw) {
 #' For a random-effects fit this is a population-level derived quantity; it does
 #' not add a group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
-#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()] or a `freq_tls` fit from [fit_4pl()].
 #' @param surv Target survival probability in `(low, up)`. `NULL` (default) uses
 #'   the relative midpoint `(low + up) / 2`, reproducing `CTmax` at `tref`.
 #' @param target_surv Alias for `surv`. `"relative"` uses the fitted midpoint
@@ -1153,7 +1153,7 @@ derive_ctmax <- function(object, surv = NULL, duration = NULL, group = NULL,
 #' for sublethal endpoints (knockdown, photosynthetic failure) the steeper `z`
 #' drives it implausibly low. `derive_tcrit()` says so, once per call.
 #'
-#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()] or a `freq_tls` fit from [fit_4pl()].
 #' @param rate Damage-rate floor(s), a percentage of the lethal dose per hour
 #'   (strictly positive). A scalar or a vector. The default is the geometric midpoint of
 #'   0.1 and 1 percent per hour.

@@ -52,7 +52,7 @@ moderators. Omitted shapes then have their own intercept and temperature
 slope in each observed combination.
 }
 \details{
-Following the freqTLS constant-shape invariant, the asymptotes and steepness
+When \code{by} is omitted, the asymptotes and steepness
 (\code{up}, \code{low}, \code{k}) default to \strong{shared} (\code{~ 1}) so the temperature effect runs
 through the midpoint (CTmax / z) only; pass an explicit formula to let a shape
 vary. \code{ctmax} and \code{z} accept independent fixed-effect designs.

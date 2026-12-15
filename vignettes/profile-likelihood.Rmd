@@ -107,11 +107,13 @@ with(ci_z, c(lower_gap = estimate - conf.low, upper_gap = conf.high - estimate))
 
 ## Profile versus Wald
 
-The Wald interval is $\hat\psi \pm z_{\alpha/2}\,\mathrm{se}$ computed on the internal
-(link) scale and back-transformed. It is fast and first-order, but symmetric on the link
-scale and blind to the curvature of the likelihood. The profile interval inverts the
-likelihood-ratio test directly. On well-identified data the two agree closely; they
-diverge when the likelihood is skewed or the estimate approaches a boundary.
+The Wald interval uses a Student's $t$ critical value on the link scale
+and then back-transforms the limits. The reference degrees of freedom are
+the number of observations minus the number of estimated parameters, with
+a minimum of one. The Wald interval uses local curvature and is symmetric
+on the link scale. The profile interval inverts the likelihood-ratio test.
+The two can differ when the likelihood is skewed or the estimate approaches
+a boundary.
 
 ```{r profile-vs-wald}
 rbind(
@@ -198,10 +200,15 @@ The Confidence Eye follows the same contract. With its default `fallback = TRUE`
 successful bootstrap recovery draws a bootstrap lens. For the strict diagnostic below,
 `fallback = FALSE` preserves the open profile and draws a **hollow point with no lens**.
 
-```{r non-closing-eye, fig.width = 7, fig.cap = "The profile remains open on both sides. The hollow circle marks the fitted CTmax in degrees Celsius.", fig.alt = "A hollow circle marks the CTmax estimate. Both limits are open, so the figure contains no confidence lens."}
+```{r non-closing-eye, fig.width = 7, fig.cap = "The hollow circle marks the fitted CTmax. The horizontal axis is a display scale. Neither endpoint of the profile confidence interval could be estimated.", fig.alt = "A hollow circle marks the CTmax estimate near 36 degrees Celsius on a display scale from 34 to 38 degrees. Both confidence limits are unavailable."}
 suppressWarnings(plot_confidence_eye(sparse_fit, parm = "CTmax", method = "profile",
                                      fallback = FALSE)) +
-  ggplot2::labs(subtitle = "Open profile on both sides", caption = NULL)
+  ggplot2::coord_cartesian(xlim = c(34, 38), expand = FALSE) +
+  ggplot2::labs(
+    subtitle = "Both profile confidence limits are unavailable",
+    x = "CTmax (°C)",
+    caption = NULL
+  )
 ```
 
 ### Optional interactive bootstrap

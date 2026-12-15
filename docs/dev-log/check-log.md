@@ -3880,3 +3880,20 @@ anchor used for `T_crit`.
 passed 197 assertions with zero failures, warnings or skips. It exercised
 the old named fitting argument, its replacement, omitted trace units and
 explicit hour conversion.
+
+### 2026-12-14 open-profile tutorial figure
+
+`Rscript --vanilla tools/build-site.R .` exited 0.
+`python3 tools/check-generated-site.py pkgdown-site` checked 102 HTML
+pages and 105 images and reported `PKGDOWN_SITE_LINKS_ACCESSIBILITY_OK`.
+See the December 14 figure audit for the manual site review and
+the remaining publication items.
+
+### 2026-12-15 website review corrections
+
+`Rscript --vanilla -e 'devtools::document(); devtools::build_readme()'`
+exited 0. `Rscript --vanilla tools/build-site.R .` and
+`python3 tools/check-generated-site.py pkgdown-site` exited 0. The generated
+audit counted 102 pages and 105 images. The focused two-stage, profile,
+heat-injury, interface and survival-prediction tests passed 494 assertions.
+The separate 1.4.0 website checkout remains unpublished.

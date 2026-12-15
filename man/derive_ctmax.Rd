@@ -17,7 +17,7 @@ derive_ctmax(
 )
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}}.}
 
 \item{surv}{Target survival probability in \verb{(low, up)}. \code{NULL} (default) uses
 the relative midpoint \code{(low + up) / 2}, reproducing \code{CTmax} at \code{tref}.}
@@ -58,9 +58,9 @@ assay temperature at which survival equals a target \code{surv} after exposure
 \code{(low + up) / 2} and \code{duration} is \code{tref}, so \code{derive_ctmax(fit)} reproduces
 the fitted \code{CTmax}. Supplying an \strong{absolute} \code{surv} gives the absolute-
 threshold critical temperature (the analogue of the \code{bayesTLS}
-\code{extract_tdt()} absolute mode), with the asymmetry correction
-family-specific inverse curve built in, including the exact log-logistic
-inverse for the default model.
+\code{extract_tdt()} absolute mode). Constant shapes use the inverse for the
+fitted survival curve, including the exact log-logistic inverse for the
+default model.
 For a supplied absolute \code{surv} target, a temperature-varying shape uses a
 201-point bounded scan and refines one crossing detected inside \code{temp_bounds}
 (the observed range by default). The relative default uses the analytic

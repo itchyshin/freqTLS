@@ -120,7 +120,7 @@ profile.profile_tls <- function(fitted, parm, level = 0.95, npoints = 30L,
   # `up` is not yet profiled (disjoint-bounds beta_up); fall back to Wald/delta and say so.
   if (identical(target$kind, "up")) {
     cli::cli_inform(c(
-      "{.val {target$parm}} is profiled with the delta-method Wald interval.",
+      "{.val {target$parm}} uses a delta-method Wald interval.",
       i = "The profile path is not yet wired for the disjoint-bounds {.val up} coordinate {.code beta_up}; use the reported Wald interval or request a bootstrap interval."
     ))
     return(tls_up_wald_profile(fitted, level, target$parm))

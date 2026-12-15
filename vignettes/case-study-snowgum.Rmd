@@ -83,6 +83,9 @@ later supplement also considers run and array effects for the split-plot design.
 plot_confidence_eye(leaf_fit, parm = c("CTmax", "z"), method = "wald")
 ```
 
+Use `confint(leaf_fit, method = "profile")` to request profile limits for
+supported fixed-effect targets.
+
 This sublethal endpoint reports only `CTmax` and `z`; `Tcrit` is not a valid
 headline quantity here. Inspect convergence, Hessian/gradient diagnostics, the
 Beta boundary warning, and the limited-random-intercept assumptions before

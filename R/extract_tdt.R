@@ -29,8 +29,8 @@
 #'   range. For constant shapes the relative and absolute sensitivities coincide.
 #' @param lethal If `TRUE`, also derive `T_crit` (the damage-rate-floor critical
 #'   temperature, using a one-hour anchor for constant shapes and a bounded
-#'   one-hour crossing with the mean local absolute-curve slope for varying shapes. `rate`
-#'   is log-uniform over `TC_rate_range`.
+#'   one-hour crossing with the mean local absolute-curve slope for varying shapes).
+#'   The rate is log-uniform over `TC_rate_range`.
 #' @param TC_rate_range Two finite positive damage-rate floor endpoints (percent
 #'   of lethal dose per hour) for `T_crit`, in non-decreasing order. Equal
 #'   endpoints specify a fixed rate. Used only when `lethal = TRUE`; default

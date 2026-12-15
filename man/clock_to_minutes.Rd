@@ -17,6 +17,9 @@ Accepts POSIXt, hms / difftime, numeric fractions of a day (Excel time) or
 bare numeric minutes, and character strings: \code{"HH:MM:SS"}, \code{"HH:MM"}, bare
 numeric strings (minutes), and durations beyond 24 h (e.g. \code{"25:30:00"}).
 Character strings are parsed element-wise; malformed entries become \code{NA}.
+A numeric vector entirely in \verb{[0, 1]} is treated as Excel fractions of
+a day. For durations already in minutes in this range, pass character
+numerals, such as \code{clock_to_minutes("0.5")}.
 }
 \examples{
 clock_to_minutes("08:30:00")
