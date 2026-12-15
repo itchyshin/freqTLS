@@ -386,27 +386,12 @@ becoming a confident but unsupported bound.</p>
 <span><span class="co">#&gt;   parameter conf.low conf.high estimate method  conf.status</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> CTmax           <span style="color: #BB0000;">NA</span>        <span style="color: #BB0000;">NA</span>     36.0 profile open_both</span></span></code></pre></div>
-<p>The Confidence Eye follows the same contract. With its default
-<code>fallback = TRUE</code>, a successful bootstrap recovery draws a
-bootstrap lens. For the strict diagnostic below,
-<code>fallback = FALSE</code> preserves the open profile and draws a
-<strong>hollow point with no lens</strong>.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/plot_confidence_eye.html">plot_confidence_eye</a></span><span class="op">(</span><span class="va">sparse_fit</span>, parm <span class="op">=</span> <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>,</span>
-<span>                                     fallback <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">coord_cartesian</a></span><span class="op">(</span>xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">34</span>, <span class="fl">38</span><span class="op">)</span>, expand <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
-<span>    subtitle <span class="op">=</span> <span class="st">"Both profile confidence limits are unavailable"</span>,</span>
-<span>    x <span class="op">=</span> <span class="st">"CTmax (°C)"</span>,</span>
-<span>    caption <span class="op">=</span> <span class="cn">NULL</span></span>
-<span>  <span class="op">)</span></span></code></pre></div>
-<div class="figure">
-<img src="profile-likelihood_files/figure-html/non-closing-eye-1.png" class="r-plt" alt="A hollow circle marks the CTmax estimate near 36 degrees Celsius on a display scale from 34 to 38 degrees. Both confidence limits are unavailable." width="672"><p class="caption">
-The hollow circle marks the fitted CTmax. The horizontal axis is a
-display scale. Neither endpoint of the profile confidence interval could
-be estimated.
-</p>
-</div>
+<p>The fit estimates a one-hour <code>CTmax</code> of about 36 °C. Both
+confidence limits are <code>NA</code> because the profile search found
+no crossing of the likelihood-ratio cutoff on either side of the
+estimate. The <code>open_both</code> status tells you that these data do
+not establish either bound. With <code>fallback = FALSE</code>, a
+Confidence Eye for this result would show only the point estimate.</p>
 <div class="section level3">
 <h3 id="optional-interactive-bootstrap">Optional interactive bootstrap<a class="anchor" aria-label="anchor" href="#optional-interactive-bootstrap"></a>
 </h3>
@@ -414,7 +399,7 @@ be estimated.
 refits if the profile remains open. Read the warnings and the returned
 <code>method</code> and <code>conf.status</code> before using the
 interval.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ci_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/confint.html" class="external-link">confint</a></span><span class="op">(</span></span>
 <span>  <span class="va">sparse_fit</span>, <span class="st">"CTmax"</span>, method <span class="op">=</span> <span class="st">"profile"</span>,</span>
 <span>  fallback <span class="op">=</span> <span class="cn">TRUE</span>, nboot <span class="op">=</span> <span class="fl">1000</span>, boot_seed <span class="op">=</span> <span class="fl">7</span></span>
@@ -431,7 +416,7 @@ repository-only coverage study simulated 200 datasets at a known
 <code>CTmax</code>/<code>z</code> under each family and requested 95%
 intervals with <code>method = "profile"</code>. Its June 2026 summary is
 shipped with the package:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cov_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"coverage_results.rds"</span>, package <span class="op">=</span> <span class="st">"freqTLS"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="va">cov_path</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="va">cov_path</span><span class="op">)</span></span>

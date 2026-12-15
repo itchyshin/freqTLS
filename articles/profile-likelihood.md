@@ -248,28 +248,12 @@ but unsupported bound.
 `#>   ``<chr>``        ``<dbl>``     ``<dbl>``    ``<dbl>`` ``<chr>``   ``<chr>``      `\
 `#> ``1`` CTmax           ``NA``        ``NA``     36.0 profile open_both`
 
-The Confidence Eye follows the same contract. With its default
-`fallback = TRUE`, a successful bootstrap recovery draws a bootstrap
-lens. For the strict diagnostic below, `fallback = FALSE` preserves the
-open profile and draws a **hollow point with no lens**.
-
-\
-[`suppressWarnings`](https://rdrr.io/r/base/warning.html)`(`[`plot_confidence_eye`](https://itchyshin.github.io/freqTLS/reference/plot_confidence_eye.md)`(``sparse_fit``, parm ``=`` ``"CTmax"``, method ``=`` ``"profile"``,`\
-`                                     fallback ``=`` ``FALSE``)``)`` ``+`\
-`  ``ggplot2``::`[`coord_cartesian`](https://ggplot2.tidyverse.org/reference/coord_cartesian.html)`(``xlim ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``34``, ``38``)``, expand ``=`` ``FALSE``)`` ``+`\
-`  ``ggplot2``::`[`labs`](https://ggplot2.tidyverse.org/reference/labs.html)`(`\
-`    subtitle ``=`` ``"Both profile confidence limits are unavailable"``,`\
-`    x ``=`` ``"CTmax (°C)"``,`\
-`    caption ``=`` ``NULL`\
-`  ``)`
-
-![A hollow circle marks the CTmax estimate near 36 degrees Celsius on a
-display scale from 34 to 38 degrees. Both confidence limits are
-unavailable.](profile-likelihood_files/figure-html/non-closing-eye-1.png)
-
-The hollow circle marks the fitted CTmax. The horizontal axis is a
-display scale. Neither endpoint of the profile confidence interval could
-be estimated.
+The fit estimates a one-hour `CTmax` of about 36 °C. Both confidence
+limits are `NA` because the profile search found no crossing of the
+likelihood-ratio cutoff on either side of the estimate. The `open_both`
+status tells you that these data do not establish either bound. With
+`fallback = FALSE`, a Confidence Eye for this result would show only the
+point estimate.
 
 ### Optional interactive bootstrap
 
