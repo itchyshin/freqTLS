@@ -7,40 +7,44 @@ package’s CC BY 4.0 oxygen-gradient zebrafish assay data and a clearly
 hypothetical exposure scenario. It is a freqTLS-only experimental
 extension: it does not estimate injury kinetics or a repair process.
 
-\
-[`library`](https://rdrr.io/r/base/library.html)`(`[`freqTLS`](https://github.com/itchyshin/freqTLS)`)`\
-`#> freqTLS 1.4.0`\
-`#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible`\
-`#>   modelling framework for estimating thermal tolerance and sensitivity.`\
-`#>   bioRxiv. doi:10.64898/2026.07.16.738378`\
-`#> Run  citation("freqTLS")  for all entries.`\
-`#> `\
-`#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/`\
-[`data`](https://rdrr.io/r/utils/data.html)`(``"zebrafish_o2"``)`\
-`zebrafish_normoxia`` ``<-`` `[`subset`](https://rdrr.io/r/base/subset.html)`(`\
-`  ``zebrafish_o2``,`\
-`  ``ploidy`` ``==`` ``"diploid"`` ``&`` ``oxygen`` ``==`` ``"normoxia"`\
-`)`\
-`# The assay duration, reference time, and scenario trace below are all minutes.`\
-`` # `tref = 60` therefore defines CTmax at one hour. ``\
-`fit`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  ``zebrafish_normoxia``,`\
-`  y ``=`` ``n_surv``, n ``=`` ``n_total``, time ``=`` ``duration_min``, temp ``=`` ``temp``,`\
-`  family ``=`` ``"beta_binomial"``, tref ``=`` ``60``, quiet ``=`` ``TRUE`\
-`)`\
-[`diagnose_tdt_fit`](https://itchyshin.github.io/freqTLS/reference/diagnose_tdt_fit.md)`(``fit``)`\
-`#> ``# A tibble: 1 × 9`\
-`#>   converged pd_hessian max_abs_gradient gradient_pass optimizer logLik n_params`\
-`#>   ``<lgl>``     ``<lgl>``                 ``<dbl>`` ``<lgl>``         ``<chr>``      ``<dbl>``    ``<int>`\
-`#> ``1`` TRUE      TRUE              0.000``062``7 TRUE          nlminb     -``197.``        6`\
-`#> ``# ℹ 2 more variables: AIC <dbl>, all_pass <lgl>`
+``` r
 
-\
-`trace`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  time ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``0``, ``180``, by ``=`` ``5``)`\
-`)`\
-`trace``$``temp`` ``<-`` `[`ifelse`](https://rdrr.io/r/base/ifelse.html)`(``trace``$``time`` ``<=`` ``60``, ``38``,`\
-`                     `[`ifelse`](https://rdrr.io/r/base/ifelse.html)`(``trace``$``time`` ``<=`` ``120``, ``39``, ``40``)``)`
+library(freqTLS)
+#> freqTLS 1.4.0
+#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
+#>   modelling framework for estimating thermal tolerance and sensitivity.
+#>   bioRxiv. doi:10.64898/2026.07.16.738378
+#> Run  citation("freqTLS")  for all entries.
+#> 
+#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/
+data("zebrafish_o2")
+zebrafish_normoxia <- subset(
+  zebrafish_o2,
+  ploidy == "diploid" & oxygen == "normoxia"
+)
+# The assay duration, reference time, and scenario trace below are all minutes.
+# `tref = 60` therefore defines CTmax at one hour.
+fit <- fit_tls(
+  zebrafish_normoxia,
+  y = n_surv, n = n_total, time = duration_min, temp = temp,
+  family = "beta_binomial", tref = 60, quiet = TRUE
+)
+diagnose_tdt_fit(fit)
+#> # A tibble: 1 × 9
+#>   converged pd_hessian max_abs_gradient gradient_pass optimizer logLik n_params
+#>   <lgl>     <lgl>                 <dbl> <lgl>         <chr>      <dbl>    <int>
+#> 1 TRUE      TRUE              0.0000627 TRUE          nlminb     -197.        6
+#> # ℹ 2 more variables: AIC <dbl>, all_pass <lgl>
+```
+
+``` r
+
+trace <- data.frame(
+  time = seq(0, 180, by = 5)
+)
+trace$temp <- ifelse(trace$time <= 60, 38,
+                     ifelse(trace$time <= 120, 39, 40))
+```
 
 The staged 38–40 °C trace represents a hypothetical heatwave. The static
 assays used those temperatures and lasted 20.9 to 240 minutes. Each
@@ -48,18 +52,20 @@ assay held the temperature constant. The trace time, fitted duration,
 and reference time are all minutes because heat-injury damage is
 accumulated per minute.
 
-\
-`injury`` ``<-`` `[`predict_heat_injury`](https://itchyshin.github.io/freqTLS/reference/predict_heat_injury.md)`(``fit``, ``trace``)`\
-`` #> Assuming trace time is in minutes. Set `trace_unit` explicitly if your trace ``\
-`#> uses another unit.`\
-[`head`](https://rdrr.io/r/utils/head.html)`(``injury``)`\
-`#>   time_min time temp       dose    injury  survival`\
-`#> 1        0    0   38 0.00000000  0.000000 0.9990000`\
-`#> 2        5    5   38 0.06250152  6.250152 0.9990000`\
-`#> 3       10   10   38 0.12500304 12.500304 0.9990000`\
-`#> 4       15   15   38 0.18750457 18.750457 0.9990000`\
-`#> 5       20   20   38 0.25000609 25.000609 0.9989999`\
-`#> 6       25   25   38 0.31250761 31.250761 0.9989988`
+``` r
+
+injury <- predict_heat_injury(fit, trace)
+#> Assuming trace time is in minutes. Set `trace_unit` explicitly if your trace
+#> uses another unit.
+head(injury)
+#>   time_min time temp       dose    injury  survival
+#> 1        0    0   38 0.00000000  0.000000 0.9990000
+#> 2        5    5   38 0.06250152  6.250152 0.9990000
+#> 3       10   10   38 0.12500304 12.500304 0.9990000
+#> 4       15   15   38 0.18750457 18.750457 0.9990000
+#> 5       20   20   38 0.25000609 25.000609 0.9989999
+#> 6       25   25   38 0.31250761 31.250761 0.9989988
+```
 
 At 25 minutes and 38 °C, the model has accumulated about 0.31 dose
 units. One dose unit corresponds to the fitted relative midpoint between
@@ -67,11 +73,13 @@ units. One dose unit corresponds to the fitted relative midpoint between
 an index that can exceed 100. The `survival` column gives the fitted
 probability of surviving to that time, about 99.9% in this row.
 
-\
-[`plot_heat_injury`](https://itchyshin.github.io/freqTLS/reference/plot_heat_injury.md)`(``fit``, ``trace``, nboot ``=`` ``50``, seed ``=`` ``42``, xlab ``=`` ``"Time (minutes)"``)`` ``+`\
-`  ``ggplot2``::`[`labs`](https://ggplot2.tidyverse.org/reference/labs.html)`(``caption ``=`` ``NULL``)`\
-`` #> Assuming trace time is in minutes. Set `trace_unit` explicitly if your trace ``\
-`#> uses another unit.`
+``` r
+
+plot_heat_injury(fit, trace, nboot = 50, seed = 42, xlab = "Time (minutes)") +
+  ggplot2::labs(caption = NULL)
+#> Assuming trace time is in minutes. Set `trace_unit` explicitly if your trace
+#> uses another unit.
+```
 
 ![Predicted survival starts near 100 percent, falls steeply during the
 39 degrees Celsius stage and levels off near 37 percent. A shaded 95

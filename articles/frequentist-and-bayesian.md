@@ -1,14 +1,16 @@
 # Frequentist and Bayesian thermal-load sensitivity: strengths, weaknesses, and the blurry line
 
-\
-[`library`](https://rdrr.io/r/base/library.html)`(`[`freqTLS`](https://github.com/itchyshin/freqTLS)`)`\
-`#> freqTLS 1.4.0`\
-`#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible`\
-`#>   modelling framework for estimating thermal tolerance and sensitivity.`\
-`#>   bioRxiv. doi:10.64898/2026.07.16.738378`\
-`#> Run  citation("freqTLS")  for all entries.`\
-`#> `\
-`#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/`
+``` r
+
+library(freqTLS)
+#> freqTLS 1.4.0
+#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
+#>   modelling framework for estimating thermal tolerance and sensitivity.
+#>   bioRxiv. doi:10.64898/2026.07.16.738378
+#> Run  citation("freqTLS")  for all entries.
+#> 
+#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/
+```
 
 This vignette is for a thermal biologist deciding **how** to fit a
 thermal-load- sensitivity (TLS) model, not just **which package**. The
@@ -94,23 +96,25 @@ respond in opposite ways:
   direction that interval is largely the prior, re-expressed. The
   weakness is real; it has just been hidden behind an assumption.
 
-\
-`# Sparse design: few temperatures, so the CTmax/z slope is weakly identified.`\
-`sparse`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  temps ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``35``, ``36``)``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``240``)``, reps ``=`` ``2``, n ``=`` ``20``,`\
-`  CTmax ``=`` ``36``, z ``=`` ``4``, family ``=`` ``"binomial"``, tref ``=`` ``60``, seed ``=`` ``11`\
-`)`\
-`fit_sparse`` ``<-`` `[`suppressWarnings`](https://rdrr.io/r/base/warning.html)`(`[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  ``sparse``, y ``=`` ``survived``, n ``=`` ``total``, time ``=`` ``duration``, temp ``=`` ``temp``,`\
-`  family ``=`` ``"binomial"``, tref ``=`` ``60`\
-`)``)`\
-`# freqTLS says so: a profile that does not close returns NA on the open side`\
-`# (here with the prior-free bootstrap fallback turned off to show the raw signal).`\
-[`suppressWarnings`](https://rdrr.io/r/base/warning.html)`(`[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit_sparse``, ``"z"``, method ``=`` ``"profile"``, fallback ``=`` ``FALSE``)``)`\
-`#> ``# A tibble: 1 × 8`\
-`#>   parameter conf.low conf.high estimate level method  scale conf.status`\
-`#>   ``<chr>``        ``<dbl>``     ``<dbl>``    ``<dbl>`` ``<dbl>`` ``<chr>``   ``<chr>`` ``<chr>``      `\
-`#> ``1`` z               ``NA``        ``NA``     2.34  0.95 profile log   open_both`
+``` r
+
+# Sparse design: few temperatures, so the CTmax/z slope is weakly identified.
+sparse <- simulate_tls(
+  temps = c(35, 36), times = c(30, 240), reps = 2, n = 20,
+  CTmax = 36, z = 4, family = "binomial", tref = 60, seed = 11
+)
+fit_sparse <- suppressWarnings(fit_tls(
+  sparse, y = survived, n = total, time = duration, temp = temp,
+  family = "binomial", tref = 60
+))
+# freqTLS says so: a profile that does not close returns NA on the open side
+# (here with the prior-free bootstrap fallback turned off to show the raw signal).
+suppressWarnings(confint(fit_sparse, "z", method = "profile", fallback = FALSE))
+#> # A tibble: 1 × 8
+#>   parameter conf.low conf.high estimate level method  scale conf.status
+#>   <chr>        <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr> <chr>      
+#> 1 z               NA        NA     2.34  0.95 profile log   open_both
+```
 
 Neither behaviour is “right” in the abstract. The point is that they
 answer different questions: *what do the data alone support?* versus
@@ -223,32 +227,34 @@ with few groups, a boundary problem usually addressed with — again — a
 penalty or prior on the variance component (Chung, Rabe-Hesketh, Dorie,
 Gelman & Liu, 2013).
 
-\
-`# Data-poor colonies (few assays each) so partial pooling has work to do.`\
-`d_re`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  family ``=`` ``"binomial"``, temps ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``34``, ``36``, ``38``)``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``60``, ``240``)``, reps ``=`` ``1``, n ``=`` ``8``,`\
-`  CTmax ``=`` ``36``, z ``=`` ``4``, re_sd ``=`` ``1.5``, n_re_groups ``=`` ``12``, re_group_name ``=`` ``"colony"``,`\
-`  tref ``=`` ``60``, seed ``=`` ``42`\
-`)`\
-`# Partial pooling: a random intercept shrinks the colony effects toward 0.`\
-`fit_re`` ``<-`` `[`suppressWarnings`](https://rdrr.io/r/base/warning.html)`(`[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``CTmax`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``colony``)``)``,`\
-`  data ``=`` ``d_re``, family ``=`` ``"binomial"``, tref ``=`` ``60`\
-`)``)`\
-`blup`` ``<-`` `[`ranef`](https://itchyshin.github.io/freqTLS/reference/ranef.md)`(``fit_re``)``$``estimate`\
-`# No pooling: a fixed CTmax per colony (the unshrunk per-group estimates).`\
-`fit_fix`` ``<-`` `[`suppressWarnings`](https://rdrr.io/r/base/warning.html)`(`[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  ``d_re``, y ``=`` ``survived``, n ``=`` ``total``, time ``=`` ``duration``, temp ``=`` ``temp``,`\
-`  group ``=`` ``colony``, family ``=`` ``"binomial"``, tref ``=`` ``60`\
-`)``)`\
-`ct_fix`` ``<-`` ``fit_fix``$``estimates``$``estimate``[`[`startsWith`](https://rdrr.io/r/base/startsWith.html)`(``fit_fix``$``estimates``$``parameter``, ``"CTmax:"``)``]`\
-`# The Gaussian prior on b_g (scale sigma_CTmax) pulls the spread in.`\
-[`c`](https://rdrr.io/r/base/c.html)`(``no_pooling_sd ``=`` `[`round`](https://rdrr.io/r/base/Round.html)`(`[`sd`](https://rdrr.io/r/stats/sd.html)`(``ct_fix`` ``-`` `[`mean`](https://rdrr.io/r/base/mean.html)`(``ct_fix``)``)``, ``2``)``,`\
-`  partial_pooling_sd ``=`` `[`round`](https://rdrr.io/r/base/Round.html)`(`[`sd`](https://rdrr.io/r/stats/sd.html)`(``blup``)``, ``2``)``,`\
-`  sigma_CTmax ``=`` `[`round`](https://rdrr.io/r/base/Round.html)`(``fit_re``$``estimates``$``estimate``[``fit_re``$``estimates``$``parameter`` ``==`` ``"sigma_CTmax"``]``, ``2``)``)`\
-`#>      no_pooling_sd partial_pooling_sd        sigma_CTmax `\
-`#>               2.39               1.48               1.48`
+``` r
+
+# Data-poor colonies (few assays each) so partial pooling has work to do.
+d_re <- simulate_tls(
+  family = "binomial", temps = c(34, 36, 38), times = c(60, 240), reps = 1, n = 8,
+  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, re_group_name = "colony",
+  tref = 60, seed = 42
+)
+# Partial pooling: a random intercept shrinks the colony effects toward 0.
+fit_re <- suppressWarnings(fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | colony)),
+  data = d_re, family = "binomial", tref = 60
+))
+blup <- ranef(fit_re)$estimate
+# No pooling: a fixed CTmax per colony (the unshrunk per-group estimates).
+fit_fix <- suppressWarnings(fit_tls(
+  d_re, y = survived, n = total, time = duration, temp = temp,
+  group = colony, family = "binomial", tref = 60
+))
+ct_fix <- fit_fix$estimates$estimate[startsWith(fit_fix$estimates$parameter, "CTmax:")]
+# The Gaussian prior on b_g (scale sigma_CTmax) pulls the spread in.
+c(no_pooling_sd = round(sd(ct_fix - mean(ct_fix)), 2),
+  partial_pooling_sd = round(sd(blup), 2),
+  sigma_CTmax = round(fit_re$estimates$estimate[fit_re$estimates$parameter == "sigma_CTmax"], 2))
+#>      no_pooling_sd partial_pooling_sd        sigma_CTmax 
+#>               2.39               1.48               1.48
+```
 
 Here the spread of the colony effects is pulled in from the no-pooling
 fit (a separate `CTmax` per colony) to the shrunk random-effect BLUPs —

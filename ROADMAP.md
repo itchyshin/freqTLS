@@ -127,10 +127,7 @@ literature-curator + Grace. README, the vignette suite (`freqTLS`,
 `model-math`, `profile-likelihood`, `random-effects`,
 `comparing-to-bayesTLS`, `frequentist-and-bayesian`, `heat-injury`, and
 five case-study articles), NEWS, the final `_pkgdown.yml`. **Gate:**
-[`devtools::document()`](https://devtools.r-lib.org/reference/document.html),
-[`devtools::test()`](https://devtools.r-lib.org/reference/test.html),
-[`devtools::check()`](https://devtools.r-lib.org/reference/check.html),
-and
+`devtools::document()`, `devtools::test()`, `devtools::check()`, and
 [`pkgdown::build_site()`](https://pkgdown.r-lib.org/reference/build_site.html)
 are clean locally.
 

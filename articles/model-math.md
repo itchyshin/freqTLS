@@ -21,15 +21,17 @@ bridge to bayesTLS, you can skip straight to the worked examples in
 and
 [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md).
 
-\
-[`library`](https://rdrr.io/r/base/library.html)`(`[`freqTLS`](https://github.com/itchyshin/freqTLS)`)`\
-`#> freqTLS 1.4.0`\
-`#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible`\
-`#>   modelling framework for estimating thermal tolerance and sensitivity.`\
-`#>   bioRxiv. doi:10.64898/2026.07.16.738378`\
-`#> Run  citation("freqTLS")  for all entries.`\
-`#> `\
-`#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/`
+``` r
+
+library(freqTLS)
+#> freqTLS 1.4.0
+#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
+#>   modelling framework for estimating thermal tolerance and sensitivity.
+#>   bioRxiv. doi:10.64898/2026.07.16.738378
+#> Run  citation("freqTLS")  for all entries.
+#> 
+#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/
+```
 
 ## The default log-logistic thermal death-time curve
 
@@ -82,18 +84,20 @@ accepts those same values when all other fitting arguments are held
 constant. Only the log-logistic default is matched to the bayesTLS
 benchmark. For example, simulate from and fit the log-normal model with:
 
-\
-`d_ln`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  family ``=`` ``"binomial"``, curve ``=`` ``"lognormal"``, temps ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``32``, ``40``, by ``=`` ``2``)``,`\
-`  times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``15``, ``30``, ``60``, ``120``, ``240``)``, reps ``=`` ``4``, n ``=`` ``80``,`\
-`  CTmax ``=`` ``36``, z ``=`` ``4``, tref ``=`` ``60``, seed ``=`` ``2`\
-`)`\
-`fit_ln`` ``<-`` `[`fit_lognormal`](https://itchyshin.github.io/freqTLS/reference/fit_lognormal.md)`(`\
-`  ``d_ln``, y ``=`` ``survived``, n ``=`` ``total``, time ``=`` ``duration``, temp ``=`` ``temp``,`\
-`  family ``=`` ``"binomial"``, tref ``=`` ``60`\
-`)`\
-`fit_ln``$``curve`\
-`#> [1] "lognormal"`
+``` r
+
+d_ln <- simulate_tls(
+  family = "binomial", curve = "lognormal", temps = seq(32, 40, by = 2),
+  times = c(15, 30, 60, 120, 240), reps = 4, n = 80,
+  CTmax = 36, z = 4, tref = 60, seed = 2
+)
+fit_ln <- fit_lognormal(
+  d_ln, y = survived, n = total, time = duration, temp = temp,
+  family = "binomial", tref = 60
+)
+fit_ln$curve
+#> [1] "lognormal"
+```
 
 ## The direct `CTmax`/`z` parameterisation
 
@@ -120,26 +124,28 @@ Because `CTmax` and `z` are model parameters (not derived afterwards),
 each can be profiled directly. We can check the two properties on a
 fitted model:
 
-\
-[`set.seed`](https://rdrr.io/r/base/Random.html)`(``1``)`\
-`dat`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  family ``=`` ``"binomial"``, CTmax ``=`` ``36``, z ``=`` ``4``,`\
-`  times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, tref ``=`` ``60``, seed ``=`` ``1`\
-`)`\
-`fit`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(``dat``, y ``=`` ``survived``, n ``=`` ``total``, time ``=`` ``duration``, temp ``=`` ``temp``,`\
-`               family ``=`` ``"binomial"``, tref ``=`` ``60``)`\
-`ct`` ``<-`` `[`get_ctmax`](https://itchyshin.github.io/freqTLS/reference/get_ctmax.md)`(``fit``)``$``estimate`\
-`zz`` ``<-`` `[`get_z`](https://itchyshin.github.io/freqTLS/reference/get_z.md)`(``fit``)``$``estimate`\
-\
-`# (1) midpoint at temp = CTmax equals log10(tref) = log10(60)`\
-[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit``, `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``temp ``=`` ``ct``, duration ``=`` ``60``)``, type ``=`` ``"midpoint"``)`\
-`#> [1] 1.778151`\
-\
-`# (2) midpoint slope in temperature is -1/z`\
-`mids`` ``<-`` `[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit``, `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``temp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``ct``, ``ct`` ``+`` ``1``)``, duration ``=`` ``60``)``, type ``=`` ``"midpoint"``)`\
-[`c`](https://rdrr.io/r/base/c.html)`(``slope ``=`` `[`diff`](https://rdrr.io/r/base/diff.html)`(``mids``)``, minus_one_over_z ``=`` ``-``1`` ``/`` ``zz``)`\
-`#>            slope minus_one_over_z `\
-`#>       -0.2501231       -0.2501231`
+``` r
+
+set.seed(1)
+dat <- simulate_tls(
+  family = "binomial", CTmax = 36, z = 4,
+  times = c(30, 60, 120, 240, 480), tref = 60, seed = 1
+)
+fit <- fit_tls(dat, y = survived, n = total, time = duration, temp = temp,
+               family = "binomial", tref = 60)
+ct <- get_ctmax(fit)$estimate
+zz <- get_z(fit)$estimate
+
+# (1) midpoint at temp = CTmax equals log10(tref) = log10(60)
+predict(fit, data.frame(temp = ct, duration = 60), type = "midpoint")
+#> [1] 1.778151
+
+# (2) midpoint slope in temperature is -1/z
+mids <- predict(fit, data.frame(temp = c(ct, ct + 1), duration = 60), type = "midpoint")
+c(slope = diff(mids), minus_one_over_z = -1 / zz)
+#>            slope minus_one_over_z 
+#>       -0.2501231       -0.2501231
+```
 
 The first result, 1.778 on the log10 scale, is 60 minutes on the
 original scale. The second result shows that raising the temperature by
@@ -214,10 +220,12 @@ On the \log\_{10} d axis the relative-threshold crossing is the line
 \mathrm{CTmax})/z, whose slope is -1/z — the classic log-linear thermal
 death-time line.
 
-\
-`# Absolute 50% survival at three temperatures, in minutes`\
-[`derive_lt`](https://itchyshin.github.io/freqTLS/reference/derive_lt.md)`(``fit``, p ``=`` ``0.5``, temp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``35``, ``36``, ``37``)``)`\
-`#> [1] 101.98811  57.33587  32.23319`
+``` r
+
+# Absolute 50% survival at three temperatures, in minutes
+derive_lt(fit, p = 0.5, temp = c(35, 36, 37))
+#> [1] 101.98811  57.33587  32.23319
+```
 
 ## The bridge to bayesTLS
 
@@ -260,27 +268,29 @@ We can verify the bridge numerically without `bayesTLS`. Fit the
 midpoint line directly from the model’s own predicted midpoints (linear
 in T), then recover `CTmax` and `z` from the slope and intercept:
 
-\
-`Tbar`` ``<-`` `[`mean`](https://rdrr.io/r/base/mean.html)`(`[`c`](https://rdrr.io/r/base/c.html)`(``35``, ``37``)``)``               ``# any centring temperature works`\
-`mids`` ``<-`` `[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit``, `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``temp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``35``, ``37``)``, duration ``=`` ``60``)``, type ``=`` ``"midpoint"``)`\
-`beta1`` ``<-`` `[`diff`](https://rdrr.io/r/base/diff.html)`(``mids``)`` ``/`` ``2``               ``# slope in T  (= -1/z)`\
-`beta0`` ``<-`` ``mids``[``1``]`` ``-`` ``beta1`` ``*`` ``(``35`` ``-`` ``Tbar``)`` ``# intercept at T = Tbar`\
-\
-`z_recovered``     ``<-`` ``-``1`` ``/`` ``beta1`\
-`ctmax_recovered`` ``<-`` ``Tbar`` ``+`` ``(`[`log10`](https://rdrr.io/r/base/Log.html)`(``fit``$``tref``)`` ``-`` ``beta0``)`` ``/`` ``beta1`\
-\
-[`stopifnot`](https://rdrr.io/r/base/stopifnot.html)`(`\
-`  `[`isTRUE`](https://rdrr.io/r/base/Logic.html)`(`[`all.equal`](https://rdrr.io/r/base/all.equal.html)`(`[`unname`](https://rdrr.io/r/base/unname.html)`(``ctmax_recovered``)``, `[`unname`](https://rdrr.io/r/base/unname.html)`(``ct``)``, tolerance ``=`` ``1e-10``)``)``,`\
-`  `[`isTRUE`](https://rdrr.io/r/base/Logic.html)`(`[`all.equal`](https://rdrr.io/r/base/all.equal.html)`(`[`unname`](https://rdrr.io/r/base/unname.html)`(``z_recovered``)``, `[`unname`](https://rdrr.io/r/base/unname.html)`(``zz``)``, tolerance ``=`` ``1e-10``)``)`\
-`)`\
-\
-[`rbind`](https://rdrr.io/r/base/cbind.html)`(`\
-`  fitted    ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``CTmax ``=`` ``ct``, z ``=`` ``zz``)``,`\
-`  recovered ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``CTmax ``=`` ``ctmax_recovered``, z ``=`` ``z_recovered``)`\
-`)`\
-`#>              CTmax        z`\
-`#> fitted    35.92586 3.998031`\
-`#> recovered 35.92586 3.998031`
+``` r
+
+Tbar <- mean(c(35, 37))               # any centring temperature works
+mids <- predict(fit, data.frame(temp = c(35, 37), duration = 60), type = "midpoint")
+beta1 <- diff(mids) / 2               # slope in T  (= -1/z)
+beta0 <- mids[1] - beta1 * (35 - Tbar) # intercept at T = Tbar
+
+z_recovered     <- -1 / beta1
+ctmax_recovered <- Tbar + (log10(fit$tref) - beta0) / beta1
+
+stopifnot(
+  isTRUE(all.equal(unname(ctmax_recovered), unname(ct), tolerance = 1e-10)),
+  isTRUE(all.equal(unname(z_recovered), unname(zz), tolerance = 1e-10))
+)
+
+rbind(
+  fitted    = c(CTmax = ct, z = zz),
+  recovered = c(CTmax = ctmax_recovered, z = z_recovered)
+)
+#>              CTmax        z
+#> fitted    35.92586 3.998031
+#> recovered 35.92586 3.998031
+```
 
 The recovered `CTmax` and `z` match the fitted values to numerical
 precision, confirming that the direct parameterisation and the

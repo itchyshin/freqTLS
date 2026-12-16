@@ -13,15 +13,17 @@ coordinates `low` and `log_k`. `CTmax` accepts multiple additive
 independent grouping terms, such as
 `CTmax ~ 1 + (1 | plant) + (1 | meas_day)`.
 
-\
-[`library`](https://rdrr.io/r/base/library.html)`(`[`freqTLS`](https://github.com/itchyshin/freqTLS)`)`\
-`#> freqTLS 1.4.0`\
-`#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible`\
-`#>   modelling framework for estimating thermal tolerance and sensitivity.`\
-`#>   bioRxiv. doi:10.64898/2026.07.16.738378`\
-`#> Run  citation("freqTLS")  for all entries.`\
-`#> `\
-`#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/`
+``` r
+
+library(freqTLS)
+#> freqTLS 1.4.0
+#> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
+#>   modelling framework for estimating thermal tolerance and sensitivity.
+#>   bioRxiv. doi:10.64898/2026.07.16.738378
+#> Run  citation("freqTLS")  for all entries.
+#> 
+#> Tutorial & online vignette: https://itchyshin.github.io/freqTLS/
+```
 
 ## Fixed groups vs. a random intercept
 
@@ -54,59 +56,63 @@ Nakagawa and Pottier; this example shows the crossed random-intercept
 extension in freqTLS. The simulated lower and upper survival asymptotes
 are 0.04 and 0.96.
 
-\
-[`set.seed`](https://rdrr.io/r/base/Random.html)`(``81``)`\
-`crossed`` ``<-`` `[`expand.grid`](https://rdrr.io/r/base/expand.grid.html)`(`\
-`  plant ``=`` `[`factor`](https://rdrr.io/r/base/factor.html)`(`[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"P%02d"``, ``1``:``12``)``)``,`\
-`  meas_day ``=`` `[`factor`](https://rdrr.io/r/base/factor.html)`(`[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"D%02d"``, ``1``:``8``)``)``,`\
-`  temp ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``33``, ``35``, ``37``, ``39``)``,`\
-`  duration ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``)``,`\
-`  KEEP.OUT.ATTRS ``=`` ``FALSE`\
-`)`\
-`crossed``$``ctmax_i`` ``<-`` ``36`` ``+`` `[`rnorm`](https://rdrr.io/r/stats/Normal.html)`(``12``, ``0``, ``0.8``)``[``crossed``$``plant``]`` ``+`\
-`  `[`rnorm`](https://rdrr.io/r/stats/Normal.html)`(``8``, ``0``, ``0.35``)``[``crossed``$``meas_day``]`\
-`mid`` ``<-`` `[`log10`](https://rdrr.io/r/base/Log.html)`(``60``)`` ``-`` ``(``crossed``$``temp`` ``-`` ``crossed``$``ctmax_i``)`` ``/`` ``4`\
-`crossed``$``prob`` ``<-`` ``0.04`` ``+`` ``0.92`` ``*`` `[`plogis`](https://rdrr.io/r/stats/Logistic.html)`(``-``5`` ``*`` ``(`[`log10`](https://rdrr.io/r/base/Log.html)`(``crossed``$``duration``)`` ``-`` ``mid``)``)`\
-`crossed``$``total`` ``<-`` ``12L`\
-`crossed``$``survived`` ``<-`` `[`rbinom`](https://rdrr.io/r/stats/Binomial.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``crossed``)``, ``crossed``$``total``, ``crossed``$``prob``)`\
-\
-`crossed_fit`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``CTmax`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``plant``)`` ``+`` ``(``1`` ``|`` ``meas_day``)``)``,`\
-`  data ``=`` ``crossed``, family ``=`` ``"binomial"``, tref ``=`` ``60``, quiet ``=`` ``TRUE`\
-`)`\
-[`check_tls`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)`(``crossed_fit``)`\
-`crossed_fit``$``estimates``[`\
-`  ``crossed_fit``$``estimates``$``parameter`` `[`%in%`](https://rdrr.io/r/base/match.html)` `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"sigma_CTmax:plant"``,`\
-`                                          ``"sigma_CTmax:meas_day"``)``,`\
-`  `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"estimate"``, ``"std.error"``)`\
-`]`\
-`#>              parameter   estimate std.error`\
-`#> 4                CTmax 35.8410603 0.2218653`\
-`#> 6    sigma_CTmax:plant  0.6732177 0.1394959`\
-`#> 7 sigma_CTmax:meas_day  0.2910934 0.0790797`
+``` r
+
+set.seed(81)
+crossed <- expand.grid(
+  plant = factor(sprintf("P%02d", 1:12)),
+  meas_day = factor(sprintf("D%02d", 1:8)),
+  temp = c(33, 35, 37, 39),
+  duration = c(30, 60, 120, 240),
+  KEEP.OUT.ATTRS = FALSE
+)
+crossed$ctmax_i <- 36 + rnorm(12, 0, 0.8)[crossed$plant] +
+  rnorm(8, 0, 0.35)[crossed$meas_day]
+mid <- log10(60) - (crossed$temp - crossed$ctmax_i) / 4
+crossed$prob <- 0.04 + 0.92 * plogis(-5 * (log10(crossed$duration) - mid))
+crossed$total <- 12L
+crossed$survived <- rbinom(nrow(crossed), crossed$total, crossed$prob)
+
+crossed_fit <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | plant) + (1 | meas_day)),
+  data = crossed, family = "binomial", tref = 60, quiet = TRUE
+)
+check_tls(crossed_fit)
+crossed_fit$estimates[
+  crossed_fit$estimates$parameter %in% c("CTmax", "sigma_CTmax:plant",
+                                          "sigma_CTmax:meas_day"),
+  c("parameter", "estimate", "std.error")
+]
+#>              parameter   estimate std.error
+#> 4                CTmax 35.8410603 0.2218653
+#> 6    sigma_CTmax:plant  0.6732177 0.1394959
+#> 7 sigma_CTmax:meas_day  0.2910934 0.0790797
+```
 
 Population prediction sets both random intercepts to zero. Conditional
 prediction adds the fitted plant and day deviations, so `newdata` must
 contain both grouping columns:
 
-\
-`new_crossed`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  temp ``=`` ``36``, duration ``=`` ``60``,`\
-`  plant ``=`` `[`as.character`](https://rdrr.io/r/base/character.html)`(``crossed``$``plant``[``1``]``)``,`\
-`  meas_day ``=`` `[`as.character`](https://rdrr.io/r/base/character.html)`(``crossed``$``meas_day``[``1``]``)`\
-`)`\
-`crossed_predictions`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  prediction ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"population"``, ``"plant and day conditional"``)``,`\
-`  survival ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    `[`predict`](https://rdrr.io/r/stats/predict.html)`(``crossed_fit``, ``new_crossed``, type ``=`` ``"survival"``, re.form ``=`` ``"population"``)``,`\
-`    `[`predict`](https://rdrr.io/r/stats/predict.html)`(``crossed_fit``, ``new_crossed``, type ``=`` ``"survival"``, re.form ``=`` ``"conditional"``)`\
-`  ``)`\
-`)`\
-`crossed_predictions`\
-`#>                  prediction  survival`\
-`#> 1                population 0.4564985`\
-`#> 2 plant and day conditional 0.2294591`
+``` r
+
+new_crossed <- data.frame(
+  temp = 36, duration = 60,
+  plant = as.character(crossed$plant[1]),
+  meas_day = as.character(crossed$meas_day[1])
+)
+crossed_predictions <- data.frame(
+  prediction = c("population", "plant and day conditional"),
+  survival = c(
+    predict(crossed_fit, new_crossed, type = "survival", re.form = "population"),
+    predict(crossed_fit, new_crossed, type = "survival", re.form = "conditional")
+  )
+)
+crossed_predictions
+#>                  prediction  survival
+#> 1                population 0.4564985
+#> 2 plant and day conditional 0.2294591
+```
 
 At 36 °C for 60 minutes, the population curve predicts 46% survival with
 both deviations set to zero. For plant P01 on day D01, the two fitted
@@ -124,24 +130,26 @@ We simulate 14 colonies whose `CTmax` varies with a between-colony SD of
 1.5 °C, then fit a single random intercept. The simulated exposures span
 0.5 to 8 minutes and `tref = 1` gives `CTmax` at one minute.
 
-\
-[`set.seed`](https://rdrr.io/r/base/Random.html)`(``1``)`\
-`d`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(``family ``=`` ``"binomial"``, CTmax ``=`` ``36``, z ``=`` ``4``,`\
-`                  times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``0.5``, ``1``, ``2``, ``4``, ``8``)``, tref ``=`` ``1``,`\
-`                  re_sd ``=`` ``1.5``, n_re_groups ``=`` ``14``, re_group_name ``=`` ``"colony"``, seed ``=`` ``1``)`\
-`fit`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``CTmax`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``colony``)``)``,`\
-`  data ``=`` ``d``, family ``=`` ``"binomial"``, tref ``=`` ``1``, quiet ``=`` ``TRUE``)`\
-\
-`# The estimates table carries the population CTmax / z and the between-colony SD.`\
-`est`` ``<-`` ``fit``$``estimates`\
-`est``[``est``$``parameter`` `[`%in%`](https://rdrr.io/r/base/match.html)` `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"z"``, ``"sigma_CTmax"``)``,`\
-`    `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"estimate"``, ``"std.error"``)``]`\
-`#>     parameter  estimate  std.error`\
-`#> 4       CTmax 36.010947 0.38977872`\
-`#> 5           z  3.952015 0.05042902`\
-`#> 6 sigma_CTmax  1.454802 0.27579903`
+``` r
+
+set.seed(1)
+d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                  times = c(0.5, 1, 2, 4, 8), tref = 1,
+                  re_sd = 1.5, n_re_groups = 14, re_group_name = "colony", seed = 1)
+fit <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | colony)),
+  data = d, family = "binomial", tref = 1, quiet = TRUE)
+
+# The estimates table carries the population CTmax / z and the between-colony SD.
+est <- fit$estimates
+est[est$parameter %in% c("CTmax", "z", "sigma_CTmax"),
+    c("parameter", "estimate", "std.error")]
+#>     parameter  estimate  std.error
+#> 4       CTmax 36.010947 0.38977872
+#> 5           z  3.952015 0.05042902
+#> 6 sigma_CTmax  1.454802 0.27579903
+```
 
 `sigma_CTmax` is the estimated between-colony standard deviation of
 `CTmax`, in °C; it is directly interpretable on the thermal-tolerance
@@ -173,34 +181,38 @@ The conditional modes (BLUPs), each colony’s shrunken deviation from the
 population `CTmax`, come from
 [`ranef()`](https://itchyshin.github.io/freqTLS/reference/ranef.md):
 
-\
-[`head`](https://rdrr.io/r/utils/head.html)`(`[`ranef`](https://itchyshin.github.io/freqTLS/reference/ranef.md)`(``fit``)``, ``4``)`\
-`#> ``# A tibble: 4 × 4`\
-`#>   group   term  estimate std.error`\
-`#>   ``<chr>``   ``<chr>``    ``<dbl>``     ``<dbl>`\
-`#> ``1`` colony1 CTmax   -``0.906``     0.396`\
-`#> ``2`` colony2 CTmax    0.160     0.396`\
-`#> ``3`` colony3 CTmax   -``1.29``      0.396`\
-`#> ``4`` colony4 CTmax    2.41      0.396`
+``` r
+
+head(ranef(fit), 4)
+#> # A tibble: 4 × 4
+#>   group   term  estimate std.error
+#>   <chr>   <chr>    <dbl>     <dbl>
+#> 1 colony1 CTmax   -0.906     0.396
+#> 2 colony2 CTmax    0.160     0.396
+#> 3 colony3 CTmax   -1.29      0.396
+#> 4 colony4 CTmax    2.41      0.396
+```
 
 Prediction distinguishes the population curve from an observed colony’s
 conditional curve. Population predictions set the random intercept to
 zero; conditional predictions add the fitted BLUP and require the
 grouping column in `newdata`:
 
-\
-`colony_1`` ``<-`` `[`as.character`](https://rdrr.io/r/base/character.html)`(`[`ranef`](https://itchyshin.github.io/freqTLS/reference/ranef.md)`(``fit``)``$``group``[``1``]``)`\
-`new_colony`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``temp ``=`` ``36``, duration ``=`` ``2``, colony ``=`` ``colony_1``)`\
-[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  target ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"population"``, ``"colony"``)``,`\
-`  survival ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    `[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit``, ``new_colony``, re.form ``=`` ``"population"``)``,`\
-`    `[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit``, ``new_colony``, re.form ``=`` ``"conditional"``)`\
-`  ``)`\
-`)`\
-`#>       target   survival`\
-`#> 1 population 0.19888224`\
-`#> 2     colony 0.08525094`
+``` r
+
+colony_1 <- as.character(ranef(fit)$group[1])
+new_colony <- data.frame(temp = 36, duration = 2, colony = colony_1)
+data.frame(
+  target = c("population", "colony"),
+  survival = c(
+    predict(fit, new_colony, re.form = "population"),
+    predict(fit, new_colony, re.form = "conditional")
+  )
+)
+#>       target   survival
+#> 1 population 0.19888224
+#> 2     colony 0.08525094
+```
 
 Calling [`predict()`](https://rdrr.io/r/stats/predict.html) without
 `re.form` on a random-effects fit warns and returns the population
@@ -216,19 +228,21 @@ does not close, the default fallback is Wald; request
 `method = "bootstrap"` to redraw the random effects and refit the full
 model instead.
 
-\
-[`suppressMessages`](https://rdrr.io/r/base/message.html)`(`[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit``, ``"sigma_CTmax"``, method ``=`` ``"wald"``)``)``[`\
-`  , `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"conf.low"``, ``"conf.high"``)``]`\
-`#> ``# A tibble: 1 × 3`\
-`#>   parameter   conf.low conf.high`\
-`#>   ``<chr>``          ``<dbl>``     ``<dbl>`\
-`#> ``1`` sigma_CTmax     1.00      2.11`\
-[`suppressMessages`](https://rdrr.io/r/base/message.html)`(`[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit``, ``"CTmax"``, method ``=`` ``"profile"``, npoints ``=`` ``8``)``)``[`\
-`  , `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"conf.low"``, ``"conf.high"``, ``"method"``)``]`\
-`#> ``# A tibble: 1 × 4`\
-`#>   parameter conf.low conf.high method `\
-`#>   ``<chr>``        ``<dbl>``     ``<dbl>`` ``<chr>``  `\
-`#> ``1`` CTmax         35.2      36.8 profile`
+``` r
+
+suppressMessages(confint(fit, "sigma_CTmax", method = "wald"))[
+  , c("parameter", "conf.low", "conf.high")]
+#> # A tibble: 1 × 3
+#>   parameter   conf.low conf.high
+#>   <chr>          <dbl>     <dbl>
+#> 1 sigma_CTmax     1.00      2.11
+suppressMessages(confint(fit, "CTmax", method = "profile", npoints = 8))[
+  , c("parameter", "conf.low", "conf.high", "method")]
+#> # A tibble: 1 × 4
+#>   parameter conf.low conf.high method 
+#>   <chr>        <dbl>     <dbl> <chr>  
+#> 1 CTmax         35.2      36.8 profile
+```
 
 The Confidence Eye always uses Wald intervals for a random-effects fit,
 even when `method = "profile"` is requested, because a profile eye would
@@ -238,9 +252,11 @@ re-run the Laplace approximation at every grid point for every row. Use
 intervals. The eye remains a confidence-interval display, never a
 posterior.
 
-\
-[`suppressMessages`](https://rdrr.io/r/base/message.html)`(`[`plot_confidence_eye`](https://itchyshin.github.io/freqTLS/reference/plot_confidence_eye.md)`(``fit``, parm ``=`` ``"CTmax"``)``)`` ``+`\
-`  ``ggplot2``::`[`labs`](https://ggplot2.tidyverse.org/reference/labs.html)`(``subtitle ``=`` ``"Population CTmax, Wald interval"``, caption ``=`` ``NULL``)`
+``` r
+
+suppressMessages(plot_confidence_eye(fit, parm = "CTmax")) +
+  ggplot2::labs(subtitle = "Population CTmax, Wald interval", caption = NULL)
+```
 
 ![A pale lens spans the population CTmax Wald confidence interval around
 a hollow estimate near 36 degrees
@@ -262,20 +278,22 @@ the fitted band for `low`. For independent intercepts, a
 one-standard-deviation increase in `log_z` multiplies `z` by
 `exp(sigma_logz)`.
 
-\
-[`set.seed`](https://rdrr.io/r/base/Random.html)`(``2``)`\
-`dz`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(``family ``=`` ``"binomial"``, CTmax ``=`` ``36``, z ``=`` ``4``,`\
-`                   times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, tref ``=`` ``60``,`\
-`                   re_sd_z ``=`` ``0.3``, n_re_groups ``=`` ``14``, re_group_name ``=`` ``"colony"``, seed ``=`` ``2``)`\
-`fit_z`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``log_z`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``colony``)``)``,`\
-`  data ``=`` ``dz``, family ``=`` ``"binomial"``, tref ``=`` ``60``, quiet ``=`` ``TRUE``)`\
-`sg`` ``<-`` ``fit_z``$``estimates``$``estimate``[``fit_z``$``estimates``$``parameter`` ``==`` ``"sigma_logz"``]`\
-[`c`](https://rdrr.io/r/base/c.html)`(``sigma_logz ``=`` `[`round`](https://rdrr.io/r/base/Round.html)`(``sg``, ``3``)``,`\
-`  approx_fold_spread_in_z ``=`` `[`round`](https://rdrr.io/r/base/Round.html)`(`[`exp`](https://rdrr.io/r/base/Log.html)`(``sg``)``, ``3``)``)`\
-`#>              sigma_logz approx_fold_spread_in_z `\
-`#>                   0.265                   1.303`
+``` r
+
+set.seed(2)
+dz <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                   times = c(30, 60, 120, 240, 480), tref = 60,
+                   re_sd_z = 0.3, n_re_groups = 14, re_group_name = "colony", seed = 2)
+fit_z <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         log_z ~ 1 + (1 | colony)),
+  data = dz, family = "binomial", tref = 60, quiet = TRUE)
+sg <- fit_z$estimates$estimate[fit_z$estimates$parameter == "sigma_logz"]
+c(sigma_logz = round(sg, 3),
+  approx_fold_spread_in_z = round(exp(sg), 3))
+#>              sigma_logz approx_fold_spread_in_z 
+#>                   0.265                   1.303
+```
 
 The upper asymptote `up` can have fixed predictors and a delta-method
 confidence interval. If the scientific model requires group-level random
@@ -288,20 +306,22 @@ more share the **same** grouping factor, `freqTLS` fits them as
 **independent** variances (all cross-correlations forced to zero) and
 warns:
 
-\
-[`set.seed`](https://rdrr.io/r/base/Random.html)`(``3``)`\
-`db`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(``family ``=`` ``"binomial"``, CTmax ``=`` ``36``, z ``=`` ``4``,`\
-`                   times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, tref ``=`` ``60``,`\
-`                   re_sd ``=`` ``1.2``, re_sd_z ``=`` ``0.3``, n_re_groups ``=`` ``14``, re_group_name ``=`` ``"colony"``, seed ``=`` ``3``)`\
-`` # Both random intercepts on the same `colony` grouping. This fits, but emits a ``\
-`# warning that the two variances are independent (no correlation term); we pass`\
-`` # `quiet = TRUE` to silence it here and discuss it below. ``\
-`fit_both`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``CTmax`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``colony``)``, ``log_z`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``colony``)``)``,`\
-`  data ``=`` ``db``, family ``=`` ``"binomial"``, tref ``=`` ``60``, quiet ``=`` ``TRUE``)`\
-`fit_both``$``estimates``$``parameter``[`[`grepl`](https://rdrr.io/r/base/grep.html)`(``"^sigma"``, ``fit_both``$``estimates``$``parameter``)``]`\
-`#> [1] "sigma_CTmax" "sigma_logz"`
+``` r
+
+set.seed(3)
+db <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                   times = c(30, 60, 120, 240, 480), tref = 60,
+                   re_sd = 1.2, re_sd_z = 0.3, n_re_groups = 14, re_group_name = "colony", seed = 3)
+# Both random intercepts on the same `colony` grouping. This fits, but emits a
+# warning that the two variances are independent (no correlation term); we pass
+# `quiet = TRUE` to silence it here and discuss it below.
+fit_both <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | colony), log_z ~ 1 + (1 | colony)),
+  data = db, family = "binomial", tref = 60, quiet = TRUE)
+fit_both$estimates$parameter[grepl("^sigma", fit_both$estimates$parameter)]
+#> [1] "sigma_CTmax" "sigma_logz"
+```
 
 The model estimates a separate variance for each coordinate. If the
 scientific question requires estimating correlation between `CTmax` and
@@ -318,37 +338,39 @@ whose entries decline with distance in a sequence of 12 species. For a
 real phylogenetic analysis, supply a matrix derived from the study tree
 with the species names used in the observations.
 
-\
-[`set.seed`](https://rdrr.io/r/base/Random.html)`(``812``)`\
-`species`` ``<-`` `[`sprintf`](https://rdrr.io/r/base/sprintf.html)`(``"species_%02d"``, `[`seq_len`](https://rdrr.io/r/base/seq.html)`(``12``)``)`\
-`distance`` ``<-`` `[`abs`](https://rdrr.io/r/base/MathFun.html)`(`[`outer`](https://rdrr.io/r/base/outer.html)`(`[`seq_along`](https://rdrr.io/r/base/seq.html)`(``species``)``, `[`seq_along`](https://rdrr.io/r/base/seq.html)`(``species``)``, ``"-"``)``)`\
-`A`` ``<-`` ``0.5`` ``^`` ``distance`\
-[`dimnames`](https://rdrr.io/r/base/dimnames.html)`(``A``)`` ``<-`` `[`list`](https://rdrr.io/r/base/list.html)`(``species``, ``species``)`\
-`L`` ``<-`` `[`t`](https://rdrr.io/r/base/t.html)`(`[`chol`](https://rdrr.io/r/base/chol.html)`(``A``)``)`\
-`b_ct`` ``<-`` `[`drop`](https://rdrr.io/r/base/drop.html)`(``L`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` `[`rnorm`](https://rdrr.io/r/stats/Normal.html)`(`[`length`](https://rdrr.io/r/base/length.html)`(``species``)``, sd ``=`` ``0.9``)``)`\
-`b_logz`` ``<-`` `[`drop`](https://rdrr.io/r/base/drop.html)`(``L`` `[`%*%`](https://rdrr.io/r/base/matmult.html)` `[`rnorm`](https://rdrr.io/r/stats/Normal.html)`(`[`length`](https://rdrr.io/r/base/length.html)`(``species``)``, sd ``=`` ``0.2``)``)`\
-\
-`related`` ``<-`` `[`expand.grid`](https://rdrr.io/r/base/expand.grid.html)`(`\
-`  species ``=`` ``species``, temp ``=`` `[`seq`](https://rdrr.io/r/base/seq.html)`(``30``, ``42``, by ``=`` ``3``)``,`\
-`  duration ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``15``, ``30``, ``60``, ``120``, ``240``, ``480``)`\
-`)`\
-`i`` ``<-`` `[`match`](https://rdrr.io/r/base/match.html)`(``related``$``species``, ``species``)`\
-`ct`` ``<-`` ``36`` ``+`` ``b_ct``[``i``]`\
-`z`` ``<-`` ``4`` ``*`` `[`exp`](https://rdrr.io/r/base/Log.html)`(``b_logz``[``i``]``)`\
-`eta`` ``<-`` ``5`` ``*`` ``(`[`log10`](https://rdrr.io/r/base/Log.html)`(``related``$``duration`` ``/`` ``60``)`` ``+`` ``(``related``$``temp`` ``-`` ``ct``)`` ``/`` ``z``)`\
-`related``$``total`` ``<-`` ``48L`\
-`related``$``survived`` ``<-`` `[`rbinom`](https://rdrr.io/r/stats/Binomial.html)`(`[`nrow`](https://rdrr.io/r/base/nrow.html)`(``related``)``, ``related``$``total``, ``0.04`` ``+`` ``0.92`` ``*`` `[`plogis`](https://rdrr.io/r/stats/Logistic.html)`(``-``eta``)``)`\
-\
-`related_fit`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(`\
-`    ``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`    ``CTmax`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``gr``(``species``, cov ``=`` ``A``)``)``,`\
-`    ``log_z`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``gr``(``species``, cov ``=`` ``A``)``)`\
-`  ``)``,`\
-`  data ``=`` ``related``, family ``=`` ``"binomial"``, tref ``=`` ``60``,`\
-`  data2 ``=`` `[`list`](https://rdrr.io/r/base/list.html)`(``A ``=`` ``A``)``, quiet ``=`` ``TRUE`\
-`)`\
-[`check_tls`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)`(``related_fit``)`
+``` r
+
+set.seed(812)
+species <- sprintf("species_%02d", seq_len(12))
+distance <- abs(outer(seq_along(species), seq_along(species), "-"))
+A <- 0.5 ^ distance
+dimnames(A) <- list(species, species)
+L <- t(chol(A))
+b_ct <- drop(L %*% rnorm(length(species), sd = 0.9))
+b_logz <- drop(L %*% rnorm(length(species), sd = 0.2))
+
+related <- expand.grid(
+  species = species, temp = seq(30, 42, by = 3),
+  duration = c(15, 30, 60, 120, 240, 480)
+)
+i <- match(related$species, species)
+ct <- 36 + b_ct[i]
+z <- 4 * exp(b_logz[i])
+eta <- 5 * (log10(related$duration / 60) + (related$temp - ct) / z)
+related$total <- 48L
+related$survived <- rbinom(nrow(related), related$total, 0.04 + 0.92 * plogis(-eta))
+
+related_fit <- fit_tls(
+  tls_bf(
+    survived | trials(total) ~ time(duration) + temp(temp),
+    CTmax ~ 1 + (1 | gr(species, cov = A)),
+    log_z ~ 1 + (1 | gr(species, cov = A))
+  ),
+  data = related, family = "binomial", tref = 60,
+  data2 = list(A = A), quiet = TRUE
+)
+check_tls(related_fit)
+```
 
 The matrix describes covariance **among species within each term**. The
 fit estimates one multiplier for `CTmax` and one for `log_z`. With a
@@ -359,19 +381,21 @@ Inspect the fit diagnostics before interpreting either estimate. The
 numerical example uses independent draws for the two coordinates, and
 the fitted model uses that same independence assumption.
 
-\
-`scenarios`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  species ``=`` ``species``[``1``:``3``]``, temp ``=`` ``36``, duration ``=`` ``60`\
-`)`\
-[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  species ``=`` ``scenarios``$``species``,`\
-`  population ``=`` `[`predict`](https://rdrr.io/r/stats/predict.html)`(``related_fit``, ``scenarios``, re.form ``=`` ``"population"``)``,`\
-`  conditional ``=`` `[`predict`](https://rdrr.io/r/stats/predict.html)`(``related_fit``, ``scenarios``, re.form ``=`` ``"conditional"``)`\
-`)`\
-`#>      species population conditional`\
-`#> 1 species_01  0.3688667   0.1565632`\
-`#> 2 species_02  0.3688667   0.4514769`\
-`#> 3 species_03  0.3688667   0.2955867`
+``` r
+
+scenarios <- data.frame(
+  species = species[1:3], temp = 36, duration = 60
+)
+data.frame(
+  species = scenarios$species,
+  population = predict(related_fit, scenarios, re.form = "population"),
+  conditional = predict(related_fit, scenarios, re.form = "conditional")
+)
+#>      species population conditional
+#> 1 species_01  0.3688667   0.1565632
+#> 2 species_02  0.3688667   0.4514769
+#> 3 species_03  0.3688667   0.2955867
+```
 
 Conditional predictions use fitted effects for species present in the
 model. Use population predictions for species without a fitted effect.

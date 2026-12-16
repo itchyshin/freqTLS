@@ -170,9 +170,11 @@ effects and the updated simulation interface. If you have the 1.4.0
 source archive, install it using an R package build toolchain, then
 confirm the version.
 
-\
-[`install.packages`](https://rdrr.io/r/utils/install.packages.html)`(``"freqTLS_1.4.0.tar.gz"``, repos ``=`` ``NULL``, type ``=`` ``"source"``)`\
-[`packageVersion`](https://rdrr.io/r/utils/packageDescription.html)`(``"freqTLS"``)`
+``` r
+
+install.packages("freqTLS_1.4.0.tar.gz", repos = NULL, type = "source")
+packageVersion("freqTLS")
+```
 
 For the currently published CRAN build, run
 `install.packages("freqTLS")`.
@@ -188,26 +190,28 @@ the model, check the fit, then read the estimates and intervals. For
 matched formulas and absolute survival targets, see
 [`vignette("comparing-to-bayesTLS")`](https://itchyshin.github.io/freqTLS/articles/comparing-to-bayesTLS.md).
 
-\
-[`library`](https://rdrr.io/r/base/library.html)`(`[`freqTLS`](https://github.com/itchyshin/freqTLS)`)`\
-\
-`# 1. Standardize raw survival counts (the shared bayesTLS entry point)`\
-`dat`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  family ``=`` ``"beta_binomial"``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``,`\
-`  CTmax ``=`` ``36``, z ``=`` ``4``, phi ``=`` ``50``, tref ``=`` ``60``, seed ``=`` ``1`\
-`)`\
-`std`` ``<-`` `[`standardize_data`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)`(``dat``, temp ``=`` ``"temp"``, duration ``=`` ``"duration"``,`\
-`                        n_total ``=`` ``"total"``, n_surv ``=`` ``"survived"``,`\
-`                        duration_unit ``=`` ``"minutes"``)`\
-\
-`# 2. Fit the 4PL by maximum likelihood, directly in CTmax and z.`\
-`` # `standardize_data()` converts durations to minutes. The omitted t_ref is 60 ``\
-`` # minutes (one hour); `t_ref = 1` means one minute. ``\
-`fit`` ``<-`` `[`fit_4pl`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)`(``std``)`\
-`diagnostics`` ``<-`` `[`check_tls`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)`(``fit``)`\
-\
-`# 3. Headline thermal-death-time quantities with profile-likelihood intervals`\
-`knitr``::`[`kable`](https://rdrr.io/pkg/knitr/man/kable.html)`(`[`tls`](https://itchyshin.github.io/freqTLS/reference/tls.md)`(``fit``)``$``summary``, digits ``=`` ``2``)`
+``` r
+
+library(freqTLS)
+
+# 1. Standardize raw survival counts (the shared bayesTLS entry point)
+dat <- simulate_tls(
+  family = "beta_binomial", times = c(30, 60, 120, 240, 480),
+  CTmax = 36, z = 4, phi = 50, tref = 60, seed = 1
+)
+std <- standardize_data(dat, temp = "temp", duration = "duration",
+                        n_total = "total", n_surv = "survived",
+                        duration_unit = "minutes")
+
+# 2. Fit the 4PL by maximum likelihood, directly in CTmax and z.
+# `standardize_data()` converts durations to minutes. The omitted t_ref is 60
+# minutes (one hour); `t_ref = 1` means one minute.
+fit <- fit_4pl(std)
+diagnostics <- check_tls(fit)
+
+# 3. Headline thermal-death-time quantities with profile-likelihood intervals
+knitr::kable(tls(fit)$summary, digits = 2)
+```
 
 | quantity | median | lower | upper |
 |:---------|-------:|------:|------:|
@@ -241,24 +245,26 @@ fit.
 For example, simulate a curve with known asymptotes and fix them during
 fitting:
 
-\
-`two_pl_raw`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  family ``=`` ``"binomial"``, low ``=`` ``0.1``, up ``=`` ``0.9``,`\
-`  times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, CTmax ``=`` ``36``, z ``=`` ``4``,`\
-`  tref ``=`` ``60``, seed ``=`` ``3`\
-`)`\
-`two_pl_data`` ``<-`` `[`standardize_data`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)`(`\
-`  ``two_pl_raw``, temp ``=`` ``"temp"``, duration ``=`` ``"duration"``,`\
-`  n_total ``=`` ``"total"``, n_surv ``=`` ``"survived"``, duration_unit ``=`` ``"minutes"`\
-`)`\
-`two_pl_fit`` ``<-`` `[`fit_4pl`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)`(`\
-`  ``two_pl_data``, family ``=`` ``"binomial"``, fixed_low ``=`` ``0.1``, fixed_up ``=`` ``0.9``,`\
-`  t_ref ``=`` ``60``, quiet ``=`` ``TRUE`\
-`)`\
-[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``two_pl_fit``)``[`\
-`  `[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``two_pl_fit``)``$``parameter`` `[`%in%`](https://rdrr.io/r/base/match.html)` `[`c`](https://rdrr.io/r/base/c.html)`(``"CTmax"``, ``"z"``)``,`\
-`  `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"estimate"``, ``"std.error"``)`\
-`]`
+``` r
+
+two_pl_raw <- simulate_tls(
+  family = "binomial", low = 0.1, up = 0.9,
+  times = c(30, 60, 120, 240, 480), CTmax = 36, z = 4,
+  tref = 60, seed = 3
+)
+two_pl_data <- standardize_data(
+  two_pl_raw, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
+)
+two_pl_fit <- fit_4pl(
+  two_pl_data, family = "binomial", fixed_low = 0.1, fixed_up = 0.9,
+  t_ref = 60, quiet = TRUE
+)
+tidy_parameters(two_pl_fit)[
+  tidy_parameters(two_pl_fit)$parameter %in% c("CTmax", "z"),
+  c("parameter", "estimate", "std.error")
+]
+```
 
 The two fixed asymptotes reduce the number of estimated mean-curve
 parameters; this example demonstrates the interface, not recovery
@@ -268,32 +274,36 @@ For per-group `CTmax` and `z`, standardize a dataset that contains the
 grouping column and supply explicit cell means for both parameters. This
 example uses constant shapes:
 
-\
-`grouped_dat`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(`\
-`  family ``=`` ``"binomial"``, times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``,`\
-`  group ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"cool"``, ``"warm"``)``, reps ``=`` ``4``, n ``=`` ``40``,`\
-`  CTmax ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``35``, ``38``)``, z ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``4``, ``4``)``, tref ``=`` ``60``, seed ``=`` ``2`\
-`)`\
-`grouped_std`` ``<-`` `[`standardize_data`](https://itchyshin.github.io/freqTLS/reference/standardize_data.md)`(`\
-`  ``grouped_dat``, temp ``=`` ``"temp"``, duration ``=`` ``"duration"``,`\
-`  n_total ``=`` ``"total"``, n_surv ``=`` ``"survived"``, duration_unit ``=`` ``"minutes"`\
-`)`\
-`grouped_fit`` ``<-`` `[`fit_4pl`](https://itchyshin.github.io/freqTLS/reference/fit_4pl.md)`(`\
-`  ``grouped_std``, ctmax ``=`` ``~`` ``0`` ``+`` ``group``, z ``=`` ``~`` ``0`` ``+`` ``group``, t_ref ``=`` ``60`\
-`)`\
-`# Inspect the recovered group-specific CTmax and z estimates.`\
-[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``grouped_fit``)``[`\
-`  `[`grepl`](https://rdrr.io/r/base/grep.html)`(``"^(CTmax|z):"``, `[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``grouped_fit``)``$``parameter``)``,`\
-`  `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"estimate"``)`\
-`]`
+``` r
+
+grouped_dat <- simulate_tls(
+  family = "binomial", times = c(30, 60, 120, 240, 480),
+  group = c("cool", "warm"), reps = 4, n = 40,
+  CTmax = c(35, 38), z = c(4, 4), tref = 60, seed = 2
+)
+grouped_std <- standardize_data(
+  grouped_dat, temp = "temp", duration = "duration",
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
+)
+grouped_fit <- fit_4pl(
+  grouped_std, ctmax = ~ 0 + group, z = ~ 0 + group, t_ref = 60
+)
+# Inspect the recovered group-specific CTmax and z estimates.
+tidy_parameters(grouped_fit)[
+  grepl("^(CTmax|z):", tidy_parameters(grouped_fit)$parameter),
+  c("parameter", "estimate")
+]
+```
 
 Match the model in bayesTLS by specifying its shape formulas explicitly:
 
-\
-`bayesTLS``::``fit_4pl``(`\
-`  ``grouped_std``, ctmax ``=`` ``~`` ``0`` ``+`` ``group``, z ``=`` ``~`` ``0`` ``+`` ``group``,`\
-`  low ``=`` ``~`` ``1``, up ``=`` ``~`` ``1``, k ``=`` ``~`` ``1``, t_ref ``=`` ``60`\
-`)`
+``` r
+
+bayesTLS::fit_4pl(
+  grouped_std, ctmax = ~ 0 + group, z = ~ 0 + group,
+  low = ~ 1, up = ~ 1, k = ~ 1, t_ref = 60
+)
+```
 
 Use [`tls()`](https://itchyshin.github.io/freqTLS/reference/tls.md) for
 headline estimates,
@@ -313,18 +323,20 @@ recognized Bayesian-only settings that cannot affect a fitted ML model.
 Its `params` argument accepts quantity vectors; selecting `tcrit`
 requires the explicit lethal-endpoint setting.
 
-\
-`# 4. Plot observed and fitted survival by temperature.`\
-[`plot_survival_curves`](https://itchyshin.github.io/freqTLS/reference/plot_survival_curves.md)`(``fit``)`` ``+`\
-`  ``ggplot2``::`[`facet_wrap`](https://ggplot2.tidyverse.org/reference/facet_wrap.html)`(`\
-`    ``ggplot2``::`[`vars`](https://ggplot2.tidyverse.org/reference/vars.html)`(``temp_f``)``,`\
-`    ncol ``=`` ``3``,`\
-`    labeller ``=`` ``ggplot2``::`[`as_labeller`](https://ggplot2.tidyverse.org/reference/as_labeller.html)`(``function``(``x``)`` `[`paste0`](https://rdrr.io/r/base/paste.html)`(``x``, ``" °C"``)``)`\
-`  ``)`` ``+`\
-`  ``ggplot2``::`[`scale_colour_manual`](https://ggplot2.tidyverse.org/reference/scale_manual.html)`(`\
-`    values ``=`` `[`rep`](https://rdrr.io/r/base/rep.html)`(``"#005E61"``, `[`length`](https://rdrr.io/r/base/length.html)`(`[`unique`](https://rdrr.io/r/base/unique.html)`(``dat``$``temp``)``)``)``, guide ``=`` ``"none"`\
-`  ``)`` ``+`\
-`  ``ggplot2``::`[`labs`](https://ggplot2.tidyverse.org/reference/labs.html)`(``caption ``=`` ``NULL``)`
+``` r
+
+# 4. Plot observed and fitted survival by temperature.
+plot_survival_curves(fit) +
+  ggplot2::facet_wrap(
+    ggplot2::vars(temp_f),
+    ncol = 3,
+    labeller = ggplot2::as_labeller(function(x) paste0(x, " °C"))
+  ) +
+  ggplot2::scale_colour_manual(
+    values = rep("#005E61", length(unique(dat$temp))), guide = "none"
+  ) +
+  ggplot2::labs(caption = NULL)
+```
 
 ![Temperature-labelled panels show observed survival proportions as
 points and fitted survival as dark lines. Survival falls with exposure
@@ -346,16 +358,18 @@ the right-hand side tags the two axes with the
 formula path feeds the **same** likelihood engine, so the fits are
 numerically identical:
 
-\
-`# Column form and formula form fit the same model:`\
-`fit_f`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``)``,`\
-`  data   ``=`` ``dat``,`\
-`  family ``=`` ``"beta_binomial"``,`\
-`  tref   ``=`` ``60`\
-`)`\
-[`all.equal`](https://rdrr.io/r/base/all.equal.html)`(`[`coef`](https://rdrr.io/r/stats/coef.html)`(``fit_f``)``, `[`coef`](https://rdrr.io/r/stats/coef.html)`(``fit``)``)`\
-`#> [1] TRUE`
+``` r
+
+# Column form and formula form fit the same model:
+fit_f <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp)),
+  data   = dat,
+  family = "beta_binomial",
+  tref   = 60
+)
+all.equal(coef(fit_f), coef(fit))
+#> [1] TRUE
+```
 
 Add a sub-parameter formula for predictors on `CTmax` and `log_z` (for
 example `CTmax ~ population, log_z ~ population` for a grouped fit). The
@@ -375,46 +389,48 @@ configuration), reports the between-group standard deviation as
 [`ranef()`](https://itchyshin.github.io/freqTLS/reference/ranef.md). The
 no-random-effects path stays byte-identical to the fixed-effects model.
 
-\
-`# 15 colonies whose CTmax varies with SD = 1.5 C.`\
-`dre`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(``family ``=`` ``"binomial"``, CTmax ``=`` ``36``, z ``=`` ``4``,`\
-`                    times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``, tref ``=`` ``60``,`\
-`                    re_sd ``=`` ``1.5``, n_re_groups ``=`` ``15``, re_group_name ``=`` ``"colony"``, seed ``=`` ``1``)`\
-`fit_re`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``CTmax`` ``~`` ``1`` ``+`` ``(``1`` ``|`` ``colony``)``)``,`\
-`  data ``=`` ``dre``, family ``=`` ``"binomial"``, tref ``=`` ``60`\
-`)`\
-`# Between-colony SD of CTmax (with a Wald interval):`\
-`tp`` ``<-`` `[`tidy_parameters`](https://itchyshin.github.io/freqTLS/reference/tidy_parameters.md)`(``fit_re``)`\
-`tp``[``tp``$``parameter`` ``==`` ``"sigma_CTmax"``, `[`c`](https://rdrr.io/r/base/c.html)`(``"parameter"``, ``"estimate"``, ``"conf.low"``, ``"conf.high"``)``]`\
-`#> # A tibble: 1 × 4`\
-`#>   parameter   estimate conf.low conf.high`\
-`#>   <chr>          <dbl>    <dbl>     <dbl>`\
-`#> 1 sigma_CTmax     1.48     1.03      2.12`\
-\
-`# Colony BLUPs (deviations from the population CTmax):`\
-[`head`](https://rdrr.io/r/utils/head.html)`(`[`ranef`](https://itchyshin.github.io/freqTLS/reference/ranef.md)`(``fit_re``)``, ``3``)`\
-`#> # A tibble: 3 × 4`\
-`#>   group   term  estimate std.error`\
-`#>   <chr>   <chr>    <dbl>     <dbl>`\
-`#> 1 colony1 CTmax   -1.03      0.390`\
-`#> 2 colony2 CTmax    0.151     0.390`\
-`#> 3 colony3 CTmax   -1.35      0.390`\
-\
-`# Choose the prediction target explicitly for a random-intercept fit.`\
-`colony_1`` ``<-`` `[`as.character`](https://rdrr.io/r/base/character.html)`(`[`ranef`](https://itchyshin.github.io/freqTLS/reference/ranef.md)`(``fit_re``)``$``group``[``1``]``)`\
-`new_re`` ``<-`` `[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(``temp ``=`` ``36``, duration ``=`` ``2``, colony ``=`` ``colony_1``)`\
-[`data.frame`](https://rdrr.io/r/base/data.frame.html)`(`\
-`  target ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"population"``, ``"colony"``)``,`\
-`  survival ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(`\
-`    `[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit_re``, ``new_re``, re.form ``=`` ``"population"``)``,`\
-`    `[`predict`](https://rdrr.io/r/stats/predict.html)`(``fit_re``, ``new_re``, re.form ``=`` ``"conditional"``)`\
-`  ``)`\
-`)`\
-`#>       target  survival`\
-`#> 1 population 0.9800717`\
-`#> 2     colony 0.9787471`
+``` r
+
+# 15 colonies whose CTmax varies with SD = 1.5 C.
+dre <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
+                    times = c(30, 60, 120, 240, 480), tref = 60,
+                    re_sd = 1.5, n_re_groups = 15, re_group_name = "colony", seed = 1)
+fit_re <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ 1 + (1 | colony)),
+  data = dre, family = "binomial", tref = 60
+)
+# Between-colony SD of CTmax (with a Wald interval):
+tp <- tidy_parameters(fit_re)
+tp[tp$parameter == "sigma_CTmax", c("parameter", "estimate", "conf.low", "conf.high")]
+#> # A tibble: 1 × 4
+#>   parameter   estimate conf.low conf.high
+#>   <chr>          <dbl>    <dbl>     <dbl>
+#> 1 sigma_CTmax     1.48     1.03      2.12
+
+# Colony BLUPs (deviations from the population CTmax):
+head(ranef(fit_re), 3)
+#> # A tibble: 3 × 4
+#>   group   term  estimate std.error
+#>   <chr>   <chr>    <dbl>     <dbl>
+#> 1 colony1 CTmax   -1.03      0.390
+#> 2 colony2 CTmax    0.151     0.390
+#> 3 colony3 CTmax   -1.35      0.390
+
+# Choose the prediction target explicitly for a random-intercept fit.
+colony_1 <- as.character(ranef(fit_re)$group[1])
+new_re <- data.frame(temp = 36, duration = 2, colony = colony_1)
+data.frame(
+  target = c("population", "colony"),
+  survival = c(
+    predict(fit_re, new_re, re.form = "population"),
+    predict(fit_re, new_re, re.form = "conditional")
+  )
+)
+#>       target  survival
+#> 1 population 0.9800717
+#> 2     colony 0.9787471
+```
 
 The 2-minute prediction above is an extrapolation: this simulation used
 durations from 30 to 480 minutes.
@@ -448,26 +464,28 @@ grouping factor, relaxing the shared-shape restriction. Here a
 heat-tolerant and a heat-sensitive population differ in both `CTmax` and
 the curve steepness `k`:
 
-\
-`# The tolerant population has a higher CTmax and a steeper survival collapse.`\
-`dpop`` ``<-`` `[`simulate_tls`](https://itchyshin.github.io/freqTLS/reference/simulate_tls.md)`(``family ``=`` ``"binomial"``, group ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"tolerant"``, ``"sensitive"``)``,`\
-`                     times ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``30``, ``60``, ``120``, ``240``, ``480``)``,`\
-`                     CTmax ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``38``, ``35``)``, z ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``3.5``, ``3.5``)``,`\
-`                     low ``=`` ``0.02``, up ``=`` ``0.98``, k ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``8``, ``3``)``,`\
-`                     tref ``=`` ``60``, seed ``=`` ``11``)`\
-`fit_pop`` ``<-`` `[`fit_tls`](https://itchyshin.github.io/freqTLS/reference/fit_tls.md)`(`\
-`  `[`tls_bf`](https://itchyshin.github.io/freqTLS/reference/tls_bf.md)`(``survived`` ``|`` ``trials``(``total``)`` ``~`` `[`time`](https://rdrr.io/r/stats/time.html)`(``duration``)`` ``+`` ``temp``(``temp``)``,`\
-`         ``CTmax`` ``~`` ``group``, ``log_z`` ``~`` ``group``,`\
-`         ``low`` ``~`` ``group``, ``up`` ``~`` ``group``, ``log_k`` ``~`` ``group``)``,`\
-`  data ``=`` ``dpop``, family ``=`` ``"binomial"``, tref ``=`` ``60`\
-`)`\
-`# Per-group steepness k with profile-likelihood confidence intervals:`\
-[`confint`](https://rdrr.io/r/stats/confint.html)`(``fit_pop``, parm ``=`` `[`c`](https://rdrr.io/r/base/c.html)`(``"k:tolerant"``, ``"k:sensitive"``)``, method ``=`` ``"profile"``)`\
-`#> # A tibble: 2 × 8`\
-`#>   parameter   conf.low conf.high estimate level method  scale conf.status`\
-`#>   <chr>          <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr> <chr>      `\
-`#> 1 k:tolerant      7.43     10.6      8.86  0.95 profile log   ok         `\
-`#> 2 k:sensitive     2.40      3.48     2.90  0.95 profile log   ok`
+``` r
+
+# The tolerant population has a higher CTmax and a steeper survival collapse.
+dpop <- simulate_tls(family = "binomial", group = c("tolerant", "sensitive"),
+                     times = c(30, 60, 120, 240, 480),
+                     CTmax = c(38, 35), z = c(3.5, 3.5),
+                     low = 0.02, up = 0.98, k = c(8, 3),
+                     tref = 60, seed = 11)
+fit_pop <- fit_tls(
+  tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
+         CTmax ~ group, log_z ~ group,
+         low ~ group, up ~ group, log_k ~ group),
+  data = dpop, family = "binomial", tref = 60
+)
+# Per-group steepness k with profile-likelihood confidence intervals:
+confint(fit_pop, parm = c("k:tolerant", "k:sensitive"), method = "profile")
+#> # A tibble: 2 × 8
+#>   parameter   conf.low conf.high estimate level method  scale conf.status
+#>   <chr>          <dbl>     <dbl>    <dbl> <dbl> <chr>   <chr> <chr>      
+#> 1 k:tolerant      7.43     10.6      8.86  0.95 profile log   ok         
+#> 2 k:sensitive     2.40      3.48     2.90  0.95 profile log   ok
+```
 
 This simulated data set uses group-specific generating values of `k = 8`
 and `k = 3`. The fitted curves show the estimated shape pattern:
@@ -475,8 +493,10 @@ survival collapses abruptly in the tolerant population and gradually in
 the sensitive one. Separate group confidence intervals do not test the
 between-group contrast:
 
-\
-[`plot_survival_curves`](https://itchyshin.github.io/freqTLS/reference/plot_survival_curves.md)`(``fit_pop``)`
+``` r
+
+plot_survival_curves(fit_pop)
+```
 
 ![Fitted 4PL survival curves faceted by population. In the tolerant
 panel survival drops steeply with exposure duration; in the sensitive
