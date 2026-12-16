@@ -52,7 +52,35 @@ jobs:
       # `sudo -E` on current ubuntu-latest. Matrix OS/R unchanged.
       - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
 
+      # Use the signed CRAN installer on Intel. The generic setup action
+      # repeatedly timed out downloading its optional macOS utilities.
+      - name: Install Intel R-release
+        if: runner.os == 'macOS'
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          installer="$RUNNER_TEMP/R-release-x86_64.pkg"
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \
+            https://cran.r-project.org/bin/macosx/big-sur-x86_64/base/R-4.6.2-x86_64.pkg -o "$installer"
+          pkgutil --check-signature "$installer"
+          sudo installer -pkg "$installer" -target /
+          rbin=/Library/Frameworks/R.framework/Resources/bin
+          "$rbin/Rscript" --vanilla -e 'stopifnot(R.version$arch == "x86_64", getRversion() == "4.6.2")'
+          fc=$("$rbin/R" CMD config FC | awk '{print $1}')
+          if ! command -v "$fc" >/dev/null; then
+            fortran="$RUNNER_TEMP/gfortran-14.2-universal.pkg"
+            curl --fail --location --retry 2 --connect-timeout 15 --max-time 180 \
+              https://mac.r-project.org/tools/gfortran-14.2-universal.pkg -o "$fortran"
+            pkgutil --check-signature "$fortran"
+            sudo installer -pkg "$fortran" -target /
+          fi
+          command -v "$fc"
+          echo "$rbin" >> "$GITHUB_PATH"
+
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+        if: runner.os != 'macOS'
         with:
           r-version: ${{ matrix.config.r }}
           use-public-rspm: true
