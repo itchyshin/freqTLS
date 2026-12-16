@@ -23,6 +23,20 @@ tls_print_line <- function(...) {
   cat(cli::format_inline(paste0(...), .envir = parent.frame()), "\n", sep = "")
 }
 
+tls_require_unpenalized <- function(fit, operation) {
+  if (!is.null(fit$priors)) {
+    cli::cli_abort(c(
+      "{operation} is unavailable for penalized (MAP) fits.",
+      i = paste(
+        "Refit with priors = NULL for prior-free inference or model comparison.",
+        "Use coef() or predict() for MAP point results and diagnose_tdt_fit()",
+        "for the unpenalized log-likelihood evaluated at the MAP estimate."
+      )
+    ), class = "freq_tls_penalized_inference")
+  }
+  invisible(NULL)
+}
+
 tls_fit_print_details <- function(x, digits = 4) {
   data_inputs <- x$tmb_inputs$data
   details <- character()
@@ -59,7 +73,9 @@ tls_fit_print_details <- function(x, digits = 4) {
 #'   object; the extractors return the quantities named in their titles.
 #' @export
 print.profile_tls <- function(x, digits = 4, ...) {
-  tls_print_line("<freqTLS {x$family$family} {x$curve} fit>")
+  penalized <- !is.null(x$priors)
+  fit_label <- if (penalized) " penalized (MAP)" else ""
+  tls_print_line("<freqTLS {x$family$family} {x$curve}{fit_label} fit>")
   tls_print_line("Call: {paste(deparse(x$call), collapse = ' ')}")
 
   ds <- x$data_summary
@@ -120,6 +136,7 @@ print.profile_tls <- function(x, digits = 4, ...) {
     std.error = signif(est$std.error, digits),
     stringsAsFactors = FALSE
   )
+  if (penalized) out$std.error <- NULL
   print(out, row.names = FALSE)
 
   cat("\n")
@@ -130,9 +147,11 @@ print.profile_tls <- function(x, digits = 4, ...) {
     "Optimiser: {cv$optimizer} | code {cv$code} | pdHess {cv$pdHess} | {status}"
   )
   if (!is.na(cv$message)) tls_print_line("Message: {cv$message}")
-  tls_print_line(
-    "logLik {tls_fmt(x$logLik, digits)} | df {x$df} | AIC {tls_fmt(x$AIC, digits)}"
-  )
+  if (penalized) {
+    tls_print_line("Unpenalized log-likelihood at MAP: {tls_fmt(x$data_logLik, digits)}")
+  } else {
+    tls_print_line("logLik {tls_fmt(x$logLik, digits)} | df {x$df} | AIC {tls_fmt(x$AIC, digits)}")
+  }
   invisible(x)
 }
 
@@ -142,6 +161,7 @@ print.profile_tls <- function(x, digits = 4, ...) {
 #' @param object A `profile_tls` fit from [fit_tls()].
 #' @export
 summary.profile_tls <- function(object, ...) {
+  penalized <- !is.null(object$priors)
   est <- object$estimates
   scales <- rep("natural", nrow(est))
   shape_specs <- list(
@@ -168,7 +188,7 @@ summary.profile_tls <- function(object, ...) {
                slope_labels(design$X_low, "low"),
                slope_labels(design$X_up, "up"),
                slope_labels(design$X_logk, "k"))
-  testable <- est$parameter %in% targets &
+  testable <- !penalized & est$parameter %in% targets &
     is.finite(est$std.error) & est$std.error > 0
   statistic <- rep(NA_real_, nrow(est))
   statistic[testable] <- est$estimate[testable] / est$std.error[testable]
@@ -181,7 +201,7 @@ summary.profile_tls <- function(object, ...) {
   }, logical(1))
   scales[fixed_rows] <- "fixed (natural)"
   standard_error <- est$std.error
-  standard_error[fixed_rows] <- NA_real_
+  standard_error[fixed_rows | penalized] <- NA_real_
   statistic[fixed_rows] <- NA_real_
   pval[fixed_rows] <- NA_real_
   coefficients <- data.frame(
@@ -205,7 +225,9 @@ summary.profile_tls <- function(object, ...) {
       data_summary = object$data_summary,
       print_details = tls_fit_print_details(object),
       coefficients = coefficients,
-      logLik = object$logLik,
+      priors = object$priors,
+      data_logLik = if (penalized) object$data_logLik else object$logLik,
+      logLik = if (penalized) NA_real_ else object$logLik,
       df = object$df,
       AIC = object$AIC,
       convergence = object$convergence
@@ -217,7 +239,9 @@ summary.profile_tls <- function(object, ...) {
 #' @describeIn profile_tls-methods Print a `summary.profile_tls` object.
 #' @export
 print.summary.profile_tls <- function(x, digits = 4, ...) {
-  tls_print_line("<freqTLS {x$family$family} {x$curve} fit>  summary")
+  penalized <- !is.null(x$priors)
+  fit_label <- if (penalized) " penalized (MAP)" else ""
+  tls_print_line("<freqTLS {x$family$family} {x$curve}{fit_label} fit>  summary")
   tls_print_line("Call: {paste(deparse(x$call), collapse = ' ')}")
 
   ds <- x$data_summary
@@ -238,7 +262,11 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
     tls_print_line("{detail}")
   }
 
-  cat("\nCoefficients (scale shown per row; Wald t-tests for slopes and contrasts):\n")
+  if (penalized) {
+    cat("\nCoefficients (scale shown per row; MAP point estimates):\n")
+  } else {
+    cat("\nCoefficients (scale shown per row; Wald t-tests for slopes and contrasts):\n")
+  }
   co <- x$coefficients
   out <- data.frame(
     parameter = co$parameter,
@@ -251,6 +279,7 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
     check.names = FALSE,
     stringsAsFactors = FALSE
   )
+  if (penalized) out <- out[c("parameter", "group", "scale", "estimate")]
   print(out, row.names = FALSE)
 
   cat("\n")
@@ -260,9 +289,11 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
   tls_print_line(
     "Optimiser: {cv$optimizer} | code {cv$code} | pdHess {cv$pdHess} | {status}"
   )
-  tls_print_line(
-    "logLik {tls_fmt(x$logLik, digits)} | df {x$df} | AIC {tls_fmt(x$AIC, digits)}"
-  )
+  if (penalized) {
+    tls_print_line("Unpenalized log-likelihood at MAP: {tls_fmt(x$data_logLik, digits)}")
+  } else {
+    tls_print_line("logLik {tls_fmt(x$logLik, digits)} | df {x$df} | AIC {tls_fmt(x$AIC, digits)}")
+  }
   invisible(x)
 }
 
@@ -275,6 +306,7 @@ print.summary.profile_tls <- function(x, digits = 4, ...) {
 coef.profile_tls <- function(object, complete = FALSE, ...) {
   est <- object$estimates
   if (isTRUE(complete)) {
+    if (!is.null(object$priors)) est$std.error[] <- NA_real_
     return(est)
   }
   stats::setNames(est$estimate, est$parameter)
@@ -283,8 +315,10 @@ coef.profile_tls <- function(object, complete = FALSE, ...) {
 #' @describeIn profile_tls-methods The variance-covariance matrix of the
 #'   internal (unconstrained) coordinates, from [TMB::sdreport()]. Returns
 #'   `NULL` (with a warning) when the `sdreport` did not produce a covariance.
+#'   Penalized fits provide point estimates only.
 #' @export
 vcov.profile_tls <- function(object, ...) {
+  tls_require_unpenalized(object, "Variance-covariance inference")
   vc <- object$vcov
   if (is.null(vc)) {
     cli::cli_warn(c(
@@ -298,9 +332,11 @@ vcov.profile_tls <- function(object, ...) {
 
 #' @describeIn profile_tls-methods The maximised log-likelihood, as a `logLik`
 #'   object with `df` and `nobs` attributes so [stats::AIC()] and
-#'   [stats::BIC()] work.
+#'   [stats::BIC()] work. For penalized fits, [diagnose_tdt_fit()] reports
+#'   the unpenalized log-likelihood evaluated at the MAP estimate.
 #' @export
 logLik.profile_tls <- function(object, ...) {
+  tls_require_unpenalized(object, "Maximized log-likelihood and likelihood-based comparisons")
   val <- object$logLik
   attr(val, "df") <- object$df
   attr(val, "nobs") <- object$data_summary$n_obs
@@ -314,6 +350,8 @@ logLik.profile_tls <- function(object, ...) {
 #' @param k Penalty per parameter (default `2`, giving the AIC).
 #' @export
 AIC.profile_tls <- function(object, ..., k = 2) {
+  tls_require_unpenalized(object, "AIC")
+  if (...length() > 0L) return(NextMethod())
   if (isTRUE(all.equal(k, 2))) {
     return(object$AIC)
   }
@@ -386,7 +424,7 @@ ranef.profile_tls <- function(object, ...) {
       group = bk$spec$group_levels,
       term = bk$term,
       estimate = unname(sm[rows, "Estimate"]),
-      std.error = unname(sm[rows, "Std. Error"])
+      std.error = if (is.null(object$priors)) unname(sm[rows, "Std. Error"]) else NA_real_
     )
   })
   tibble::as_tibble(do.call(rbind, parts))

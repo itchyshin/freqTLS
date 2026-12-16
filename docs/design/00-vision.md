@@ -1,9 +1,9 @@
 # freqTLS Vision
 
-`freqTLS` is the fast, prior-free, profile-likelihood complement to
-`bayesTLS`. The default is a single-stage log-logistic four-parameter logistic
-(4PL) thermal-load-sensitivity (thermal death-time) model, fitted by maximum
-likelihood through Template Model Builder (TMB). Optional log-normal and
+`freqTLS` complements `bayesTLS` with profile-likelihood inference. By default it
+fits a single-stage log-logistic four-parameter logistic (4PL) thermal-load-sensitivity
+(thermal death-time) model by prior-free maximum likelihood through Template Model
+Builder (TMB). Optional Normal penalties support point estimation. Optional log-normal and
 midpoint-centred Weibull curves preserve the direct midpoint coordinates:
 `CTmax` (critical thermal maximum at reference exposure time `tref`) and `z`
 (thermal sensitivity, degrees Celsius per order-of-magnitude change in

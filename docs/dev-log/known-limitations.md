@@ -28,6 +28,14 @@ capability changes.
 > path is slower than the supported relative profile route. The benchmark cache
 > is version-stamped and maintainer-built.
 
+## Penalized fits in 1.4.1
+
+Prior-free maximum likelihood is the default. Optional Normal penalties apply
+to named fixed `CTmax` and `log_z` coefficients. Penalized fits support point
+estimation and point prediction. Wald, profile, and bootstrap confidence
+intervals and likelihood-based model comparisons require prior-free fits.
+Priors on variance components and other distributions are outside this scope.
+
 ## Current status in 0.2.0
 
 Version 0.2.0 retains the single-stage four-parameter model scope. The

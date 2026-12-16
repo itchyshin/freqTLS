@@ -165,6 +165,7 @@ tls <- function(object, by = NULL, params = "all",
   } else {
     cli::cli_abort("{.arg object} must be a {.cls freq_tls} fit from {.fn fit_4pl} (or a {.cls profile_tls} fit).")
   }
+  tls_require_unpenalized(fit, "Quantity confidence intervals")
   fitted_tref <- fit$tref
   t_ref <- tls_summary_reference(t_ref, fit)
   tls_validate_summary_by(by, fit, meta, object)
@@ -601,7 +602,8 @@ print.freq_tls_summary <- function(x, ...) {
 #' the optimum, with a single `all_pass` flag.
 #'
 #' @param object A `freq_tls` fit from [fit_4pl()] (or a `profile_tls` fit).
-#' @return A one-row tibble of convergence diagnostics.
+#' @return A one-row tibble of convergence diagnostics. For penalized fits,
+#'   `data_logLik` gives the unpenalized log-likelihood at the MAP estimate.
 #' @seealso [fit_4pl()], [check_tls()]
 #' @examples
 #' raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
@@ -623,17 +625,19 @@ diagnose_tdt_fit <- function(object) {
   converged    <- isTRUE(conv$code == 0L)
   pd_hessian   <- isTRUE(conv$pdHess)
   gradient_pass <- is.finite(g) && g < 1e-3
-  tibble::tibble(
+  diagnostics <- tibble::tibble(
     converged        = converged,
     pd_hessian       = pd_hessian,
     max_abs_gradient = g,
     gradient_pass    = gradient_pass,
     optimizer        = conv$optimizer %||% NA_character_,
-    logLik           = as.numeric(fit$logLik),
+    logLik           = if (is.null(fit$priors)) as.numeric(fit$logLik) else NA_real_,
     n_params         = fit$df,
     AIC              = fit$AIC,
     all_pass         = converged && pd_hessian && gradient_pass
   )
+  if (!is.null(fit$priors)) diagnostics$data_logLik <- fit$data_logLik
+  diagnostics
 }
 
 #' 4PL parameter table (frequentist analogue of `tdt_parameter_table`)
@@ -673,6 +677,7 @@ diagnose_tdt_fit <- function(object) {
 tdt_parameter_table <- function(object, method = NULL, level = 0.95, by = NULL) {
   fit <- if (inherits(object, "freq_tls")) object$fit else object
   meta <- if (inherits(object, "freq_tls")) object$meta else list()
+  tls_require_unpenalized(fit, "Parameter table intervals")
   method <- method %||% meta$method %||% "wald"
   if (identical(method, "bootstrap")) {
     cli::cli_abort("Bootstrap intervals are unavailable here. Use {.code tls(object, method = \"bootstrap\")} instead.")
