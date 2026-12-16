@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.4.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -339,13 +339,12 @@ to inform that upper asymptote.</p>
 <p>All displayed ML fits converged with a positive-definite Hessian and
 passed the package’s raw-gradient gate. The direct-coordinate rows use
 Wald intervals. The all-age aphid cells report point predictions. For
-mortality, the comparison also attempts bootstrap intervals for the
-absolute 50% survival temperature at 240 minutes and reports how many
-bootstrap estimates were usable. The organism-specific articles show the
-shape-identification warnings: temperature-varying <code>low</code>,
-<code>up</code>, or <code>k</code> can be weakly identified, so readers
-should inspect <code><a href="../reference/check_tls.html">check_tls()</a></code> before interpreting a shape
-effect.</p>
+mortality, the comparison reports absolute 50% survival temperatures at
+240 minutes and provides an optional bootstrap workflow. The
+organism-specific articles show the shape-identification warnings:
+temperature-varying <code>low</code>, <code>up</code>, or <code>k</code>
+can be weakly identified, so readers should inspect
+<code><a href="../reference/check_tls.html">check_tls()</a></code> before interpreting a shape effect.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  zebrafish_oxygen <span class="op">=</span> <span class="va">zf_fit</span>,</span>
@@ -366,7 +365,7 @@ effect.</p>
 <span>    interval_method <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">case_id</span> <span class="op">==</span> <span class="st">"aphid_all_age"</span><span class="op">)</span> <span class="op">{</span></span>
 <span>      <span class="st">"ML point prediction"</span></span>
 <span>    <span class="op">}</span> <span class="kw">else</span> <span class="kw">if</span> <span class="op">(</span><span class="va">case_id</span> <span class="op">==</span> <span class="st">"drosophila_mortality"</span><span class="op">)</span> <span class="op">{</span></span>
-<span>      <span class="st">"Wald direct coordinates; attempted bootstrap for absolute CTmax"</span></span>
+<span>      <span class="st">"Wald direct coordinates; point estimate for absolute CTmax"</span></span>
 <span>    <span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
 <span>      <span class="st">"Wald 95% confidence interval"</span></span>
 <span>    <span class="op">}</span></span>
@@ -381,13 +380,13 @@ effect.</p>
 <span><span class="co">#&gt; 4         snowgum_psii      TRUE       TRUE     2.898515e-04          TRUE</span></span>
 <span><span class="co">#&gt; 5 drosophila_mortality      TRUE       TRUE     6.870346e-05          TRUE</span></span>
 <span><span class="co">#&gt; 6     drosophila_awake      TRUE       TRUE     1.241524e-05          TRUE</span></span>
-<span><span class="co">#&gt;                                                   interval_method</span></span>
-<span><span class="co">#&gt; 1                                    Wald 95% confidence interval</span></span>
-<span><span class="co">#&gt; 2                                    Wald 95% confidence interval</span></span>
-<span><span class="co">#&gt; 3                                             ML point prediction</span></span>
-<span><span class="co">#&gt; 4                                    Wald 95% confidence interval</span></span>
-<span><span class="co">#&gt; 5 Wald direct coordinates; attempted bootstrap for absolute CTmax</span></span>
-<span><span class="co">#&gt; 6                                    Wald 95% confidence interval</span></span></code></pre></div>
+<span><span class="co">#&gt;                                              interval_method</span></span>
+<span><span class="co">#&gt; 1                               Wald 95% confidence interval</span></span>
+<span><span class="co">#&gt; 2                               Wald 95% confidence interval</span></span>
+<span><span class="co">#&gt; 3                                        ML point prediction</span></span>
+<span><span class="co">#&gt; 4                               Wald 95% confidence interval</span></span>
+<span><span class="co">#&gt; 5 Wald direct coordinates; point estimate for absolute CTmax</span></span>
+<span><span class="co">#&gt; 6                               Wald 95% confidence interval</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="actual-paired-differences">Actual paired differences<a class="anchor" aria-label="anchor" href="#actual-paired-differences"></a>
@@ -880,36 +879,21 @@ temperature and ask for the time to reach the survival threshold.
 model fitted at the relative midpoint. The direct <code>z</code> remains
 thermal sensitivity at that midpoint, in degrees per tenfold change in
 duration.</p>
-<p>The next chunk takes longer than the point comparisons because it
-runs 30 bootstrap refits. Skip it when you only need the direct relative
-coordinates in the earlier table.</p>
+<p>The table compares point estimates. For each sex, solve for the
+temperature where the fitted survival probability after 240 minutes is
+0.5.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">mort_tdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/extract_tdt.html">extract_tdt</a></span><span class="op">(</span></span>
-<span>  <span class="va">mort_fit</span>, target_surv <span class="op">=</span> <span class="st">"absolute"</span>, nboot <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">6203</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt; For new code, use tls(method = "bootstrap") and get_tls_est(). extract_tdt() remains available for compatibility.</span></span>
-<span><span class="co">#&gt; <span style="color: #555555;">This message is displayed once per session.</span></span></span>
-<span><span class="va">mort_tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 4</span></span></span>
-<span><span class="co">#&gt;   sex   temp_median temp_lower temp_upper</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> F            35.2       35.1       35.2</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> M            35.2       35.1       35.3</span></span>
-<span><span class="va">mort_tdt</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">inversion_counts</span></span>
-<span><span class="co">#&gt;   quantity group n_requested n_converged n_usable n_unusable</span></span>
-<span><span class="co">#&gt; 1    CTmax     F          30          30       30          0</span></span>
-<span><span class="co">#&gt; 2    CTmax     M          30          30       30          0</span></span>
-<span><span class="va">mort_tdt</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">interval_counts</span></span>
-<span><span class="co">#&gt;   quantity group n_requested n_converged n_failed n_usable n_unusable</span></span>
-<span><span class="co">#&gt; 1    CTmax sex=F          30          30        0       30          0</span></span>
-<span><span class="co">#&gt; 2        z sex=F          30          30        0       30          0</span></span>
-<span><span class="co">#&gt; 3    CTmax sex=M          30          30        0       30          0</span></span>
-<span><span class="co">#&gt; 4        z sex=M          30          30        0       30          0</span></span>
-<span><span class="co">#&gt;   conf.status</span></span>
-<span><span class="co">#&gt; 1   bootstrap</span></span>
-<span><span class="co">#&gt; 2   bootstrap</span></span>
-<span><span class="co">#&gt; 3   bootstrap</span></span>
-<span><span class="co">#&gt; 4   bootstrap</span></span>
+<code class="sourceCode R"><span><span class="va">groups</span> <span class="op">&lt;-</span> <span class="va">mort_fit</span><span class="op">$</span><span class="va">fit</span><span class="op">$</span><span class="va">group_levels</span></span>
+<span><span class="va">mort_absolute</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">groups</span>, <span class="kw">function</span><span class="op">(</span><span class="va">sex_level</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">crossing</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">temp</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span></span>
+<span>      <span class="va">mort_fit</span>,</span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>temp <span class="op">=</span> <span class="va">temp</span>, duration <span class="op">=</span> <span class="fl">240</span>, group <span class="op">=</span> <span class="va">sex_level</span><span class="op">)</span>,</span>
+<span>      type <span class="op">=</span> <span class="st">"survival"</span></span>
+<span>    <span class="op">)</span> <span class="op">-</span> <span class="fl">0.5</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/uniroot.html" class="external-link">uniroot</a></span><span class="op">(</span><span class="va">crossing</span>, <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">mort</span><span class="op">$</span><span class="va">temp</span><span class="op">)</span>, tol <span class="op">=</span> <span class="fl">1e-10</span><span class="op">)</span><span class="op">$</span><span class="va">root</span></span>
+<span><span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">mort_bayes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span></span>
 <span>  <span class="va">bayes_rows</span>,</span>
@@ -917,10 +901,8 @@ coordinates in the earlier table.</p>
 <span><span class="op">)</span></span>
 <span><span class="va">mort_compare</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>    group <span class="op">=</span> <span class="va">mort_tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span><span class="op">$</span><span class="va">sex</span>,</span>
-<span>    freq_estimate <span class="op">=</span> <span class="va">mort_tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span><span class="op">$</span><span class="va">temp_median</span>,</span>
-<span>    freq_lower <span class="op">=</span> <span class="va">mort_tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span><span class="op">$</span><span class="va">temp_lower</span>,</span>
-<span>    freq_upper <span class="op">=</span> <span class="va">mort_tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span><span class="op">$</span><span class="va">temp_upper</span></span>
+<span>    group <span class="op">=</span> <span class="va">groups</span>,</span>
+<span>    freq_estimate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">mort_absolute</span><span class="op">)</span></span>
 <span>  <span class="op">)</span>,</span>
 <span>  <span class="va">mort_bayes</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"group"</span>, <span class="st">"median"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span>,</span>
 <span>  by <span class="op">=</span> <span class="st">"group"</span></span>
@@ -930,9 +912,9 @@ coordinates in the earlier table.</p>
 <span>  <span class="va">mort_compare</span><span class="op">$</span><span class="va">freq_estimate</span> <span class="op">-</span> <span class="va">mort_compare</span><span class="op">$</span><span class="va">bayes_median</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">mort_compare</span><span class="op">)</span> <span class="op">==</span> <span class="fl">2L</span><span class="op">)</span></span>
 <span><span class="va">mort_compare</span></span>
-<span><span class="co">#&gt;   group freq_estimate freq_lower freq_upper bayes_median    lower    upper</span></span>
-<span><span class="co">#&gt; 1     F      35.15584   35.11833   35.24569     35.13553 35.01181 35.24284</span></span>
-<span><span class="co">#&gt; 2     M      35.17396   35.08843   35.27644     35.16390 35.04825 35.26617</span></span>
+<span><span class="co">#&gt;   group freq_estimate bayes_median    lower    upper</span></span>
+<span><span class="co">#&gt; 1     F      35.15584     35.13553 35.01181 35.24284</span></span>
+<span><span class="co">#&gt; 2     M      35.17396     35.16390 35.04825 35.26617</span></span>
 <span><span class="co">#&gt;   difference_freq_minus_bayes</span></span>
 <span><span class="co">#&gt; 1                  0.02031098</span></span>
 <span><span class="co">#&gt; 2                  0.01005650</span></span>
@@ -940,6 +922,19 @@ coordinates in the earlier table.</p>
 <p>For females, the estimated temperature at 50% survival after four
 hours is 35.156 °C from freqTLS. The cached bayesTLS median is 35.136
 °C. The two fitted summaries differ by 0.020 °C.</p>
+</div>
+<div class="section level3">
+<h3 id="optional-bootstrap-interval">Optional bootstrap interval<a class="anchor" aria-label="anchor" href="#optional-bootstrap-interval"></a>
+</h3>
+<p>Run the following code in your R session to attempt a bootstrap
+confidence interval. The refits can take several minutes on Windows.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">mort_tdt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/extract_tdt.html">extract_tdt</a></span><span class="op">(</span></span>
+<span>  <span class="va">mort_fit</span>, target_surv <span class="op">=</span> <span class="st">"absolute"</span>, nboot <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">6203</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">mort_tdt</span><span class="op">$</span><span class="va">CTmax</span><span class="op">$</span><span class="va">summary</span></span>
+<span><span class="va">mort_tdt</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">inversion_counts</span></span>
+<span><span class="va">mort_tdt</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">interval_counts</span></span></code></pre></div>
 <p>The inversion counts show how many requested and converged refits
 bracketed the absolute target and, for a temperature-varying shape, had
 one crossing in the observed temperature range. Percentile limits
@@ -956,9 +951,7 @@ In this temperature- varying-shape model, freqTLS does not return a
 temperature-specific local absolute <code>z</code>: its direct
 <code>z</code> is the relative-midpoint backbone sensitivity. The
 standalone mortality case article reports relative <code>z</code> and
-the four-hour absolute 50% survival temperature as a point estimate. The
-example above also attempts a bootstrap interval for that
-temperature.</p>
+the four-hour absolute 50% survival temperature as a point estimate.</p>
 </div>
 </div>
 <div class="section level2">

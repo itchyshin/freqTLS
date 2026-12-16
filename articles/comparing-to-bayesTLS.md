@@ -235,11 +235,11 @@ coma_fit <- fit_4pl(
 All displayed ML fits converged with a positive-definite Hessian and
 passed the package’s raw-gradient gate. The direct-coordinate rows use
 Wald intervals. The all-age aphid cells report point predictions. For
-mortality, the comparison also attempts bootstrap intervals for the
-absolute 50% survival temperature at 240 minutes and reports how many
-bootstrap estimates were usable. The organism-specific articles show the
-shape-identification warnings: temperature-varying `low`, `up`, or `k`
-can be weakly identified, so readers should inspect
+mortality, the comparison reports absolute 50% survival temperatures at
+240 minutes and provides an optional bootstrap workflow. The
+organism-specific articles show the shape-identification warnings:
+temperature-varying `low`, `up`, or `k` can be weakly identified, so
+readers should inspect
 [`check_tls()`](https://itchyshin.github.io/freqTLS/reference/check_tls.md)
 before interpreting a shape effect.
 
@@ -264,7 +264,7 @@ freq_diagnostics <- do.call(rbind, lapply(names(fit_list), function(case_id) {
     interval_method = if (case_id == "aphid_all_age") {
       "ML point prediction"
     } else if (case_id == "drosophila_mortality") {
-      "Wald direct coordinates; attempted bootstrap for absolute CTmax"
+      "Wald direct coordinates; point estimate for absolute CTmax"
     } else {
       "Wald 95% confidence interval"
     }
@@ -279,13 +279,13 @@ freq_diagnostics
 #> 4         snowgum_psii      TRUE       TRUE     2.898515e-04          TRUE
 #> 5 drosophila_mortality      TRUE       TRUE     6.870346e-05          TRUE
 #> 6     drosophila_awake      TRUE       TRUE     1.241524e-05          TRUE
-#>                                                   interval_method
-#> 1                                    Wald 95% confidence interval
-#> 2                                    Wald 95% confidence interval
-#> 3                                             ML point prediction
-#> 4                                    Wald 95% confidence interval
-#> 5 Wald direct coordinates; attempted bootstrap for absolute CTmax
-#> 6                                    Wald 95% confidence interval
+#>                                              interval_method
+#> 1                               Wald 95% confidence interval
+#> 2                               Wald 95% confidence interval
+#> 3                                        ML point prediction
+#> 4                               Wald 95% confidence interval
+#> 5 Wald direct coordinates; point estimate for absolute CTmax
+#> 6                               Wald 95% confidence interval
 ```
 
 ## Actual paired differences
@@ -465,38 +465,23 @@ derives the four-hour temperature from the model fitted at the relative
 midpoint. The direct `z` remains thermal sensitivity at that midpoint,
 in degrees per tenfold change in duration.
 
-The next chunk takes longer than the point comparisons because it runs
-30 bootstrap refits. Skip it when you only need the direct relative
-coordinates in the earlier table.
+The table compares point estimates. For each sex, solve for the
+temperature where the fitted survival probability after 240 minutes is
+0.5.
 
 ``` r
 
-mort_tdt <- extract_tdt(
-  mort_fit, target_surv = "absolute", nboot = 30, seed = 6203
-)
-#> For new code, use tls(method = "bootstrap") and get_tls_est(). extract_tdt() remains available for compatibility.
-#> This message is displayed once per session.
-mort_tdt$CTmax$summary
-#> # A tibble: 2 × 4
-#>   sex   temp_median temp_lower temp_upper
-#>   <fct>       <dbl>      <dbl>      <dbl>
-#> 1 F            35.2       35.1       35.2
-#> 2 M            35.2       35.1       35.3
-mort_tdt$meta$inversion_counts
-#>   quantity group n_requested n_converged n_usable n_unusable
-#> 1    CTmax     F          30          30       30          0
-#> 2    CTmax     M          30          30       30          0
-mort_tdt$meta$interval_counts
-#>   quantity group n_requested n_converged n_failed n_usable n_unusable
-#> 1    CTmax sex=F          30          30        0       30          0
-#> 2        z sex=F          30          30        0       30          0
-#> 3    CTmax sex=M          30          30        0       30          0
-#> 4        z sex=M          30          30        0       30          0
-#>   conf.status
-#> 1   bootstrap
-#> 2   bootstrap
-#> 3   bootstrap
-#> 4   bootstrap
+groups <- mort_fit$fit$group_levels
+mort_absolute <- vapply(groups, function(sex_level) {
+  crossing <- function(temp) {
+    predict(
+      mort_fit,
+      data.frame(temp = temp, duration = 240, group = sex_level),
+      type = "survival"
+    ) - 0.5
+  }
+  uniroot(crossing, range(mort$temp), tol = 1e-10)$root
+}, numeric(1))
 
 mort_bayes <- subset(
   bayes_rows,
@@ -504,10 +489,8 @@ mort_bayes <- subset(
 )
 mort_compare <- merge(
   data.frame(
-    group = mort_tdt$CTmax$summary$sex,
-    freq_estimate = mort_tdt$CTmax$summary$temp_median,
-    freq_lower = mort_tdt$CTmax$summary$temp_lower,
-    freq_upper = mort_tdt$CTmax$summary$temp_upper
+    group = groups,
+    freq_estimate = unname(mort_absolute)
   ),
   mort_bayes[c("group", "median", "lower", "upper")],
   by = "group"
@@ -517,9 +500,9 @@ mort_compare$difference_freq_minus_bayes <-
   mort_compare$freq_estimate - mort_compare$bayes_median
 stopifnot(nrow(mort_compare) == 2L)
 mort_compare
-#>   group freq_estimate freq_lower freq_upper bayes_median    lower    upper
-#> 1     F      35.15584   35.11833   35.24569     35.13553 35.01181 35.24284
-#> 2     M      35.17396   35.08843   35.27644     35.16390 35.04825 35.26617
+#>   group freq_estimate bayes_median    lower    upper
+#> 1     F      35.15584     35.13553 35.01181 35.24284
+#> 2     M      35.17396     35.16390 35.04825 35.26617
 #>   difference_freq_minus_bayes
 #> 1                  0.02031098
 #> 2                  0.01005650
@@ -529,6 +512,21 @@ mort_female <- subset(mort_compare, tolower(substr(group, 1, 1)) == "f")
 For females, the estimated temperature at 50% survival after four hours
 is 35.156 °C from freqTLS. The cached bayesTLS median is 35.136 °C. The
 two fitted summaries differ by 0.020 °C.
+
+### Optional bootstrap interval
+
+Run the following code in your R session to attempt a bootstrap
+confidence interval. The refits can take several minutes on Windows.
+
+``` r
+
+mort_tdt <- extract_tdt(
+  mort_fit, target_surv = "absolute", nboot = 30, seed = 6203
+)
+mort_tdt$CTmax$summary
+mort_tdt$meta$inversion_counts
+mort_tdt$meta$interval_counts
+```
 
 The inversion counts show how many requested and converged refits
 bracketed the absolute target and, for a temperature-varying shape, had
@@ -546,8 +544,7 @@ temperature- varying-shape model, freqTLS does not return a
 temperature-specific local absolute `z`: its direct `z` is the
 relative-midpoint backbone sensitivity. The standalone mortality case
 article reports relative `z` and the four-hour absolute 50% survival
-temperature as a point estimate. The example above also attempts a
-bootstrap interval for that temperature.
+temperature as a point estimate.
 
 ## What agreement means
 

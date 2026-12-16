@@ -9,7 +9,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">freqTLS</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.4.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,6 +57,11 @@
       <small>Source: <a href="https://github.com/itchyshin/freqTLS/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.0.1" id="freqtls-1401">freqTLS 1.4.0.1<a class="anchor" aria-label="anchor" href="#freqtls-1401"></a></h2>
+<ul><li>Shortened release checks by using small seeded bootstrap tests and avoiding duplicate canonical fits during CRAN checks. The full regression suite retains the canonical fits.</li>
+<li>The bayesTLS comparison renders the four-hour mortality point estimates directly and includes the bootstrap confidence interval as a runnable example. The random-effects vignette likewise provides an optional population CTmax profile alongside its live Wald intervals.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.0" id="freqtls-140">freqTLS 1.4.0<a class="anchor" aria-label="anchor" href="#freqtls-140"></a></h2>
 <ul><li><p>Seven fitting and reporting functions now take <code>object</code>. The old named <code>fit</code> argument prints a migration message. Heat-injury functions print the minute assumption when a trace is supplied without <code>trace_unit</code>.</p></li>

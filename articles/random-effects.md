@@ -16,7 +16,7 @@ independent grouping terms, such as
 ``` r
 
 library(freqTLS)
-#> freqTLS 1.4.0
+#> freqTLS 1.4.0.1
 #> Please cite: Noble DWA, Arnold PA, Nakagawa S & Pottier P (2026) A flexible
 #>   modelling framework for estimating thermal tolerance and sensitivity.
 #>   bioRxiv. doi:10.64898/2026.07.16.738378
@@ -219,29 +219,30 @@ Calling [`predict()`](https://rdrr.io/r/stats/predict.html) without
 prediction. An unseen group cannot receive an estimated BLUP, so
 conditional prediction stops and points to `re.form = "population"`.
 
-[`confint()`](https://rdrr.io/r/stats/confint.html) routes uncertainty
-by target. It gives a positive, log-scale Wald interval for
-`sigma_CTmax`. It profiles the population `CTmax` under the random
-effect, re-running the Laplace approximation at each grid point, so this
-is slower than a fixed-effects profile. If that fixed-effect profile
-does not close, the default fallback is Wald; request
-`method = "bootstrap"` to redraw the random effects and refit the full
-model instead.
+[`confint()`](https://rdrr.io/r/stats/confint.html) gives a positive,
+log-scale Wald interval for `sigma_CTmax`. For the population `CTmax`,
+the Wald interval is quick to compute.
 
 ``` r
 
-suppressMessages(confint(fit, "sigma_CTmax", method = "wald"))[
-  , c("parameter", "conf.low", "conf.high")]
-#> # A tibble: 1 × 3
-#>   parameter   conf.low conf.high
-#>   <chr>          <dbl>     <dbl>
-#> 1 sigma_CTmax     1.00      2.11
-suppressMessages(confint(fit, "CTmax", method = "profile", npoints = 8))[
+confint(fit, c("sigma_CTmax", "CTmax"), method = "wald")[
   , c("parameter", "conf.low", "conf.high", "method")]
-#> # A tibble: 1 × 4
-#>   parameter conf.low conf.high method 
-#>   <chr>        <dbl>     <dbl> <chr>  
-#> 1 CTmax         35.2      36.8 profile
+#> # A tibble: 2 × 4
+#>   parameter   conf.low conf.high method
+#>   <chr>          <dbl>     <dbl> <chr> 
+#> 1 sigma_CTmax     1.00      2.11 wald  
+#> 2 CTmax          35.2      36.8  wald
+```
+
+To profile population `CTmax`, run the following code in your R session.
+It re-runs the Laplace approximation at each grid point. If the profile
+does not close, the default fallback is Wald. Choose
+`method = "bootstrap"` to redraw the random effects and refit the full
+model.
+
+``` r
+
+confint(fit, "CTmax", method = "profile", npoints = 8)
 ```
 
 The Confidence Eye always uses Wald intervals for a random-effects fit,
