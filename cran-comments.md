@@ -1,3 +1,11 @@
+## Resubmission
+
+CRAN reported a Windows incoming check time of 12 minutes for freqTLS 1.4.0.
+The ordinary Windows and Debian checks each reported Status: OK.
+This revision reduces repeated fitting in tests and runs the comparator
+vignette's mortality bootstrap only when the reader requests it. The
+vignette still computes the four-hour absolute mortality temperatures.
+
 ## Package update
 
 freqTLS 1.4.0 updates the existing CRAN package, version 0.2.0. GitHub
@@ -12,9 +20,3 @@ zebrafish datasets. The retained teaching data and component-specific
 licences are recorded in `inst/COPYRIGHTS`. Examples and check-time tests
 keep their bootstrap and process counts low. The maintainer scripts
 retain the longer recovery and stress runs.
-
-## Review status
-
-This source is a review candidate. The exact artifact, check environments
-and results are recorded in the candidate review packet. CRAN submission
-awaits approval.

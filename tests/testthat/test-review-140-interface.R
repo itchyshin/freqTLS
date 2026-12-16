@@ -32,7 +32,8 @@ test_that("summary readers reject unknown and random-effect groups", {
   dat <- standardize_data(raw, temp = "temp", duration = "duration",
                           n_total = "total", n_surv = "survived",
                           duration_unit = "minutes")
-  fit <- fit_4pl(dat, ctmax = ~ 1 + (1 | colony), z = ~ 1, quiet = TRUE)
+  fit <- fit_4pl(dat, ctmax = ~ 1 + (1 | colony), z = ~ 1,
+                 method = "wald", quiet = TRUE)
   for (reader in list(tls, extract_tdt, predict_survival_curves)) {
     expect_error(reader(fit, by = "colony"), "random-effect groups")
     expect_error(reader(fit, by = "not_a_column"), "outside the fitted grouping")

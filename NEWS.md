@@ -1,3 +1,11 @@
+# freqTLS 1.4.0.1
+
+- Shortened release checks by using small seeded bootstrap tests and avoiding
+  duplicate canonical fits during CRAN checks. The full regression suite
+  retains the canonical fits.
+- The bayesTLS comparison renders the four-hour mortality point estimates
+  directly and includes the bootstrap confidence interval as a runnable example.
+
 # freqTLS 1.4.0
 
 - Seven fitting and reporting functions now take `object`. The old named

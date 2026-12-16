@@ -55,6 +55,9 @@ test_that("Drosophila mortality and coma endpoints use the pinned aggregations",
 })
 
 test_that("canonical case formulas fit and report only CTmax and z", {
+  # CRAN also runs these fits in the case vignettes. Keep the additional
+  # diagnostics and crossed-cell checks in the full regression suite.
+  skip_on_cran()
   zf <- droplevels(subset(
     zebrafish_o2,
     ploidy == "diploid" & oxygen %in% c("normoxia", "hyperoxia")

@@ -1,6 +1,6 @@
 Package: freqTLS
 Title: Frequentist Inference for Thermal Load Sensitivity Models
-Version: 1.4.0
+Version: 1.4.0.1
 Authors@R: c(
     person("Shinichi", "Nakagawa", email = "itchyshin@gmail.com",
            role = c("aut", "cre", "cph"),

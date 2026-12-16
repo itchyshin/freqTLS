@@ -226,8 +226,8 @@ coma_fit <- fit_4pl(
 All displayed ML fits converged with a positive-definite Hessian and passed the
 package's raw-gradient gate. The direct-coordinate rows use Wald intervals.
 The all-age aphid cells report point predictions. For mortality, the comparison
-also attempts bootstrap intervals for the absolute 50% survival temperature
-at 240 minutes and reports how many bootstrap estimates were usable. The organism-specific
+reports absolute 50% survival temperatures at 240 minutes and provides an
+optional bootstrap workflow. The organism-specific
 articles show the shape-identification warnings: temperature-varying `low`,
 `up`, or `k` can be weakly identified, so readers should inspect `check_tls()`
 before interpreting a shape effect.
@@ -252,7 +252,7 @@ freq_diagnostics <- do.call(rbind, lapply(names(fit_list), function(case_id) {
     interval_method = if (case_id == "aphid_all_age") {
       "ML point prediction"
     } else if (case_id == "drosophila_mortality") {
-      "Wald direct coordinates; attempted bootstrap for absolute CTmax"
+      "Wald direct coordinates; point estimate for absolute CTmax"
     } else {
       "Wald 95% confidence interval"
     }
@@ -408,17 +408,21 @@ four-hour temperature from the model fitted at the relative midpoint. The
 direct `z` remains thermal sensitivity at that midpoint, in degrees per
 tenfold change in duration.
 
-The next chunk takes longer than the point comparisons because it runs
-30 bootstrap refits. Skip it when you only need the direct relative
-coordinates in the earlier table.
+The table compares point estimates. For each sex, solve for the temperature
+where the fitted survival probability after 240 minutes is 0.5.
 
 ```{r mortality-absolute}
-mort_tdt <- extract_tdt(
-  mort_fit, target_surv = "absolute", nboot = 30, seed = 6203
-)
-mort_tdt$CTmax$summary
-mort_tdt$meta$inversion_counts
-mort_tdt$meta$interval_counts
+groups <- mort_fit$fit$group_levels
+mort_absolute <- vapply(groups, function(sex_level) {
+  crossing <- function(temp) {
+    predict(
+      mort_fit,
+      data.frame(temp = temp, duration = 240, group = sex_level),
+      type = "survival"
+    ) - 0.5
+  }
+  uniroot(crossing, range(mort$temp), tol = 1e-10)$root
+}, numeric(1))
 
 mort_bayes <- subset(
   bayes_rows,
@@ -426,10 +430,8 @@ mort_bayes <- subset(
 )
 mort_compare <- merge(
   data.frame(
-    group = mort_tdt$CTmax$summary$sex,
-    freq_estimate = mort_tdt$CTmax$summary$temp_median,
-    freq_lower = mort_tdt$CTmax$summary$temp_lower,
-    freq_upper = mort_tdt$CTmax$summary$temp_upper
+    group = groups,
+    freq_estimate = unname(mort_absolute)
   ),
   mort_bayes[c("group", "median", "lower", "upper")],
   by = "group"
@@ -448,6 +450,20 @@ bayesTLS median is `r sprintf("%.3f", mort_female$bayes_median)` °C.
 The two fitted summaries differ by
 `r sprintf("%.3f", abs(mort_female$difference_freq_minus_bayes))` °C.
 
+### Optional bootstrap interval
+
+Run the following code in your R session to attempt a bootstrap confidence
+interval. The refits can take several minutes on Windows.
+
+```{r mortality-bootstrap, eval = FALSE}
+mort_tdt <- extract_tdt(
+  mort_fit, target_surv = "absolute", nboot = 30, seed = 6203
+)
+mort_tdt$CTmax$summary
+mort_tdt$meta$inversion_counts
+mort_tdt$meta$interval_counts
+```
+
 The inversion counts show how many requested and converged refits bracketed
 the absolute target and, for a temperature-varying shape, had one crossing in
 the observed temperature range. Percentile limits require at least 20 usable
@@ -462,8 +478,7 @@ The Bayesian cache also contains absolute-threshold `z`. In this temperature-
 varying-shape model, freqTLS does not return a temperature-specific local absolute
 `z`: its direct `z` is the relative-midpoint backbone sensitivity. The standalone mortality
 case article reports relative `z` and the four-hour absolute 50% survival
-temperature as a point estimate. The example above also attempts a bootstrap
-interval for that temperature.
+temperature as a point estimate.
 
 ## What agreement means
 
