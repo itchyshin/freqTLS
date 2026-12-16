@@ -183,6 +183,9 @@ test_that("multicore bootstrap matches single-core for the same seed", {
 test_that("bootstrap results agree when the caller requests three cores", {
   skip_on_cran()
   skip_on_os("windows")
+  core_limit <- tolower(Sys.getenv("_R_CHECK_LIMIT_CORES_"))
+  skip_if(nzchar(core_limit) && core_limit != "false",
+          "R CMD check limits this run to two processes")
   fit <- fit_boot_binom()
   two <- tls_bootstrap_replicates(fit, nboot = 6L, seed = 19L, cores = 2L)
   three <- tls_bootstrap_replicates(fit, nboot = 6L, seed = 19L, cores = 3L)
