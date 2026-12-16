@@ -256,7 +256,8 @@ test_that("fit_4pl retains fixed moderators that also group random intercepts", 
                            duration_unit = "hours")
   facade <- suppressWarnings(fit_4pl(
     data, ctmax = ~ 0 + plant + (1 | plant) + (1 | meas_day),
-    z = ~ 0 + plant, family = "binomial", t_ref = 60, quiet = TRUE
+    z = ~ 0 + plant, family = "binomial", t_ref = 60,
+    method = "wald", quiet = TRUE
   ))
 
   expect_identical(facade$meta$moderators, "plant")

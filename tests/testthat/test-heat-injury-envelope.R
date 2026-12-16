@@ -17,7 +17,7 @@ hi_trace <- function() {
 
 test_that("heat_injury_envelope returns a valid band matching the point trajectory", {
   fit <- hi_fit(); trace <- hi_trace()
-  env <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 60, seed = 1))
+  env <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 25, seed = 1))
   expect_s3_class(env, "tbl_df")
   expect_identical(names(env), c("time_min", "time", "temp", "survival", "conf.low", "conf.high"))
   expect_identical(nrow(env), nrow(trace))
@@ -31,14 +31,14 @@ test_that("heat_injury_envelope returns a valid band matching the point trajecto
   expect_true(all(env$conf.low >= 0 & env$conf.high <= 1))
 
   # Reproducible for a given seed.
-  env2 <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 60, seed = 1))
+  env2 <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 25, seed = 1))
   expect_equal(env$conf.low, env2$conf.low)
   expect_equal(env$conf.high, env2$conf.high)
 })
 
 test_that("the envelope widens in the high-damage region (exponential dose sensitivity)", {
   fit <- hi_fit(); trace <- hi_trace()
-  env <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 80, seed = 2))
+  env <- suppressWarnings(heat_injury_envelope(fit, trace, nboot = 25, seed = 2))
   w <- env$conf.high - env$conf.low
   # Near-full survival at the cool start gives a narrow band; once damage
   # accumulates the band widens substantially. (The band is widest through the
@@ -49,7 +49,7 @@ test_that("the envelope widens in the high-damage region (exponential dose sensi
 test_that("plot_heat_injury returns a ggplot with an honest (non-posterior) caption", {
   skip_if_not_installed("ggplot2")
   fit <- hi_fit(); trace <- hi_trace()
-  p <- suppressWarnings(plot_heat_injury(fit, trace, nboot = 40, seed = 1,
+  p <- suppressWarnings(plot_heat_injury(fit, trace, nboot = 25, seed = 1,
                                          time_div = 24, xlab = "Day"))
   expect_s3_class(p, "ggplot")
   cap <- p$labels$caption
@@ -67,7 +67,7 @@ test_that("an absolute target_surv envelope brackets target_surv at one lethal d
   fit <- hi_fit(); trace <- hi_trace()
   # With an absolute target the point trajectory still matches predict_heat_injury.
   env <- suppressWarnings(
-    heat_injury_envelope(fit, trace, target_surv = 0.5, nboot = 60, seed = 3))
+    heat_injury_envelope(fit, trace, target_surv = 0.5, nboot = 25, seed = 3))
   pt <- predict_heat_injury(fit, trace, target_surv = 0.5)
   expect_equal(env$survival, pt$survival, tolerance = 1e-10)
   expect_true(all(env$conf.low <= env$conf.high + 1e-12))

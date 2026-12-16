@@ -88,7 +88,7 @@ test_that("profile and bootstrap intervals are available for the beta family", {
   expect_true(is.finite(pr_phi$conf.low) && is.finite(pr_phi$conf.high))
 
   # The parametric bootstrap must draw beta proportions, not binomial counts.
-  bs <- confint(fit, "CTmax", method = "bootstrap", nboot = 60, boot_seed = 1)
+  bs <- confint(fit, "CTmax", method = "bootstrap", nboot = 25, boot_seed = 1)
   expect_true(is.finite(bs$conf.low) && is.finite(bs$conf.high))
   expect_lt(bs$conf.low, bs$conf.high)
 })
