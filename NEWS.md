@@ -4,7 +4,8 @@
   duplicate canonical fits during CRAN checks. The full regression suite
   retains the canonical fits.
 - The bayesTLS comparison renders the four-hour mortality point estimates
-  directly and includes the bootstrap confidence interval as a runnable example.
+  directly and includes the bootstrap confidence interval as a runnable example. The random-effects vignette likewise provides an
+  optional population CTmax profile alongside its live Wald intervals.
 
 # freqTLS 1.4.0
 

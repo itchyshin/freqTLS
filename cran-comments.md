@@ -4,7 +4,9 @@ CRAN reported a Windows incoming check time of 12 minutes for freqTLS 1.4.0.
 The ordinary Windows and Debian checks each reported Status: OK.
 This revision reduces repeated fitting in tests and runs the comparator
 vignette's mortality bootstrap only when the reader requests it. The
-vignette still computes the four-hour absolute mortality temperatures.
+vignette still computes the four-hour absolute mortality temperatures. The
+random-effects vignette also makes its slower profile fit interactive and
+continues to compute Wald intervals.
 
 ## Package update
 
