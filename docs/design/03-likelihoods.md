@@ -164,3 +164,16 @@ For supplied covariance matrix `A = L L'`, the centered group deviations
 TMB applies it to that grouping term before integrating the random effects.
 The response likelihood is the same conditional on `b`. With `A = I`, the
 existing independent Gaussian penalty applies.
+
+## Optional Normal penalties
+
+By default, the objective is the prior-free negative log-likelihood.
+For each selected fixed coefficient `b`, add
+`0.5 * ((b - mean) / sd)^2` to the objective. The omitted Normal
+normalization constant is independent of the fitted parameters.
+Coefficients on CTmax are in degrees Celsius, and coefficients on
+log_z use the natural-log scale. Each coefficient enters the penalty once.
+The fixed-coefficient penalty is constant with respect to any random
+effects integrated by the Laplace approximation. Subtract the penalty
+from the minimized objective to recover the unpenalized marginal negative
+log-likelihood at the MAP estimates. Use this value as a diagnostic.

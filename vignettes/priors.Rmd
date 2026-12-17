@@ -1,0 +1,73 @@
+---
+title: "Optional priors and penalties"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Optional priors and penalties}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+For prior-free maximum likelihood and confidence intervals, start with
+[Getting started](freqTLS.html). For a point estimate regularized by a
+Normal penalty, follow the sparse-assay example below.
+
+A Normal penalty pulls a fixed-effect coefficient towards a specified mean.
+The standard deviation controls the strength of the pull. A smaller standard
+deviation puts more weight on the specified mean, so choose both values from
+assay knowledge and check how the fit responds to changing them.
+
+## Fit the same sparse assay twice
+
+This simulated assay uses four temperatures and three exposure durations.
+`CTmax` is the critical thermal maximum at the chosen reference exposure
+(60 minutes here). `z` measures how many degrees Celsius shift the
+midpoint by a tenfold change in duration.
+
+```{r fit}
+library(freqTLS)
+
+assay <- simulate_tls(
+  temps = c(32, 34, 36, 38), times = c(30, 60, 120), reps = 1, n = 12,
+  CTmax = 36, z = 4, tref = 60, seed = 141
+)
+std <- standardize_data(
+  assay, temp = "temp", duration = "duration", n_total = "total",
+  n_surv = "survived", duration_unit = "minutes"
+)
+
+prior_free <- fit_4pl(
+  std, ctmax = ~ 1, z = ~ 1, fixed_low = 0.02, fixed_up = 0.98,
+  t_ref = 60, family = "binomial", quiet = TRUE
+)
+
+ctmax_term <- prior_free$fit$fixed_levels$CTmax
+ctmax_prior <- data.frame(
+  parameter = "CTmax", term = ctmax_term, mean = 35, sd = 0.5
+)
+
+penalized <- fit_4pl(
+  std, ctmax = ~ 1, z = ~ 1, fixed_low = 0.02, fixed_up = 0.98,
+  t_ref = 60, family = "binomial", priors = ctmax_prior, quiet = TRUE
+)
+
+rbind(prior_free = coef(prior_free), penalized = coef(penalized))
+```
+
+The `term` field matches a column of the design matrix used in the fit.
+freqTLS records those names in `fit$fixed_levels`, inside the workflow fit
+returned by `fit_4pl()`. For `ctmax = ~ 1`, the column is named `all`.
+With a contrast-coded formula, the intercept applies at the model's
+reference covariate values. The example puts a Normal penalty on that intercept with a
+mean of 35 °C and a standard deviation of 0.5 °C. Those values are illustrative.
+For a `log_z` coefficient, supply the mean and standard deviation on the
+natural-log scale. Use the corresponding fitted model-matrix column name when
+a formula has several terms.
+
+## Interpret and report the fit
+
+Report the penalty and both point estimates so readers can see how sensitive
+the conclusion is to the specified mean and standard deviation. The penalized
+fit reports a maximum a posteriori (MAP) point estimate and supports point
+predictions. Use a prior-free fit for freqTLS Wald, profile, or bootstrap
+confidence intervals and likelihood-based model comparisons. For posterior
+uncertainty with explicit priors, use the Bayesian workflow in `bayesTLS`.

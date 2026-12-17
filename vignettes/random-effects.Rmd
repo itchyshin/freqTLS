@@ -214,7 +214,7 @@ redraw the random effects and refit the full model.
 confint(fit, "CTmax", method = "profile", npoints = 8)
 ```
 
-The Confidence Eye always uses Wald intervals for a random-effects fit, even when
+For a prior-free random-effects fit, the Confidence Eye uses Wald intervals, even when
 `method = "profile"` is requested, because a profile eye would re-run the Laplace
 approximation at every grid point for every row. Use `confint(fit, method =
 "profile")` for fixed-effect profiles or `confint(fit, method = "bootstrap")`

@@ -5,10 +5,11 @@
 #' (4PL) thermal-load-sensitivity model; optional log-normal and midpoint-
 #' centred Weibull mean curves are also available through `fit_tls()`. TMB
 #' fits each model parameterised directly in `CTmax` and `z`
-#' (thermal sensitivity), so that both quantities can be profiled. It
-#' returns prior-free Wald, profile-likelihood, or parametric-bootstrap
-#' confidence intervals for binomial and beta-binomial survival counts and the
-#' experimental Beta continuous-proportion family. Formula shape effects,
+#' (thermal sensitivity). Prior-free maximum likelihood is the default.
+#' Prior-free fits support Wald, profile-likelihood and parametric-bootstrap
+#' confidence intervals. Optional Normal penalties support MAP point estimates
+#' and point predictions. The supported responses are binomial and beta-binomial
+#' survival counts and experimental Beta proportions. Formula shape effects,
 #' limited random intercepts, and deterministic heat-injury prediction are also
 #' experimental; censored-time, hurdle-productivity, posterior, and fitted
 #' repair models remain outside freqTLS.

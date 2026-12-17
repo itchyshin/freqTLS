@@ -184,6 +184,8 @@ make_4pl_formula <- function(ctmax = NULL, z = NULL, up = NULL, low = NULL,
 #'   `"beta"`. `NULL` picks beta for a proportion response, else beta-binomial.
 #' @param method Default interval method for downstream extraction
 #'   (`"profile"`, `"wald"`, or `"bootstrap"`); stored in the object.
+#' @param priors Optional Normal penalties on named fixed coefficients, as in
+#'   [fit_tls()]. See `vignette("priors")`.
 #' @param curve The mean-curve family, as in [fit_tls()].
 #' @param start Initial values passed to the engine [fit_tls()].
 #' @param control A list containing optional `optimizer` controls for
@@ -247,7 +249,7 @@ fit_4pl <- function(data,
                     lower = NULL, upper = NULL, data2 = NULL,
                     compat = c("freqTLS", "bayesTLS_1.3.0"),
                     temp_effects = NULL, random_effects = NULL,
-                    curve = "loglogistic") {
+                    curve = "loglogistic", priors = NULL) {
   call <- match.call()
   compat <- match.arg(compat)
   dots <- list(...)
@@ -372,7 +374,7 @@ fit_4pl <- function(data,
                  left_censored = left_censored_arg,
                  censor_limit = censor_limit_arg,
                  bounds = bounds, fixed_low = fixed_low,
-                 fixed_up = fixed_up, data2 = data2, curve = curve)
+                 fixed_up = fixed_up, data2 = data2, curve = curve, priors = priors)
 
   moderators <- by
   if (is.null(moderators) && direct) {
@@ -511,10 +513,12 @@ print.freq_tls <- function(x, ...) {
               m$family, m$threshold, m$t_ref, m$duration_unit %||% "units"))
   if (!is.null(m$moderators))
     cat(sprintf("  By:      %s\n", paste(m$moderators, collapse = ", ")))
+  if (!is.null(x$fit$priors)) cat("  Estimation: penalized (MAP)\n")
   conv <- x$fit$convergence
-  cat(sprintf("  Fit:     %s (pdHess = %s); default CI method = %s\n",
+  cat(sprintf("  Fit:     %s (pdHess = %s)%s\n",
               if (isTRUE(conv$code == 0)) "converged" else "NOT converged",
-              isTRUE(conv$pdHess), m$method))
+              isTRUE(conv$pdHess),
+              if (is.null(x$fit$priors)) paste0("; default CI method = ", m$method) else ""))
   sf <- x$formula$sub_formulas
   formula_text <- function(handle) {
     if (is.null(sf[[handle]])) return("~ 1")

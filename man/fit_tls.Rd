@@ -24,7 +24,8 @@ fit_tls(
   fixed_low = NULL,
   fixed_up = NULL,
   curve = "loglogistic",
-  data2 = NULL
+  data2 = NULL,
+  priors = NULL
 )
 }
 \arguments{
@@ -122,15 +123,24 @@ under its formula name, e.g. \code{list(A = A)}. Rows and columns must have
 matching names that cover all observed levels of the grouping factor.
 The fitted variance component multiplies the supplied covariance by
 \code{sigma^2}; the matrix scale is retained.}
+
+\item{priors}{Optional data frame of independent Normal penalties on
+named fixed coefficients. Columns are \code{parameter} (CTmax or log_z),
+\code{term} (exact design-matrix column), \code{mean} and positive \code{sd}.
+\code{NULL} fits by prior-free maximum likelihood. Penalized fits support
+point estimates and point predictions. See \code{vignette("priors")}.}
 }
 \value{
 An object of class \code{c("profile_tls", "tls_fit")}: a list with the
 call, the resolved \code{family}, \code{tref}, \code{group_levels}, a \code{data_summary}, the
-internal-scale MLE \code{par}, an \code{estimates} data frame of natural-scale
+internal-scale estimate \code{par}, an \code{estimates} data frame of natural-scale
 parameters with standard errors, the \code{vcov} of the internal coordinates,
 the \code{logLik}, residual \code{df}, \code{AIC}, a \code{convergence} list
 (\code{code}/\code{pdHess}/\code{message}), the \code{name_map}, and the underlying TMB \code{obj},
 optimiser \code{opt}, and \code{sdreport}. \verb{$curve} records the selected mean curve.
+For penalized fits, \verb{$priors} records the resolved specification and
+\verb{$data_logLik} records the unpenalized marginal log-likelihood at the MAP
+estimate. See \code{\link[=diagnose_tdt_fit]{diagnose_tdt_fit()}} for that diagnostic.
 }
 \description{
 \code{fit_tls()} fits a descending thermal-survival model to binomial or

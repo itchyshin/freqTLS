@@ -70,10 +70,12 @@ the full \code{estimates} data frame (parameter, group, estimate, std.error).
 \item \code{vcov(profile_tls)}: The variance-covariance matrix of the
 internal (unconstrained) coordinates, from \code{\link[TMB:sdreport]{TMB::sdreport()}}. Returns
 \code{NULL} (with a warning) when the \code{sdreport} did not produce a covariance.
+Penalized fits provide point estimates only.
 
 \item \code{logLik(profile_tls)}: The maximised log-likelihood, as a \code{logLik}
 object with \code{df} and \code{nobs} attributes so \code{\link[stats:AIC]{stats::AIC()}} and
-\code{\link[stats:BIC]{stats::BIC()}} work.
+\code{\link[stats:BIC]{stats::BIC()}} work. For penalized fits, \code{\link[=diagnose_tdt_fit]{diagnose_tdt_fit()}} reports
+the unpenalized log-likelihood evaluated at the MAP estimate.
 
 \item \code{AIC(profile_tls)}: Akaike's An Information Criterion. With the
 default \code{k = 2} this returns the stored \code{AIC}; other \code{k} are computed from

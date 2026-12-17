@@ -27,9 +27,10 @@ development:
 home:
   title: freqTLS — frequentist inference for thermal death-time models
   description: >
-    Fast, prior-free frequentist confidence intervals — Wald, profile-likelihood,
-    and bootstrap — for the single-stage thermal-survival model, whose default
-    mean curve is the 4PL, fitted by maximum likelihood via TMB. Optional
+    Prior-free maximum likelihood by default for single-stage thermal-survival
+    models. Prior-free fits support Wald, profile-likelihood, and bootstrap
+    confidence intervals. Optional Normal penalties support point estimation
+    and prediction. The default mean curve is the 4PL. Optional
     log-normal and midpoint-centred Weibull curves retain direct CTmax/z
     midpoint coordinates. The likelihood complement to bayesTLS.
   sidebar:
@@ -80,6 +81,7 @@ articles:
       - frequentist-and-bayesian
       - heat-injury
       - profile-likelihood
+      - priors
       - random-effects
 reference:
   - title: Fit and summarize thermal tolerance
@@ -124,7 +126,7 @@ reference:
       - tls_family
   - title: Profile likelihood
     desc: >
-      Profile-likelihood deviance curves and prior-free confidence intervals.
+      Profile-likelihood deviance curves and confidence intervals for prior-free fits.
     contents:
       - profile.profile_tls
       - confint.profile_tls

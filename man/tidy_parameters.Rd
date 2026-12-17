@@ -63,6 +63,9 @@ are back-transformed for natural-scale parameters and remain on the fitted
 link scale for general shape coefficients. The returned shape is identical;
 only \code{interval_type} and the interval values differ. A profile that
 does not close returns \code{NA} on the open side (never a fabricated bound).
+
+For a penalized fit, use \code{conf.int = FALSE} to report point estimates.
+Standard errors are recorded as \code{NA} for these fits.
 }
 \examples{
 d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),

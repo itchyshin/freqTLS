@@ -33,6 +33,14 @@ pkgdown::build_site(pkg_path, preview = FALSE, devel = FALSE,
 # Resolve the build destination from the pkgdown config (defaults to docs/).
 dst <- pkgdown::as_pkgdown(pkg_path)$dst_path
 
+# README links to the vignette source before the public article is deployed.
+# Point the generated homepage to the article in this build.
+home_path <- file.path(dst, "index.html")
+home_html <- readLines(home_path, warn = FALSE, encoding = "UTF-8")
+home_html <- sub('href="vignettes/priors.Rmd"', 'href="articles/priors.html"',
+                 home_html, fixed = TRUE)
+writeLines(home_html, home_path, useBytes = TRUE)
+
 # freqTLS publishes one experimental site at the advertised root URL. pkgdown's
 # clean_site() deliberately preserves a previous auto-mode dev/ tree, so remove
 # that generated directory explicitly after switching to single-site mode. This

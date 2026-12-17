@@ -102,6 +102,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
   if (!inherits(fit, "profile_tls")) {
     cli::cli_abort("{.arg fit} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
   }
+  tls_require_unpenalized(fit, "Parametric bootstrap")
   if (is.null(fit$obj) || is.null(fit$tmb_inputs)) {
     cli::cli_abort(c(
       "The parametric bootstrap needs the live TMB object and inputs retained in the fit.",

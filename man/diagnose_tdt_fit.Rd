@@ -10,7 +10,8 @@ diagnose_tdt_fit(object)
 \item{object}{A \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}} (or a \code{profile_tls} fit).}
 }
 \value{
-A one-row tibble of convergence diagnostics.
+A one-row tibble of convergence diagnostics. For penalized fits,
+\code{data_logLik} gives the unpenalized log-likelihood at the MAP estimate.
 }
 \description{
 The maximum-likelihood analogue of \code{bayesTLS::diagnose_tdt_fit()}: where the
